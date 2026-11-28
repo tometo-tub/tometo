@@ -1,0 +1,183 @@
+name: mutate
+
+# Mutation testing runs here, not on a shared development machine: a Stryker run starts many Node.js processes for
+# minutes on end. A push to main or a pull request mutates the groups its change reaches; a manual run mutates every
+# group of a ref, or the one a project and group name:
+#   gh workflow run mutate.yml -f ref=<branch, tag or commit> [-f project=<tometo|tools>] [-f mutate=<group>] \
+#     [-f full=true]
+# tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch, tag or commit to mutate
+        required: true
+        default: main
+      project:
+        description: Only this Nx project's groups
+        type: choice
+        options: ['', tometo, tools]
+        default: ''
+      mutate:
+        description: >-
+          Only this group. tometo: a script's name before its first hyphen (weeds takes weeds.ts and every weeds-*.ts);
+          tools: a module of tools/evals (eval-checks)
+        required: false
+        default: ''
+      full:
+        description: Ignore cached results and mutate every planned range from scratch
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer run for the same pull request, branch or ref cancels the one in progress.
+concurrency:
+  group: >-
+    mutate-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number)
+    || inputs.ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  # The per-test Stryker runner and its mutators, from the public lz-node-test repository at a fixed commit.
+  LZ_NODE_TEST_SHA: a78a56c819b78edd21ba935523074512d99c4307
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To find the last successful run on main.
+      actions: read
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # A push diffs from the last push run that passed, not from the push before it: a newer push cancels a run in
+      # progress, and the cancelled run's commits must still be mutated. The token stays in this step, away from the
+      # planner the checkout holds.
+      - id: passed
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha=$(gh run list --workflow mutate.yml --branch main --event push --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // empty')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      # The inputs reach the shell as environment variables, never as text in the script.
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PASSED: ${{ steps.passed.outputs.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PROJECT: ${{ inputs.project }}
+          MUTATE: ${{ inputs.mutate }}
+        run: |
+          args=(--all)
+
+          if [ "$EVENT" = pull_request ]; then
+            args=(--base "$(git merge-base "$PR_BASE" HEAD)")
+          elif [ -n "$PASSED" ] && git cat-file -e "$PASSED^{commit}" 2>/dev/null; then
+            args=(--base "$PASSED")
+          fi
+
+          if [ -n "$PROJECT" ]; then
+            args+=(--project "$PROJECT")
+          fi
+
+          if [ -n "$MUTATE" ]; then
+            args+=(--mutate "$MUTATE")
+          fi
+
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          node tools/mutate-shards.ts "${args[@]}" >> "$GITHUB_OUTPUT"
+
+  shard:
+    needs: plan
+    if: needs.plan.outputs.matrix != '{"include":[]}'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - id: modules
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            plugins/tometo/node_modules
+          key: modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json', 'plugins/tometo/package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - id: runner
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/lz-node-test
+          key: lz-node-test-${{ runner.os }}-node24-${{ env.LZ_NODE_TEST_SHA }}
+      # Outside the workspace, so Stryker does not copy it into its sandbox.
+      - if: steps.runner.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/lz-node-test"
+          git -C "$RUNNER_TEMP/lz-node-test" fetch -q --depth 1 https://github.com/LayZeeDK/lz-node-test.git "$LZ_NODE_TEST_SHA"
+          git -C "$RUNNER_TEMP/lz-node-test" checkout -q FETCH_HEAD
+          npm ci --prefix "$RUNNER_TEMP/lz-node-test" --ignore-scripts --no-audit --no-fund
+      # Stryker's incremental mode compares the group's own scripts and specs; the shard's inputs cover the rest: the
+      # files they import or name and the files every run depends on.
+      - id: incremental
+        if: ${{ !inputs.full }}
+        uses: actions/cache/restore@v6
+        with:
+          path: reports/stryker-incremental
+          key: stryker-${{ matrix.name }}-${{ matrix.inputs }}-${{ needs.plan.outputs.sha }}
+          restore-keys: stryker-${{ matrix.name }}-${{ matrix.inputs }}-
+      - name: Run Stryker
+        env:
+          PROJECT: ${{ matrix.project }}
+          MUTATE: ${{ matrix.mutate }}
+          RANGE: ${{ matrix.range }}
+          LZ_NODE_TEST_RUNNER: ${{ runner.temp }}/lz-node-test/packages/stryker-node-test-runner/src/index.ts
+        run: |
+          config=()
+
+          if [ "$PROJECT" = tools ]; then
+            config=(tools/stryker.config.mjs)
+          fi
+
+          node --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run "${config[@]}" \
+            --mutate "$RANGE" --incremental --reporters clear-text,progress,html
+      # Saved after a failed run too: a survivor fails the job, and the next run still reuses every other result.
+      - if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: reports/stryker-incremental
+          key: stryker-${{ matrix.name }}-${{ matrix.inputs }}-${{ needs.plan.outputs.sha }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-${{ matrix.name }}
+          path: reports/mutation/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { planShards, shared } from './mutate-shards.ts';
+
+const scripts = 'plugins/tometo/skills/garden/scripts';
+
+function lines(count: number): string {
+  return Array.from({ length: count }, (_, index) => `export const line${String(index)} = ${String(index)};`).join(
+    '\n',
+  );
+}
+
+test('a short script makes one shard over its whole file when every group is wanted', () => {
+  const sources = new Map([[`${scripts}/cli.ts`, lines(3)]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ project, mutate, range, name }) => ({ project, mutate, range, name })),
+    [{ project: 'tometo', mutate: 'cli', range: `${scripts}/cli.ts:1-3`, name: 'cli.ts-1' }],
+  );
+});
+
+test("a script longer than its group's chunk splits into consecutive line ranges", () => {
+  const sources = new Map([[`${scripts}/store-git.ts`, lines(70)]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ mutate, range, name }) => [mutate, range, name]),
+    [
+      ['store', `${scripts}/store-git.ts:1-30`, 'store-git.ts-1'],
+      ['store', `${scripts}/store-git.ts:31-60`, 'store-git.ts-2'],
+      ['store', `${scripts}/store-git.ts:61-70`, 'store-git.ts-3'],
+    ],
+  );
+});
+
+test('an eval tooling module is a tools shard named by its whole module name', () => {
+  const sources = new Map([['tools/evals/eval-checks.ts', lines(3)]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ project, mutate, range, name }) => ({ project, mutate, range, name })),
+    [{ project: 'tools', mutate: 'eval-checks', range: 'tools/evals/eval-checks.ts:1-3', name: 'eval-checks.ts-1' }],
+  );
+});
+
+test('a change plans only the groups whose sources or specs import the changed file, directly or not', () => {
+  const sources = new Map([
+    [`${scripts}/log-guard.ts`, 'export const a = 1;'],
+    [`${scripts}/log.ts`, "import { a } from './log-guard.ts';"],
+    [`${scripts}/test-site.ts`, "import { b } from './log.ts';"],
+    [`${scripts}/site.test.ts`, "import { c } from './test-site.ts';"],
+    [`${scripts}/site.ts`, 'export const s = 1;'],
+    [`${scripts}/cli.ts`, 'export const c = 1;'],
+  ]);
+
+  assert.deepEqual(
+    planShards(sources, [`${scripts}/log-guard.ts`]).map(({ name }) => name),
+    ['log-guard.ts-1', 'log.ts-1', 'site.ts-1'],
+  );
+});
+
+test('a change to the lockfile, a Stryker config, the workflow or this planner plans every group', () => {
+  const sources = new Map([
+    [`${scripts}/cli.ts`, lines(3)],
+    ['tools/evals/eval-checks.ts', lines(3)],
+  ]);
+  for (const path of shared) {
+    assert.equal(planShards(sources, [path]).length, 2, path);
+  }
+});
+
+test("a shard's inputs change with a file its group imports, not with the group's own scripts or specs", () => {
+  const plan = (cli: string, utility: string, spec: string): readonly string[] =>
+    planShards(
+      new Map([
+        [`${scripts}/cli.ts`, `import { u } from './test-site.ts';\n${cli}`],
+        [`${scripts}/cli.test.ts`, spec],
+        [`${scripts}/test-site.ts`, utility],
+      ]),
+      'all',
+    ).map(({ inputs }) => inputs);
+  const base = plan('a', 'b', 'c');
+
+  assert.equal(plan('A', 'b', 'c')[0], base[0], 'own script changed');
+  assert.equal(plan('a', 'b', 'C')[0], base[0], 'own spec changed');
+  assert.notEqual(plan('a', 'B', 'c')[0], base[0], 'imported utility changed');
+});
+
+test("every shard's inputs change with a file every run depends on", () => {
+  const inputs = (lockfile: string): readonly string[] =>
+    planShards(
+      new Map([
+        [`${scripts}/cli.ts`, lines(3)],
+        ['tools/evals/eval-checks.ts', lines(3)],
+        ['package-lock.json', lockfile],
+      ]),
+      'all',
+    ).map((shard) => shard.inputs);
+  const before = inputs('{}');
+  const after = inputs('{"packages":{}}');
+
+  assert.notEqual(after[0], before[0]);
+  assert.notEqual(after[1], before[1]);
+});
+
+test('a change plans the groups whose specs start the changed script by its file name', () => {
+  const sources = new Map([
+    [`${scripts}/store.ts`, 'export const s = 1;'],
+    [`${scripts}/store.test.ts`, "import { siteScript } from './test-site.ts';"],
+    [`${scripts}/test-site.ts`, "export const siteScript = join(import.meta.dirname, 'site.ts');"],
+    [`${scripts}/site.ts`, 'export const t = 1;'],
+  ]);
+
+  assert.deepEqual(
+    planShards(sources, [`${scripts}/site.ts`]).map(({ name }) => name),
+    ['store.ts-1', 'site.ts-1'],
+  );
+});
+
+test('a data file a script imports is read but never mutated', () => {
+  const sources = new Map([
+    [`${scripts}/census.ts`, "import patterns from './patterns.json' with { type: 'json' };"],
+    [`${scripts}/patterns.json`, '{}'],
+  ]);
+
+  assert.deepEqual(
+    planShards(sources, [`${scripts}/patterns.json`]).map(({ name }) => name),
+    ['census.ts-1'],
+  );
+});
+
+test('specs and test utilities are read but never mutated', () => {
+  const sources = new Map([
+    [`${scripts}/cli.ts`, lines(3)],
+    [`${scripts}/cli.test.ts`, lines(3)],
+    [`${scripts}/test-site.ts`, lines(3)],
+  ]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ name }) => name),
+    ['cli.ts-1'],
+  );
+});

@@ -1,0 +1,185 @@
+// Plans the mutate workflow's shards: each mutated script or eval module in line ranges small enough for one CI job,
+// only for the groups a change reaches. Repository-only; nothing here ships with the plugin.
+//   node tools/mutate-shards.ts --all [--project tometo|tools] [--mutate <group>]
+//   node tools/mutate-shards.ts --base <commit>
+// Prints `matrix=<json>` for $GITHUB_OUTPUT, the matrix's include list being the shards (empty when nothing is due).
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+export interface Shard {
+  readonly project: 'tometo' | 'tools';
+  readonly mutate: string;
+  readonly range: string;
+  readonly name: string;
+  readonly inputs: string;
+}
+
+// Lines per shard, from each group's measured mutant rate, so a shard's job stays under 15 minutes.
+const chunkLines: Readonly<Record<string, number>> = { store: 30, site: 20, census: 150, weeds: 80 };
+const defaultChunkLines = 60;
+
+function mutated(path: string): boolean {
+  const file = posix.basename(path);
+
+  return (
+    /^(?:plugins\/tometo\/skills\/[^/]+\/scripts|tools\/evals)\/[^/]+\.ts$/.test(path) &&
+    !file.endsWith('.test.ts') &&
+    !file.startsWith('test-')
+  );
+}
+
+function groupOf(path: string): { readonly project: Shard['project']; readonly mutate: string } {
+  const project = path.startsWith('tools/') ? 'tools' : 'tometo';
+  const module = posix.basename(path, '.ts');
+
+  return { project, mutate: project === 'tools' ? module : (module.split('-')[0] ?? module) };
+}
+
+// The specs Stryker runs for a group, as stryker.config.mjs and tools/stryker.config.mjs select them.
+function runsSpec(project: Shard['project'], mutate: string, path: string): boolean {
+  const file = posix.basename(path);
+
+  return file.endsWith('.test.ts') && (project === 'tools' ? path.startsWith('tools/') : file.startsWith(mutate));
+}
+
+// A file depends on every known file it names in a quoted relative path or bare file name: what it imports, and the
+// scripts and data its tests start or read by name, as `join(import.meta.dirname, 'site.ts')`.
+function dependenciesOf(sources: ReadonlyMap<string, string>, path: string): readonly string[] {
+  return [...(sources.get(path) ?? '').matchAll(/'((?:\.\.?\/)*[\w.-]+(?:\/[\w.-]+)*\.\w+)'/g)]
+    .map(([, name = '']) => posix.join(posix.dirname(path), name))
+    .filter((dependency) => sources.has(dependency));
+}
+
+function reached(sources: ReadonlyMap<string, string>, roots: readonly string[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const pending = [...roots];
+
+  for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
+    if (!seen.has(path)) {
+      seen.add(path);
+      pending.push(...dependenciesOf(sources, path));
+    }
+  }
+
+  return seen;
+}
+
+// Files every mutation run depends on: a change to one plans every group, and their contents go into every shard's
+// inputs when sources holds them.
+export const shared: ReadonlySet<string> = new Set([
+  'package-lock.json',
+  'plugins/tometo/package-lock.json',
+  'stryker.config.mjs',
+  'tools/stryker.config.mjs',
+  'tsconfig.base.json',
+  'plugins/tometo/tsconfig.json',
+  'tools/tsconfig.json',
+  '.github/workflows/mutate.yml',
+  'tools/mutate-shards.ts',
+]);
+
+export function planShards(sources: ReadonlyMap<string, string>, changed: readonly string[] | 'all'): Shard[] {
+  const paths = [...sources.keys()];
+  const plans = new Map<string, { readonly wanted: boolean; readonly inputs: string }>();
+  const plan = (project: Shard['project'], mutate: string): { readonly wanted: boolean; readonly inputs: string } => {
+    const roots = paths.filter((path) => {
+      const group = groupOf(path);
+
+      return runsSpec(project, mutate, path) || (mutated(path) && group.project === project && group.mutate === mutate);
+    });
+    const reach = reached(sources, roots);
+    // Stryker's incremental mode compares the group's own scripts and specs itself; everything else they reach, and
+    // the shared files, go into the cache key, so a cached report is reused only while those files are unchanged.
+    const hash = createHash('sha256');
+    const keyed = [...reach].filter((path) => !roots.includes(path));
+
+    for (const path of [...keyed, ...paths.filter((path) => shared.has(path))].sort()) {
+      hash.update(`${path}\0${sources.get(path) ?? ''}\0`);
+    }
+
+    return {
+      wanted: changed === 'all' || changed.some((path) => shared.has(path) || reach.has(path)),
+      inputs: hash.digest('hex'),
+    };
+  };
+
+  return [...sources]
+    .filter(([path]) => mutated(path))
+    .flatMap(([path, text]) => {
+      const { project, mutate } = groupOf(path);
+      const key = `${project}/${mutate}`;
+      const { wanted, inputs } = plans.get(key) ?? plan(project, mutate);
+
+      plans.set(key, { wanted, inputs });
+
+      if (!wanted) {
+        return [];
+      }
+
+      const file = posix.basename(path);
+      const length = text.split('\n').length;
+      const chunk = chunkLines[mutate] ?? defaultChunkLines;
+
+      return Array.from({ length: Math.ceil(length / chunk) }, (_, index): Shard => {
+        const from = index * chunk + 1;
+        const to = Math.min(from + chunk - 1, length);
+
+        return {
+          project,
+          mutate,
+          range: `${path}:${String(from)}-${String(to)}`,
+          name: `${file}-${String(index + 1)}`,
+          inputs,
+        };
+      });
+    });
+}
+
+// Stryker disable all: the command-line section has no unit tests; the workflow's plan job runs it.
+function git(args: readonly string[]): string {
+  return execFileSync('git', args, { encoding: 'utf8' });
+}
+
+// The plan job runs this before npm ci, so it imports only Node.js built-ins.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { values } = parseArgs({
+    options: {
+      all: { type: 'boolean', default: false },
+      base: { type: 'string' },
+      project: { type: 'string' },
+      mutate: { type: 'string' },
+    },
+  });
+
+  if (values.all === (values.base !== undefined)) {
+    throw new Error('usage: mutate-shards.ts --all [--project <project>] [--mutate <group>] | --base <commit>');
+  }
+
+  const paths = git(['ls-files', '--', 'plugins/tometo/skills/*/scripts/*', 'tools/evals/*', ...shared])
+    .split('\n')
+    .filter((path) => path !== '');
+  const sources = new Map(paths.map((path) => [path, readFileSync(path, 'utf8')]));
+  const changed =
+    values.base === undefined
+      ? 'all'
+      : git(['diff', '--name-only', '--end-of-options', values.base, 'HEAD'])
+          .split('\n')
+          .filter((path) => path !== '');
+  const shards = planShards(sources, changed).filter(
+    ({ project, mutate }) =>
+      (values.project === undefined || values.project === project) &&
+      (values.mutate === undefined || values.mutate === mutate),
+  );
+
+  // A matrix takes at most 256 jobs, and a shard's name keys its cache and its report artifact.
+  if (shards.length > 256 || new Set(shards.map(({ name }) => name)).size < shards.length) {
+    throw new Error(`${String(shards.length)} shards: more than a matrix takes, or two with one name`);
+  }
+
+  process.stdout.write(`matrix=${JSON.stringify({ include: shards })}\n`);
+}
+// Stryker restore all

@@ -65,7 +65,13 @@ script's name before its first hyphen, so `mutate-store` takes every `store-*.ts
 script). Stryker runs the command runner over `node --test`, or, on a machine with an
 `@layzee/stryker-node-test-runner` checkout, that runner and the checkout's mutators (`stryker.config.mjs` says how).
 The eval tooling has its own target, `MUTATE=<module> npm exec -- nx mutate tools`, with the same runner choice
-(`tools/stryker.config.mjs`); it reports a score and fails no build.
+(`tools/stryker.config.mjs`); it reports a score and fails no build. Run a heavy mutation test in CI, not on your
+machine. The `mutate` workflow runs on every push to main and every pull request, for the groups the change reaches,
+and `gh workflow run mutate.yml -f ref=<ref> [-f project=<tometo|tools>] [-f mutate=<name>] [-f full=true]` runs it
+on any ref (`full` ignores cached results). `tools/mutate-shards.ts` splits each group into line ranges that one
+15-minute job finishes; when a job times out, lower the group's lines in its `chunkLines` table. A run takes at most
+256 jobs and the planner refuses more, so past that, raise a chunk elsewhere or split the workflow by project. Each job
+uploads its HTML report.
 
 Keep `npm run check` passing: type-check, lint, every test with the hygiene checks, the plugin's lockfile check and
 Prettier.
