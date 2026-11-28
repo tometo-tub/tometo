@@ -25,23 +25,13 @@ output and stop.
 Two rules hold for the whole pass:
 
 - **Read with the Read tool, search with the Grep tool, list files with the Glob tool**, in the checkout and in the
-  bed alike. Where Claude Code has no Grep or Glob tool (its native macOS and Linux builds), search the checkout
-  with `git grep --untracked -nE -e '<pattern>' -- '<path>'`, search the bed with
-  `grep -rnE -e '<pattern>' --exclude-dir=node_modules --exclude-dir=.git '<bed>/<path>'` (in either command `-e`
-  keeps a pattern that starts with `-` from reading as an option, a path goes in single quotes, as Claude Code
-  refuses an unquoted glob, and a pattern holds no `$` or backtick, not even as an end-of-line anchor or inside
-  `[...]`, as Claude Code refuses those even in single quotes: match either character with `.`), and list files with
-  `find '<path>' -not -path '*/node_modules/*' -not -path '*/.git/*' -name '<glob>' -print` (`'<bed>/<path>'` in the
-  bed) through Bash: no other `find` action and no redirect. Where this text says Grep or Glob, that command does the
-  same there, with POSIX extended regular expressions; an exit 1 with no output from `git grep` or `grep` means no
-  match, not a failure. Like Grep, `git grep` skips the files git ignores; in the bed, `grep` reads them too, so pass
-  over a hit in a file the pass built there, such as build output. A Grep or Glob call that answers
-  `No such tool available` means you are on such a build: run the command instead and go on, and leave no search
-  undone for the missing tool. Where Claude Code has the two tools, `git grep`, `rg`, `grep`, `find`, `ls`, `cat`,
-  `head` and `tail` through Bash are outside the pass: many users' rules refuse them, and a refused command ends the
-  pass.
+  bed alike. They are the pass's only reading, search and listing: no `git grep`, `rg`, `grep`, `find`, `ls`, `cat`,
+  `head` or `tail` runs through Bash, as many users' rules refuse them, and a refused command ends the pass. The one
+  exception is a Claude Code build with neither search tool: only when a Grep or Glob call answers
+  `No such tool available`, read `${CLAUDE_SKILL_DIR}/references/search-commands.md` and search and list as it says.
 - **A refused command the pass needs ends the pass.** A command the pass needs is one of the forms below, a step's
-  own command, the `git grep`, `grep` or `find` search above, or a command of the check or the repository's checks.
+  own command, a search command of `references/search-commands.md` on a build without Grep and Glob, or a command of
+  the check or the repository's checks.
   Report it with its refusal, and stop. The refusal is the user's answer to the command in every form, so the pass
   reaches the same result no other way. A refused lookup the pass can do without (the source of a dependency, a log
   outside the workspace) does not end it: name it in the report and go on without that information, never fetching it
