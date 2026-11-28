@@ -354,13 +354,29 @@ test('a duplicate-function decline is refused on a quote that starts or ends ins
 test('a duplicate-function decline is refused on a quote of one word, which any file may hold', (t) => {
   const declined = declinedOnWords(
     t,
-    { 'src/a.ts': '// Generated from src/x.ts; edit that file.\nexport function foo() {}\n' },
-    ['x'],
+    {
+      'src/a.ts': '// Generated from src/x.ts; edit that file.\nexport function foo() {}\n',
+      'src/b.ts': '// Kept apart: the worker loads no shared module.\nexport function foo() {}\n',
+    },
+    ['x', 'worker'],
   );
 
   assert.deepEqual(
     declined.map(({ status }) => status),
-    [2],
+    [2, 2],
+  );
+});
+
+test('a duplicate-function decline is taken on a quote of two whole words', (t) => {
+  const declined = declinedOnWords(
+    t,
+    { 'src/a.ts': '// Kept apart: the worker loads no shared module.\nexport function foo() {}\n' },
+    ['worker loads'],
+  );
+
+  assert.deepEqual(
+    declined.map(({ status }) => status),
+    [0],
   );
 });
 

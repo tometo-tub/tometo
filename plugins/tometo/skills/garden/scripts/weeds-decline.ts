@@ -118,6 +118,7 @@ function unquotedReason(checkout: string, site: Site, sha: string, reason: strin
 const wordCharacter = /[\p{L}\p{N}_]/u;
 
 function holdsWholeWords(prose: string, quote: string): boolean {
+  // Stryker disable next-line LzJsNumericLiteral: a quote found again one character on is one character repeated, and a quote of two words holds a space, so +2 finds the same matches
   for (let at = prose.indexOf(quote); at !== -1; at = prose.indexOf(quote, at + 1)) {
     const before = prose.charAt(at - 1);
     const after = prose.charAt(at + quote.length);
