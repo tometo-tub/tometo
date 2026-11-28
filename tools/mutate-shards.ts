@@ -18,9 +18,10 @@ export interface Shard {
   readonly inputs: string;
 }
 
-// Lines per shard, from each group's measured mutant rate, so a shard's job stays under 15 minutes.
-const chunkLines: Readonly<Record<string, number>> = { store: 30, site: 20, census: 150, weeds: 80 };
-const defaultChunkLines = 60;
+// Lines per shard, sized for a slowest job of about ten minutes against the 15-minute limit. Measured worst cases in
+// CI, seconds per line: store 16, site 7, weeds 3.4, the rest 2.4, census 1.8.
+const chunkLines: Readonly<Record<string, number>> = { store: 30, site: 80, census: 300, weeds: 150 };
+const defaultChunkLines = 200;
 
 function mutated(path: string): boolean {
   const file = posix.basename(path);
