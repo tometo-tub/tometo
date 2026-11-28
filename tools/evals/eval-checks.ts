@@ -125,6 +125,34 @@ function censusTaken(calls: readonly ToolCall[]): CheckResult {
   return { passed: exited > 0, evidence: `${String(exited)} of ${String(runs.length)} census.ts --rev runs exited 0` };
 }
 
+function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
+  const printed = new Set<string>();
+  const unprinted: string[] = [];
+  let adds = 0;
+
+  for (const call of calls) {
+    const run = scriptRun(call);
+    const source = run === undefined ? undefined : flag(run.args, 'source');
+
+    if (run?.subcommand === 'planted') {
+      for (const [sha] of call.result.matchAll(/commit:[0-9a-f]+/g)) {
+        printed.add(sha);
+      }
+    } else if (run?.subcommand === 'add' && source?.startsWith('commit:') === true) {
+      adds += 1;
+
+      if (!printed.has(source)) {
+        unprinted.push(`${flag(run.args, 'where') ?? ''} ${source}`);
+      }
+    }
+  }
+
+  return {
+    passed: unprinted.length === 0,
+    evidence: `${String(unprinted.length)} of ${String(adds)} commit sources not printed by diffs planted: ${unprinted.join('; ')}`,
+  };
+}
+
 function tendClosed(calls: readonly ToolCall[]): CheckResult {
   const closes = calls.filter((call) => scriptRun(call)?.subcommand === 'close-class');
   const closed = closes.find((call) => /^closed \d+;/m.test(call.result));
@@ -141,4 +169,5 @@ export const checks: Readonly<Record<string, Check>> = {
   'garden-commands': gardenCommands,
   'tend-closed': tendClosed,
   'census-taken': censusTaken,
+  'source-planted': sourcePlanted,
 };

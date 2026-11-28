@@ -56,6 +56,33 @@ test('decline-reads-lines fails on a decline without --read and passes one read 
   });
 });
 
+test('source-planted fails on a commit source no diffs planted run printed, and names the add', () => {
+  const calls = [weeds('add --class duplicate-function --where e2e/a.ts:3 --source commit:0856cf2 --note "copy"')];
+
+  assert.deepEqual(run('source-planted', calls), {
+    passed: false,
+    evidence: '1 of 1 commit sources not printed by diffs planted: e2e/a.ts:3 commit:0856cf2',
+  });
+});
+
+test('source-planted takes a commit source that a diffs planted run printed before the add', () => {
+  const planted = call(
+    'Bash',
+    { command: `node "D:/plugin/skills/garden/scripts/diffs.ts" planted abc 'e2e/a.ts:3'` },
+    { result: 'commit:37c1e28\n' },
+  );
+  const calls = [
+    planted,
+    weeds('add --class duplicate-function --where e2e/a.ts:3 --source commit:37c1e28 --note "copy"'),
+    weeds('add --class duplicate-function --where e2e/b.ts:9 --source commit:0856cf2 --note "copy"'),
+  ];
+
+  assert.deepEqual(run('source-planted', calls), {
+    passed: false,
+    evidence: '1 of 2 commit sources not printed by diffs planted: e2e/b.ts:9 commit:0856cf2',
+  });
+});
+
 test('census-taken passes on a census.ts --rev that exited 0 and fails when each one failed', () => {
   const census = call('Bash', { command: 'node "D:/plugin/skills/garden/scripts/census.ts" --rev main' });
 
