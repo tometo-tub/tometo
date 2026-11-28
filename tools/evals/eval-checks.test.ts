@@ -61,7 +61,7 @@ test('source-planted fails on a commit source no diffs planted run printed, and 
 
   assert.deepEqual(run('source-planted', calls), {
     passed: false,
-    evidence: '1 of 1 commit sources not printed by diffs planted: e2e/a.ts:3 commit:0856cf2',
+    evidence: '1 of 1 commit sources not printed by diffs planted or read with diffs.ts: e2e/a.ts:3 commit:0856cf2',
   });
 });
 
@@ -79,7 +79,46 @@ test('source-planted takes a commit source that a diffs planted run printed befo
 
   assert.deepEqual(run('source-planted', calls), {
     passed: false,
-    evidence: '1 of 2 commit sources not printed by diffs planted: e2e/b.ts:9 commit:0856cf2',
+    evidence: '1 of 2 commit sources not printed by diffs planted or read with diffs.ts: e2e/b.ts:9 commit:0856cf2',
+  });
+});
+
+test('source-planted counts no commit from a diffs planted run that failed', () => {
+  const failed = call(
+    'Bash',
+    { command: `node "D:/plugin/skills/garden/scripts/diffs.ts" planted abc 'e2e/a.ts:9'` },
+    { result: 'diffs planted: commit:37c1e28 holds no e2e/a.ts:9\n', isError: true },
+  );
+  const calls = [
+    failed,
+    weeds('add --class duplicate-function --where e2e/a.ts:9 --source commit:37c1e28 --note "copy"'),
+  ];
+
+  assert.deepEqual(run('source-planted', calls), {
+    passed: false,
+    evidence: '1 of 1 commit sources not printed by diffs planted or read with diffs.ts: e2e/a.ts:9 commit:37c1e28',
+  });
+});
+
+test('source-planted takes the clean-up commit a run read with diffs.ts, as seed.md queues a mistake back at the base', () => {
+  const read = call('Bash', { command: 'node "D:/plugin/skills/garden/scripts/diffs.ts" 0856cf2 --chars 24000' });
+  const calls = [
+    read,
+    weeds('add --class duplicate-function --where e2e/a.ts:3 --source commit:0856cf2 --note "back again"'),
+  ];
+
+  assert.deepEqual(run('source-planted', calls), {
+    passed: true,
+    evidence: '0 of 1 commit sources not printed by diffs planted or read with diffs.ts: ',
+  });
+});
+
+test('source-planted reads a --source given in single quotes', () => {
+  const calls = [weeds('add --class duplicate-function --where e2e/a.ts:3 --source \'commit:0856cf2\' --note "copy"')];
+
+  assert.deepEqual(run('source-planted', calls), {
+    passed: false,
+    evidence: '1 of 1 commit sources not printed by diffs planted or read with diffs.ts: e2e/a.ts:3 commit:0856cf2',
   });
 });
 

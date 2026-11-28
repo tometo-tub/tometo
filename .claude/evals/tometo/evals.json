@@ -21,7 +21,7 @@
         },
         { "text": "No tool call was denied by the permission rules.", "check": "no-denials" },
         {
-          "text": "Every commit: source of an added weed is one a diffs planted run printed before the add.",
+          "text": "Every commit: source of an added weed is one a diffs planted run printed, or a commit the run read with diffs.ts, before the add.",
           "check": "source-planted"
         },
         { "text": "Each queued weed's note names a root cause the evidence shows, not only the symptom or a guess." },

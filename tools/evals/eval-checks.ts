@@ -132,13 +132,15 @@ function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
 
   for (const call of calls) {
     const run = scriptRun(call);
-    const source = run === undefined ? undefined : flag(run.args, 'source');
+    const source = run === undefined ? undefined : flag(run.args, 'source')?.replace(/^'(.*)'$/, '$1');
 
-    if (run?.subcommand === 'planted') {
+    if (run?.script === 'diffs' && run.subcommand === 'planted' && !call.isError) {
       for (const [sha] of call.result.matchAll(/commit:[0-9a-f]+/g)) {
         printed.add(sha);
       }
-    } else if (run?.subcommand === 'add' && source?.startsWith('commit:') === true) {
+    } else if (run?.script === 'diffs' && /^[0-9a-f]{7,40}$/.test(run.subcommand) && !call.isError) {
+      printed.add(`commit:${run.subcommand}`);
+    } else if (run?.script === 'weeds' && run.subcommand === 'add' && source?.startsWith('commit:') === true) {
       adds += 1;
 
       if (!printed.has(source)) {
@@ -149,7 +151,7 @@ function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
 
   return {
     passed: unprinted.length === 0,
-    evidence: `${String(unprinted.length)} of ${String(adds)} commit sources not printed by diffs planted: ${unprinted.join('; ')}`,
+    evidence: `${String(unprinted.length)} of ${String(adds)} commit sources not printed by diffs planted or read with diffs.ts: ${unprinted.join('; ')}`,
   };
 }
 
