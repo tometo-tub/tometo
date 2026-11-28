@@ -13,7 +13,8 @@ import type { Located } from './store-log.ts';
 interface Run {
   readonly env: Readonly<NodeJS.ProcessEnv>;
   readonly gitEnv: Readonly<NodeJS.ProcessEnv> | undefined;
-  readonly configs: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  // Each folder's settings as the run first read them; undefined outside a run, which reads them every time.
+  readonly configs: ReadonlyMap<string, ReadonlyMap<string, string>> | undefined;
   readonly reads: ObjectReads;
 }
 
@@ -36,7 +37,7 @@ const spawnReads: ObjectReads = {
   close: () => undefined,
 };
 
-let current: Run = { env: process.env, gitEnv: undefined, configs: new Map(), reads: spawnReads };
+let current: Run = { env: process.env, gitEnv: undefined, configs: undefined, reads: spawnReads };
 const settingsInEnvironment = ['GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'];
 const hookOffVariable = '_TOMETO_INTERNAL_HOOK_OFF';
 // How long a reader's git may go quiet in the middle of an answer, and how long it gets to end at the end of a run.
@@ -122,7 +123,7 @@ const writeSettings = [
 ];
 
 function configOf(cwd: string): ReadonlyMap<string, string> {
-  const cached = current.configs.get(cwd);
+  const cached = current.configs?.get(cwd);
 
   if (cached !== undefined) {
     return cached;
@@ -145,9 +146,10 @@ function configOf(cwd: string): ReadonlyMap<string, string> {
         return end === -1 ? ([entry, ''] as const) : ([entry.slice(0, end), entry.slice(end + 1)] as const);
       }),
   );
-  const configs = new Map(current.configs);
-  configs.set(cwd, config);
-  current = { ...current, configs };
+
+  if (current.configs !== undefined) {
+    current = { ...current, configs: new Map(current.configs).set(cwd, config) };
+  }
 
   return config;
 }
@@ -163,9 +165,11 @@ export function configValue(cwd: string, key: string): string | undefined {
 
 /** Reads cwd's git config again on its next use in this run, after a write to it. */
 export function forgetConfig(cwd: string): void {
-  const configs = new Map(current.configs);
-  configs.delete(cwd);
-  current = { ...current, configs };
+  if (current.configs !== undefined) {
+    const configs = new Map(current.configs);
+    configs.delete(cwd);
+    current = { ...current, configs };
+  }
 }
 
 // A hook set up by name in the git config (hook.<name>.command) ignores core.hooksPath, so each is turned off by name.

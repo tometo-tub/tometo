@@ -34,6 +34,7 @@ import {
   runGitAsync,
   treeEntries,
 } from './store-git.ts';
+import { readStrategyVariable } from './store-git-objects.ts';
 import { append, logRef, machinePathTest, openSite, plantWriter, readLog, startLog } from './store-log.ts';
 import { commit, git, now, repo, scriptProcess, startedCommands } from './test-repo.ts';
 import { configEnv, planted } from './test-site.ts';
@@ -831,10 +832,14 @@ test("an append with no date in the env is dated now in UTC, not in the machine'
 
 test("an append starts git only to read the log, the checkout's settings for who signs it, and to write it", (t) => {
   const { dir } = planted(t);
-  const site = openSite(dir);
-  const started = startedCommands(t);
+  // A run reads the settings once, as the scripts' runs do; spawned reads are counted on every platform.
+  const started = inRun({ ...process.env, [readStrategyVariable]: 'spawn' }, () => {
+    const site = openSite(dir);
+    const counted = startedCommands(t);
+    append(site, () => ({ drafts: [addDraft(1)] }), now);
 
-  append(site, () => ({ drafts: [addDraft(1)] }), now);
+    return counted;
+  });
 
   assert.deepEqual(started, ['rev-parse', 'ls-tree', 'cat-file', 'config', 'fast-import']);
 });

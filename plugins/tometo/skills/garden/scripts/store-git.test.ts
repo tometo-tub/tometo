@@ -346,6 +346,14 @@ test('settings in GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT reach git in a run 
   );
 });
 
+test('outside a run, a setting reads as git holds it now, not as an earlier read found it', (t) => {
+  const dir = repo(t);
+  const before = configValue(dir, 'tometo.share');
+  git(dir, ['config', 'tometo.share', 'false']);
+
+  assert.deepEqual([before, configValue(dir, 'tometo.share')], [undefined, 'false']);
+});
+
 test('a key with no section and no name reads no setting', (t) => {
   const dir = repo(t);
 
