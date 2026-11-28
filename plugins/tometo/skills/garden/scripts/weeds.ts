@@ -31,8 +31,8 @@
 //     list exits 2 with `no line of the seed list is <class>; census:seed is for those lines alone`, and
 //     duplicate-function exits 2 with `decline duplicate-function one file at a time, --where <path>, on the words
 //     that keep that copy`. A seed line counts as covered once each of its paths has an add of its class. A
-//     duplicate-function decline's reason must be words that <path>, or the record --in names, holds at the census's
-//     commit (comment markers and line breaks aside), else exit 2 with `--reason must quote the words that keep this
+//     duplicate-function decline's reason must be two or more whole words that <path>, or the record --in names,
+//     holds at the census's commit (comment markers and line breaks aside), else exit 2 with `--reason must quote the words that keep this
 //     copy, as <path> holds them at the census's commit`; --in on any other decline exits 2. Any other class's
 //     decline needs --read, the token `lines --class <class>` printed for that census, else exit 2 with `run weeds
 //     lines --class <class> --census <census>, read every line it prints, and pass the token on its last line as

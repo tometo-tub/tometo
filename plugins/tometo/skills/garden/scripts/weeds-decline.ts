@@ -110,7 +110,22 @@ function unquotedReason(checkout: string, site: Site, sha: string, reason: strin
   const text = optionalGit(checkout, ['show', `${sha}:${path}`], siteObjectsInput(site.path));
   const quote = asProse(reason);
 
-  return text !== undefined && quote !== '' && asProse(text).includes(quote)
+  return text !== undefined && quote.split(' ').length >= 2 && holdsWholeWords(asProse(text), quote)
     ? null
     : `--reason must quote the words that keep this copy, as ${path} holds them at the census's commit`;
+}
+
+const wordCharacter = /[\p{L}\p{N}_]/u;
+
+function holdsWholeWords(prose: string, quote: string): boolean {
+  for (let at = prose.indexOf(quote); at !== -1; at = prose.indexOf(quote, at + 1)) {
+    const before = prose.charAt(at - 1);
+    const after = prose.charAt(at + quote.length);
+
+    if (!wordCharacter.test(before) && !wordCharacter.test(after)) {
+      return true;
+    }
+  }
+
+  return false;
 }

@@ -27,8 +27,8 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     marks the queue seeded, so no other clone seeds again, and is recorded only once each file of each line of the
     seed list is queued or declined (`weeds.ts decline`, which keeps the weed out of the queue for good; without
     `--where` it declines every pattern line of the class not yet queued or declined, and a duplicate name's files
-    are declined one at a time, each on words its file, or the record `--in` names, holds at the census's
-    commit). `weeds.ts lines --class <class>` prints the seed lines of a census pattern's class with the hits the
+    are declined one at a time, each on two or more whole words its file, or the record `--in` names, holds at the
+    census's commit). `weeds.ts lines --class <class>` prints the seed lines of a census pattern's class with the hits the
     census holds for each, and last `read <class> <token>`; a decline of such a class takes that token as `--read`,
     and is refused without it or with a token from another census. `lines` refuses duplicate-function, and a class
     with no line on the seed list; a duplicate-function decline refuses `--read`. Duplicate names count only module-scope

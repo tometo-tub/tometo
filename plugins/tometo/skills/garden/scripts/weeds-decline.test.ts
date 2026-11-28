@@ -335,6 +335,35 @@ test('a duplicate-function decline is refused on a quote that drops the // insid
   );
 });
 
+test('a duplicate-function decline is refused on a quote that starts or ends inside a word', (t) => {
+  const declined = declinedOnWords(
+    t,
+    {
+      'src/a.ts': '// Kept apart: the worker loads no shared module.\nexport function foo() {}\n',
+      'src/b.ts': '// Kept apart: the worker loads no shared module.\nexport function foo() {}\n',
+    },
+    ['orker loads no shared module.', 'the worker loads no shared mod'],
+  );
+
+  assert.deepEqual(
+    declined.map(({ status }) => status),
+    [2, 2],
+  );
+});
+
+test('a duplicate-function decline is refused on a quote of one word, which any file may hold', (t) => {
+  const declined = declinedOnWords(
+    t,
+    { 'src/a.ts': '// Generated from src/x.ts; edit that file.\nexport function foo() {}\n' },
+    ['x'],
+  );
+
+  assert.deepEqual(
+    declined.map(({ status }) => status),
+    [2],
+  );
+});
+
 test('a duplicate-function decline may quote a record instead, named with --in, as it stood at the census commit', (t) => {
   const { dir, garden } = planted(t);
   commit(dir, {
