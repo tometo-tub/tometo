@@ -5,6 +5,10 @@ import type { TestContext } from 'node:test';
 
 const silentServerCloseMs = 15_000;
 
+// The time a sync allows git before a silent server's push counts as timed out. The same time limits the fetch before
+// it, which a busy runner can make slow, and it must end before the server closes the connection.
+export const silentPushAllowedMs = silentServerCloseMs - 5000;
+
 // Takes the connection and never answers, until it closes it.
 export const silentServer = `require("node:net").createServer((s) => { s.on("error", () => {}); setTimeout(() => s.destroy(), ${String(silentServerCloseMs)}); }).listen(0, "127.0.0.1", function () { process.stdout.write(String(this.address().port)); });`;
 

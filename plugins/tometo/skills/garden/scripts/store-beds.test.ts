@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { logRef, openSite } from './store-log.ts';
 import { sync } from './store-sync.ts';
 import { commit, git, startedCommands, startedGits } from './test-repo.ts';
-import { serve, silentServer } from './test-serve.ts';
+import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
 import { bareRemote, planted, remoteHook, sharedPair, site, siteScript, writeCensus } from './test-site.ts';
 import type { Planted } from './test-site.ts';
 import { bedFromMain, cli, homeAt } from './test-weeds.ts';
@@ -276,7 +276,7 @@ test('a bed whose push takes longer than the time allowed is named as timed out'
   const port = await serve(t, silentServer);
   git(place.dir, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
 
-  const result = sync(openSite(place.dir), { attempts: 1, timeoutMs: 5000 });
+  const result = sync(openSite(place.dir), { attempts: 1, timeoutMs: silentPushAllowedMs });
 
   assert.deepEqual([result.state, result.notes], ['synced', ['any-type: timed out']]);
 });

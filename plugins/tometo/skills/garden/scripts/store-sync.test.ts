@@ -14,7 +14,7 @@ import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.
 import { isShared, lostRaceOf, mergeShared, sleep, sync } from './store-sync.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
 import { commit, git, repo, scriptProcess, startedCommands, startedGits } from './test-repo.ts';
-import { serve, silentServer } from './test-serve.ts';
+import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
 import {
   anotherSyncMovesTheCensusFirst,
   bareRemote,
@@ -570,9 +570,7 @@ test('a try whose push takes longer than the time allowed still reports what its
   const port = await serve(t, silentServer);
   git(second.dir, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
 
-  const pushAllowedMs = 5000;
-
-  const result = sync(openSite(second.dir), { attempts: 1, timeoutMs: pushAllowedMs });
+  const result = sync(openSite(second.dir), { attempts: 1, timeoutMs: silentPushAllowedMs });
 
   assert.deepEqual(
     [result.state, result.reason, result.conflicts, result.skipped],
