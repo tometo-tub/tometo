@@ -203,13 +203,13 @@ test('a sync that left the site offline has not shared what the site holds', (t)
   assert.deepEqual([result.state, isShared(result)], ['offline', false]);
 });
 
-test('a site whose garden log is gone is refused by a sync, naming the site and the fix', (t) => {
-  const { dir, garden } = planted(t);
+test('a repository whose garden log is gone is refused by a sync, naming the repository and the fix', (t) => {
+  const { dir } = planted(t);
   bareRemote(dir);
-  git(garden, ['update-ref', '-d', logRef]);
+  git(dir, ['update-ref', '-d', logRef]);
 
   assert.throws(() => sync(openSite(dir), { attempts: 1 }), {
-    message: /^no garden log at .*repo\.garden; run site\.ts open first$/,
+    message: /^no garden in .*repo; run site\.ts open first$/,
   });
 });
 
@@ -578,7 +578,7 @@ test('a try whose push takes longer than the time allowed still reports what its
   );
 });
 
-test('a try whose census another sync of the site moved first still reports what its merge found', (t) => {
+test('a try whose census another sync in this repository moved first still reports what its merge found', (t) => {
   const { second, path, stray } = conflictedSiteFacingARace(t);
   anotherSyncMovesTheCensusFirst(t, second.garden, git(second.garden, ['rev-parse', `${logRef}^{commit}`]));
 
@@ -725,7 +725,7 @@ test('a sleep holds the thread for the time given', () => {
   assert.ok(held >= 90, `held for ${String(held)} ms`);
 });
 
-test('a fetch that finds the shared log locked by another sync of the site waits, tries again, and lands', (t) => {
+test('a fetch that finds the shared log locked by another sync in this repository waits, tries again, and lands', (t) => {
   const { first, second } = sharedPair(t);
   addWeed(first.dir, 'src/a.ts:1');
   sync(openSite(first.dir), { attempts: 1 });
@@ -914,7 +914,10 @@ test('a sync turns the hooks and signing off for the gits that write, and for no
     [commands(turnsHooksOff), commands((args) => !turnsHooksOff(args))],
     [
       ['fast-import', 'fetch', 'push', 'update-ref'],
-      ['cat-file', 'config', 'diff-tree', 'for-each-ref', 'log', 'ls-tree', 'merge-base', 'remote', 'rev-parse'],
+      [
+        ...['cat-file', 'config', 'diff-tree', 'for-each-ref', 'log', 'ls-tree', 'merge-base', 'reflog', 'remote'],
+        ...['rev-list', 'rev-parse', 'worktree'],
+      ],
     ],
   );
 });
@@ -953,7 +956,12 @@ for (const strategy of readStrategies) {
 
     assert.deepEqual(
       [result.state, started],
-      ['synced', ['rev-parse', 'config', 'remote', 'config', 'fetch', 'cat-file', 'for-each-ref']],
+      [
+        'synced',
+        strategy === 'spawn'
+          ? ['rev-parse', 'rev-parse', 'config', 'remote', 'fetch', 'cat-file', 'for-each-ref']
+          : ['rev-parse', 'cat-file', 'config', 'remote', 'fetch', 'for-each-ref'],
+      ],
     );
   });
 }
@@ -965,7 +973,7 @@ test('a sync of a checkout with no origin lists its remotes and stops, with no f
 
   const result = inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openSite(dir), { attempts: 1 }));
 
-  assert.deepEqual([result.state, started], ['local', ['rev-parse', 'config', 'remote']]);
+  assert.deepEqual([result.state, started], ['local', ['rev-parse', 'rev-parse', 'config', 'remote']]);
 });
 
 test('a sync that pushes a weed and gives back no claim fetches, compares the logs, reads the weed, lists the beds and pushes, and never reads the whole log', (t) => {
@@ -984,9 +992,9 @@ test('a sync that pushes a weed and gives back no claim fetches, compares the lo
       'synced',
       [
         'rev-parse',
+        'rev-parse',
         'config',
         'remote',
-        'config',
         'fetch',
         'cat-file',
         'diff-tree',

@@ -57,7 +57,7 @@ Every tick costs Claude Code tokens. The ways to run ticks differ in who starts 
 | CI, automatic    | `workflow_run` after each passing push to the base, or `schedule` | in a GitHub Actions job ([When CI ticks run](#when-ci-ticks-run)) | at most one per passing push, or one per slot |
 
 Unless `tometo.share` is `false`, all of them share one garden through `origin`, so you can mix them: a tick on
-your machine and a CI tick compare against the same census. A CI tick with sharing off keeps nothing, because its site
+your machine and a CI tick compare against the same census. A CI tick with sharing off keeps nothing, because its checkout
 lasts one job. Start by hand or on a loop while you learn what the gardener queues. To keep watching with no session
 open, tick in CI after each passing push, which reads what landed and costs nothing while nothing lands.
 Tend by hand in every case: a tend pass changes code on a branch for you to review.
@@ -71,32 +71,35 @@ back, as the CI recipe below does.
 
 ## How it stays out of the way
 
-The gardener never works in your checkout. Other agents may be writing there around the clock. It keeps a **garden
-site** beside the repository: a local clone at `../<repo>.garden` with a ref `refs/tometo/log` that holds the
-queue and a ref `refs/tometo/census` that holds the census.
+The gardener never touches your checkout's branches, index or files. Other agents may be writing there around the
+clock. It keeps the **garden** in the repository itself, in refs no checkout shows: `refs/tometo/log` holds the
+queue and `refs/tometo/census` the census. Everything it adds that you can see is named `tometo`.
 
 ```text
-../<repo>.garden/
-  refs/tometo/log         (git ref, not a folder) the queue: one file per event, never edited
-  refs/tometo/census      (git ref) the last census
-  .garden/patterns.json   optional extra census patterns for this repository; pushed to origin as it is, in each census
-  beds/<class>/           a tend pass's worktree, on branch bed/<class>
+<repo>/
+  refs/tometo/log                   (git ref, not a folder) the queue: one file per event, never edited
+  refs/tometo/census                (git ref) the last census
+  refs/tometo-local/                (git refs) this machine's own bookkeeping, never pushed
+  .tometo/patterns.json             optional extra census patterns for this repository; pushed to origin as it is,
+                                    in each census
+  .claude/worktrees/tometo-<class>/ a tend pass's bed: a worktree on branch tometo/<class>
 ```
 
 On `origin`, a tended close also shares its bed as `refs/tometo/beds/<class>`.
 
 The queue and the census are shared through the repository's own `origin`, under the same refs: not branches, so
-they never show in `git branch` or a plain clone. Each tick's `site.ts open` and `site.ts sync` fetch them into the
-site, merge the queue with the site's own events, keep the census of the later base commit, and push both back, so
+they never show in `git branch` or a plain clone. Each tick's `site.ts open` and `site.ts sync` fetch them into
+`refs/tometo-local/`, merge the queue with this clone's own events, keep the census of the later base commit, and push
+both back, so
 every clone that runs the gardener, on your machine or another, sees one queue and reads on from the last census any
 clone took. A tend pass claims its class in the queue first, so two clones never tend one class at once, and shares
 its close and its bed when it ends; a class is closed, like a bed made, only under the closer's own claim. No ref
-outside `refs/tometo/` is pushed, and the checkout itself fetches nothing. A clone that cannot reach `origin`, or may
+outside `refs/tometo/` is pushed, and a garden fetch writes no `FETCH_HEAD` and fetches no tags. A clone that cannot reach `origin`, or may
 not push to it, keeps working on its own copy and shares it on a later tick. Whoever can read the repository can read
 the shared queue: each claim names its holder by `tometo.name` when you set it, and otherwise by `writer` and the
-first 8 characters of the site's random writer id, never by your `user.name`; the bed commits carry the `user.name`
-and `user.email` the site copied from the repository when `site.ts open` made it. Each census also carries the
-site's `.garden/patterns.json` byte for byte, and nothing checks that file for machine paths, so keep local paths
+first 8 characters of this clone's random writer id, never by your `user.name`; the bed commits carry the
+repository's own `user.name` and `user.email`. Each census also carries the repository's `.tometo/patterns.json` byte
+for byte, and nothing checks that file for machine paths, so keep local paths
 and private text out of it. A clone without the file takes its census with the extra patterns of the last census it
 holds, which a sync takes from `origin`. The queue's and the census's own commits are authored and committed as
 `tometo <>`; to put your own name on them, set both `tometo.name` and `tometo.email` in the
@@ -106,18 +109,18 @@ repository's git config. To keep the garden local only:
 git config tometo.share false
 ```
 
-To take a tend pass's change, fetch its bed from the repository and merge it the way you land any work, then delete
-the bed's ref on `origin`:
+To take a tend pass's change, merge its branch `tometo/<class>` the way you land any work, then delete the bed's ref
+on `origin`. From another clone, fetch the shared bed first:
 
 ```bash
 git fetch origin refs/tometo/beds/<class>
 ```
 
-A bed that was not shared is only in the site: fetch it with `git fetch ../<repo>.garden bed/<class>`. The tend
-pass's report says when this applies: its close did not end `synced`, or the close named the bed on stderr.
+A bed that was not shared is only in the clone that tended it, on `tometo/<class>`. The tend pass's report says when
+this applies: its close did not end `synced`, or the close named the bed on stderr.
 
 A tick runs in the `gardener` agent. It reads the repository with read-only git commands and writes only
-through its three scripts, which keep the queue and the census in the site. It never edits planning records, agent
+through its three scripts, which keep the queue and the census in the garden's refs. It never edits planning records, agent
 instructions, hooks or settings. Tend passes propose hooks and permission rules in their report; they never build
 them.
 
@@ -130,7 +133,7 @@ The `garden` skill carries its own permission rules. They pre-approve what a tic
 files, running its own scripts and `node --version`, and `git ls-tree` and `git rev-parse`; Claude Code runs the
 read-only `git log` and `git show` a tick also uses without asking anyway. They grant nothing more; any other
 command falls back to your own permission settings, so a tick never needs a broad rule such as `Bash(git *)`,
-which would also allow a push. The site and weeds scripts push `refs/tometo/log`, `refs/tometo/census` and
+which would also allow a push. The `site.ts` and `weeds.ts` scripts push `refs/tometo/log`, `refs/tometo/census` and
 `refs/tometo/beds/<class>` themselves. No argument names a remote, a URL or a ref to push: they push only those
 fixed refs, so their rules cannot be turned into another push; `tometo.share false` is the switch for those
 pushes. Claude Code asks before it runs a skill with its own rules. Allow it
@@ -141,14 +144,12 @@ once, in `.claude/settings.json` or `.claude/settings.local.json`, so a `/loop` 
 ```
 
 A tend pass runs in your session under your own permissions. The `tend` skill's own rules pre-approve only
-reading the `tend` skill and the `garden` references, and running the site and weeds scripts, which make the
-bed (a worktree in the site); it asks for the rest, such as edits in the bed and the repository's checks. Because the
-site lies beside your checkout, a tend pass first asks you to add it as a working directory (`/add-dir <site>`);
-without that, Claude Code asks before every read or edit of a file in the bed.
+reading the `tend` skill and the `garden` references, and running the `site.ts` and `weeds.ts` scripts, which make the
+bed (a worktree under `.claude/worktrees/` in your checkout); it asks for the rest, such as edits in the bed and the
+repository's checks.
 
 A refused command ends the pass, and a session that cannot ask (`claude -p`, `--permission-mode dontAsk`) refuses
-every command its rules do not allow. To tend in such a session, add the site with `--add-dir <site>` and allow the
-forms the pass sends to the bed:
+every command its rules do not allow. To tend in such a session, allow the forms the pass sends to the bed:
 
 ```json
 {
@@ -228,34 +229,30 @@ The workflow needs a `CLAUDE_CODE_OAUTH_TOKEN` repository secret. To use an API 
 `claude_code_oauth_token` with `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}`.
 
 The recipe has no credential step. The action puts the job's token, the one `github_token` passes, into the
-checkout's `origin` URL. The garden scripts read that URL on every sync, so the site fetches and pushes with the same
-token. Git leaves the token out of its messages, and the site keeps no copy of it. `contents: write` lets the token
+checkout's `origin` URL. The garden scripts read that URL on every sync, so they fetch and push with the same
+token. Git leaves the token out of its messages, and the garden keeps no copy of it. `contents: write` lets the token
 push the garden's refs, and the job's token lasts as long as the job.
 
-Leave these three claude-code-action inputs unset:
-
-- `allowed_bots` and `allowed_non_write_users`. With either one set, the action hands git the token through the
-  checkout's own git config instead of the `origin` URL. The site does not read that config, so its sync ends
-  `offline` or `read-only` and shares nothing.
-- `use_commit_signing`. With it set to `true`, the action sets no `user.name` or `user.email`, and `site.ts open`
-  stops because the repository has no identity.
+Leave the claude-code-action inputs `allowed_bots` and `allowed_non_write_users` unset. With either one set, the
+action hands git the token through the checkout's own git config instead of the `origin` URL, and the garden
+scripts have run in CI only with the token in the URL.
 
 A run shares what a tick on your machine shares: the queue and the census, pushed to `refs/tometo/` on the
-repository, where anyone who can read the repository can read them. The site copies the `claude[bot]` identity that
-the action sets, and the queue's and the census's commits are authored as `tometo <>`, as on any clone.
+repository, where anyone who can read the repository can read them. The queue's and the census's commits are authored
+as `tometo <>`, as on any clone.
 
-The site lasts one job. A run whose last `shared` state is `offline`, `read-only` or `behind` loses what it found,
+The garden in a CI checkout lasts one job. A run whose last `shared` state is `offline`, `read-only` or `behind` loses what it found,
 and the next run reads the same commits again, because the shared census did not move. The `concurrency` group
 keeps two runs from ticking at once. `--permission-mode dontAsk` makes Claude Code refuse every call that would
 otherwise ask for permission. Without it, the action lets a classifier approve such calls while a token that can
 push sits in the `origin` URL.
 
 A green run does not mean the tick worked. The job fails only when the Claude Code run itself fails. A tick whose
-script stops, for example on a damaged queue or a repository with no identity, ends with a reply that says so, and
+script stops, for example on a damaged queue, ends with a reply that says so, and
 the run still shows green. Read the reply at the end of the run's summary, under **Claude Code Report**: a tick that
 worked ends with `shared: synced`, on a line of its own or at the end of the `garden: census` line, or is one
 `garden:` line when nothing new landed or another run already read past the base. A census that was recorded but not
-shared is lost with the job's site. In a public repository anyone can read the summary, with every command the tick
+shared is lost with the job's checkout. In a public repository anyone can read the summary, with every command the tick
 ran and what it printed; GitHub masks the job's secrets in it.
 
 Name the marketplace by its URL, as the recipe does. With a local path such as `plugin_marketplaces: ./`, Claude Code
@@ -306,8 +303,7 @@ turns scheduled workflows off after 60 days with no activity; a dropped slot mak
 Each CI tick also costs the job's Actions minutes in a private repository; standard GitHub-hosted runners are free
 for public repositories.
 
-`tend` does not run in CI yet: a tend pass needs the site added as a working directory before the session starts,
-and the repository's own checks allowed.
+`tend` does not run in CI yet: a tend pass needs the repository's own checks allowed.
 
 ## Where a fix goes
 

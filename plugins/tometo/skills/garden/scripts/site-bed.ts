@@ -1,4 +1,4 @@
-// A bed in the garden site: its worktree on bed/<class>, made from the base and origin's bed of the class, and its
+// A bed: the repository's worktree on tometo/<class> at .claude/worktrees/tometo-<class>, made from the base and origin's bed of the class, and its
 // dependencies, linked to the checkout's node_modules or left with the command that installs them.
 import { existsSync, lstatSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -108,13 +108,19 @@ export type BedSummary = {
 } & CommandForms &
   ({ readonly deps: Exclude<Deps, 'install'> } | { readonly deps: 'install'; readonly install: string });
 
+// Where Claude Code keeps its own worktrees, relative to the main checkout.
+export const bedsFolder = '.claude/worktrees';
+
 export function makeBed(top: string, site: string, bedClass: string, base: string): BedSummary {
-  git(site, ['fetch', '-q', 'origin', base]);
-  const branch = `bed/${bedClass}`;
+  const branch = `tometo/${bedClass}`;
   const branchRef = `refs/heads/${branch}`;
-  // Stryker disable next-line StringLiteral: a fetch that succeeded always leaves FETCH_HEAD, so the default never applies
-  const [start = '', branchTip, shared] = objectIds(site, ['FETCH_HEAD', branchRef, fetchedBedRef(bedClass)]);
-  const bed = join(site, 'beds', bedClass);
+  const [start, branchTip, shared] = objectIds(site, [`${base}^{commit}`, branchRef, fetchedBedRef(bedClass)]);
+
+  if (start === undefined) {
+    throw new Error(`the base ${base} names no commit in the repository; pass the base site.ts open reported`);
+  }
+
+  const bed = join(top, ...bedsFolder.split('/'), `tometo-${bedClass}`);
   const hasBranch = branchTip !== undefined;
   const entry = lstatSync(bed, { throwIfNoEntry: false });
 

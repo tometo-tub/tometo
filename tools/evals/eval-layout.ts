@@ -5,7 +5,7 @@
 //   <iteration>/eval-<case>-<model>/<config>/run-<k>/outputs/result.json, grading.json, timing.json
 //
 // Repository-only; nothing here ships with the plugin.
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
 
@@ -65,6 +65,17 @@ export function evalFolder(iterationDir: string, evalCase: string, model: string
 
 export function runFolder(iterationDir: string, evalCase: string, model: string, config: string, run: number): string {
   return `${evalFolder(iterationDir, evalCase, model)}/${config}/run-${String(run)}`;
+}
+
+// The garden clone a plugin from before the garden moved into the repository plants beside the sample; an
+// iteration that compares against such a plugin still has one.
+export function olderGardenClone(sample: string): string {
+  return `${sample}.garden`;
+}
+
+// Where a run's garden is: that older clone when the sample has one, else the sample's own repository.
+export function gardenFolder(sample: string): string {
+  return existsSync(olderGardenClone(sample)) ? olderGardenClone(sample) : sample;
 }
 
 // A run folder's eval folder, two levels up.

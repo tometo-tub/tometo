@@ -63,11 +63,10 @@ export function readToken(dir: string, weedClass: string, census: readonly strin
   return token;
 }
 
-// A bed made by hand: a worktree of the site on bed/<class> at the checkout's main.
+// A bed made by hand: a worktree of the repository on tometo/<class> at its main.
 export function bedFromMain(garden: string, weedClass: string): string {
-  const bed = join(garden, 'beds', weedClass);
-  git(garden, ['fetch', '-q', 'origin', 'main']);
-  git(garden, ['worktree', 'add', '-q', '-b', `bed/${weedClass}`, bed, 'FETCH_HEAD']);
+  const bed = join(garden, '.claude', 'worktrees', `tometo-${weedClass}`);
+  git(garden, ['worktree', 'add', '-q', '-b', `tometo/${weedClass}`, bed, 'main']);
 
   return bed;
 }

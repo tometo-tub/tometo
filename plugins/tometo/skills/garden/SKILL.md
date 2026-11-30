@@ -39,7 +39,7 @@ no options to `git log` and `git show` beyond the ones below. Read a file as it 
 `<base>`, so confirm a hit with `git show <base>:<path>` before queueing it. Write only through `site.ts`,
 `census.ts` and `weeds.ts`; run no other command but those searches, and no `cd`, file write or redirect.
 
-## 1. Open the site
+## 1. Open the garden
 
 Check `node --version` is 22.18 or newer (the scripts are TypeScript that Node.js runs directly); if not, report it
 and stop. Then:
@@ -48,12 +48,12 @@ and stop. Then:
 node "${CLAUDE_SKILL_DIR}/scripts/site.ts" open $ARGUMENTS
 ```
 
-It creates the site on the first tick, picks the base on every tick, and syncs the queue with the repository's
-`origin`. The last line is JSON: `site` (the site's path, written `<site>` below), `created`, `base` (the branch to
+It plants the garden in the repository's own refs on the first tick, picks the base on every tick, and syncs the queue
+with the repository's `origin`. The last line is JSON: `site` (the repository's main checkout), `created`, `base` (the branch to
 watch, such as `main` or `origin/main`, written `<base>`), `seeded` (false until a seed pass is recorded, in this
 clone or another), and `shared` (the share state: `local`, `synced`, `offline`, `read-only` or `behind`; see "The
 share states" under "Open, sync" in `${CLAUDE_SKILL_DIR}/references/site.md`). Any share state is fine: the tick
-goes on with the site's own queue. Done when it exits 0.
+goes on with this clone's own queue. Done when it exits 0.
 
 ## 2. Take the census
 
@@ -64,10 +64,9 @@ node "${CLAUDE_SKILL_DIR}/scripts/census.ts" --rev <base>
 When `seeded` is false, add `--seed` at the end: the output then holds the seed list.
 
 The census patterns are the plugin's, `${CLAUDE_SKILL_DIR}/scripts/patterns.json`, extended or overridden by id by
-the site's `<site>/.garden/patterns.json` when that file exists. To see what a pattern matches, Read the plugin's file;
-the census prints each pattern the site adds or overrides as `site pattern <id>: <regex>[ in <path>, ...]`, so never
-open the site's file, which lies outside the working directory, and never read either file through `node` or another
-command.
+the repository's `.tometo/patterns.json` when that file exists. To see what a pattern matches, Read the plugin's file;
+the census prints each pattern the repository adds or overrides as `repository pattern <id>: <regex>[ in <path>, ...]`, and
+never read either file through `node` or another command.
 
 The census compares the base with the garden's census, which every clone shares, and sets the new census aside until
 step 5 records it. The last line of output is a JSON summary: `sha`, `previousSha`, `behind`, `commits` (the
@@ -186,8 +185,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/site.ts" sync --census <sha>
 `sync --census` records the census of step 2 as the garden's census, unless another clone already recorded one of a
 later commit, and shares it and the queue's new events with the repository's `origin`. Its last line is JSON:
 `shared` (the share state), `events` (how many events it shared), and `reason` when the state has one. It exits 1,
-recording and sharing nothing, when no census of `<sha>` waits to be recorded and the site's census is not already of
-`<sha>` or a later commit: run step 2's `census.ts` again, then this command. When another sync of this site moved
+recording and sharing nothing, when no census of `<sha>` waits to be recorded and the garden's census is not already
+of `<sha>` or a later commit: run step 2's `census.ts` again, then this command. When another sync in this clone moved
 the census first, it says so on stderr, and the census stays pending for the next sync to record.
 
 A class whose open weeds sit in two or more places (files) is ready to tend: several agents took the same shortcut.

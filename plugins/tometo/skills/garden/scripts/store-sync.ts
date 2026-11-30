@@ -1,4 +1,4 @@
-// Sharing with origin: fetch origin's garden refs, merge its log into the site's, give back claims a sync lost, settle
+// Sharing with origin: fetch origin's garden refs, merge its log into the local one, give back claims a sync lost, settle
 // the census, and push the log, the census and the beds.
 import { eventPathPattern, parseEvent, planGiveBack, releasesOfLostClaims } from './log.ts';
 import { escapeUnprintable } from './log-fields.ts';
@@ -408,7 +408,15 @@ function syncOnce(site: Site, attempt: Attempt): Tried {
   const { fetchUrl, pushUrl, timeoutMs, pendingSha } = attempt;
   const fetched = networkGit(
     site,
-    ['fetch', '--prune', '--no-tags', '--end-of-options', fetchUrl, '+refs/tometo/*:refs/tometo-local/shared/*'],
+    [
+      'fetch',
+      '--prune',
+      '--no-tags',
+      '--no-write-fetch-head',
+      '--end-of-options',
+      fetchUrl,
+      '+refs/tometo/*:refs/tometo-local/shared/*',
+    ],
     timeoutMs,
   );
 
@@ -437,7 +445,7 @@ function syncOnce(site: Site, attempt: Attempt): Tried {
   if (settledCensus === lostToAnotherWriter) {
     return {
       state: 'behind',
-      reason: 'another sync of the site moved the census first',
+      reason: 'another sync in this repository moved the census first',
       ...nothingShared,
       ...nothingLearned,
       ...found,
@@ -464,7 +472,7 @@ function syncOnce(site: Site, attempt: Attempt): Tried {
         : []),
       ...(localCensus === 'unreadable'
         ? [
-            `the site's ${censusRef} is not a census, so it stays local; delete it in the site (git update-ref -d ${censusRef}), and the next tick records a new one`,
+            `the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one`,
           ]
         : []),
     ],

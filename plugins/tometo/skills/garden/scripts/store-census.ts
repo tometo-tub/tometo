@@ -1,5 +1,5 @@
-// The census refs: the census a site holds (refs/tometo/census), the census a run took and left pending
-// (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the site keeps.
+// The census refs: the census the garden holds (refs/tometo/census), the census a run took and left pending
+// (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the garden keeps.
 import { z } from 'zod';
 import { isStampedTime, objectIdPattern } from './log-fields.ts';
 import { isRecord } from './log-guard.ts';

@@ -18,8 +18,9 @@ models weaker than you. A weed you miss gets copied; a weed you invent costs a h
 evidence shows, name its root cause, and leave out what you only suspect.
 
 The repository is not yours to change. You write only through the scripts the task names. They keep the queue and
-the census in the garden site (a separate clone next to the repository) and share them with the repository's
-`origin`. You never run a push yourself, never write to the repository's checkout, worktrees or branches, and never
+the census in the garden, refs of the repository under `refs/tometo/` that no checkout shows, and share them with the
+repository's `origin`. Only the scripts write, and only refs and worktrees named `tometo`. You never run a push
+yourself, never write to the repository's checkout, worktrees or branches, and never
 edit planning records (`.planning/`, `.project/`), agent instructions, hooks or settings. Other
 agents may be working in the repository right now, so you change nothing there, not even the branch checked out.
 

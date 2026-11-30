@@ -28,7 +28,7 @@ test('a census the label cannot read leaves a regrown weed queued and listed, it
 test('a bed commit the site no longer holds reads base unknown, not as a check on the base', (t) => {
   const { dir, garden, bed, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   git(garden, ['worktree', 'remove', '--force', bed]);
-  git(garden, ['branch', '-D', 'bed/any-type']);
+  git(garden, ['branch', '-D', 'tometo/any-type']);
   git(garden, ['reflog', 'expire', '--expire=now', '--all']);
   git(garden, ['gc', '-q', '--prune=now']);
 

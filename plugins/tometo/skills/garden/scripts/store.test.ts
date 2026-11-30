@@ -130,7 +130,7 @@ test('an event file whose object the site does not hold is skipped and named, an
 
   assert.deepEqual(
     [replica.events.length, replica.skipped],
-    [1, [{ path: 'events/50/absent.json', why: 'missing from the site' }]],
+    [1, [{ path: 'events/50/absent.json', why: 'missing from the repository' }]],
   );
 });
 
@@ -144,7 +144,7 @@ test('an append to a log naming an event file the site does not hold lands, and 
 
   assert.deepEqual(
     [replica.events.length, replica.skipped],
-    [1, [{ path: 'events/50/absent.json', why: 'missing from the site' }]],
+    [1, [{ path: 'events/50/absent.json', why: 'missing from the repository' }]],
   );
 });
 
@@ -432,14 +432,11 @@ test('an append waits for a ref lock another writer releases within a second, an
   assert.deepEqual([waited >= holdMs, readLog(site).events.length], [true, 1]);
 });
 
-test('a site without a writer id is refused with a message that names what is missing and the fix', (t) => {
-  const { dir, garden } = planted(t);
-  git(garden, ['config', '--unset', 'tometo.writer']);
+test('a repository without a writer id is refused with a message that names what is missing and the fix', (t) => {
+  const { dir } = planted(t);
+  git(dir, ['config', '--unset', 'tometo.writer']);
 
-  assert.throws(
-    () => openSite(dir),
-    /^Error: no writer id \(tometo\.writer\) at .+repo\.garden; run site\.ts open first$/,
-  );
+  assert.throws(() => openSite(dir), /^Error: no writer id \(tometo\.writer\) at .+repo; run site\.ts open first$/);
 });
 
 test('a log whose garden.json is not JSON is refused, naming the file', (t) => {
@@ -523,11 +520,11 @@ test('a hook set up by name with no value after its command key is turned off to
   assert.deepEqual(namedHooksOff(dir), ['--config-env=hook.bare.enabled=_TOMETO_INTERNAL_HOOK_OFF']);
 });
 
-test('a site whose config git cannot read is refused with the error git gives, not as a site without a writer', (t) => {
-  const { dir, garden } = planted(t);
-  appendFileSync(join(garden, '.git', 'config'), '[core\n');
+test('a repository whose config git cannot read is refused with the error git gives, not as one without a writer', (t) => {
+  const { dir } = planted(t);
+  appendFileSync(join(dir, '.git', 'config'), '[core\n');
 
-  assert.throws(() => openSite(dir), { message: /^git config --list -z: fatal: bad config line \d+ in file .*$/ });
+  assert.throws(() => openSite(dir), { message: /^git rev-parse .*: fatal: bad config line \d+ in file .*$/ });
 });
 
 test('an add run with GIT_DIR naming another repository lands in the garden log and leaves that repository alone', (t) => {
@@ -674,21 +671,6 @@ test('a command that throws leaves the process environment to the calls after it
   assert.equal(configValue(dir, 'user.name'), git(dir, ['config', 'user.name']));
 });
 
-test('a site opened from inside a garden site is refused, naming the folder and where to run from', (t) => {
-  const { garden } = planted(t);
-
-  assert.throws(() => openSite(garden), {
-    message: `${garden} is in a garden site or bed; run the garden scripts from the repository's checkout`,
-  });
-});
-
-test('a site folder without a git repository is refused as no garden site', (t) => {
-  const dir = repo(t);
-  mkdirSync(`${dir}.garden`);
-
-  assert.throws(() => openSite(dir), { message: /^no garden site at .*repo\.garden; run site\.ts open first$/ });
-});
-
 test('tometo.name without tometo.email leaves the commit to tometo with no address', (t) => {
   const { dir, garden } = planted(t);
 
@@ -830,7 +812,7 @@ test("an append with no date in the env is dated now in UTC, not in the machine'
   assertDatedNowInUtc(dir, garden, { TZ: 'EST5' });
 });
 
-test("an append starts git only to read the log, the checkout's settings for who signs it, and to write it", (t) => {
+test('an append starts git only to read the log and to write it, as the open read the settings for who signs it', (t) => {
   const { dir } = planted(t);
   // A run reads the settings once, as the scripts' runs do; spawned reads are counted on every platform.
   const started = inRun({ ...process.env, [readStrategyVariable]: 'spawn' }, () => {
@@ -841,7 +823,7 @@ test("an append starts git only to read the log, the checkout's settings for who
     return counted;
   });
 
-  assert.deepEqual(started, ['rev-parse', 'ls-tree', 'cat-file', 'config', 'fast-import']);
+  assert.deepEqual(started, ['rev-parse', 'ls-tree', 'cat-file', 'fast-import']);
 });
 
 test('a start of the log that another writer beat keeps the log that writer started', (t) => {
@@ -866,13 +848,11 @@ test("a start of the log that fails while there is still no log throws git's mes
   );
 });
 
-test('a site whose garden log is gone is refused, naming the site and the fix', (t) => {
-  const { dir, garden } = planted(t);
-  git(garden, ['update-ref', '-d', logRef]);
+test('a repository whose garden log is gone is refused, naming the repository and the fix', (t) => {
+  const { dir } = planted(t);
+  git(dir, ['update-ref', '-d', logRef]);
 
-  assert.throws(() => readLog(openSite(dir)), {
-    message: /^no garden log at .*repo\.garden; run site\.ts open first$/,
-  });
+  assert.throws(() => readLog(openSite(dir)), { message: /^no garden in .*repo; run site\.ts open first$/ });
 });
 
 test('a log in a newer format than this version reads is refused, saying to update tometo', (t) => {

@@ -39,7 +39,7 @@ test('close-class by a site that holds no claim of the class exits 1, says so an
 
   assert.deepEqual(
     [closed.status, closed.stderr, replay(readLog({ path: garden }).events, now).open.length],
-    [1, 'weeds close-class: this site holds no claim of any-type; run weeds claim --class any-type\n', 1],
+    [1, 'weeds close-class: this clone holds no claim of any-type; run weeds claim --class any-type\n', 1],
   );
 });
 
@@ -241,7 +241,7 @@ test('close-class --tended whose bed does not descend from the shared bed names 
 
   assert.deepEqual(
     [closed.status, closed.stdout, closed.stderr],
-    [0, 'closed 1; synced\n', "weeds close-class: any-type: bed/any-type does not descend from origin's bed\n"],
+    [0, 'closed 1; synced\n', "weeds close-class: any-type: tometo/any-type does not descend from origin's bed\n"],
   );
 });
 
@@ -262,7 +262,7 @@ test('claim names on stderr a bed its first sync could not share', (t) => {
 
   assert.deepEqual(
     [claimed.status, claimed.stderr],
-    [0, "weeds claim: any-type: bed/any-type does not descend from origin's bed\n"],
+    [0, "weeds claim: any-type: tometo/any-type does not descend from origin's bed\n"],
   );
 });
 

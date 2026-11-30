@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage, from the repository's checkout (the site is the <repo>.garden folder beside it):
+// Usage, from the repository or any of its worktrees (the garden is kept in the repository's refs/tometo):
 //   node weeds.ts add --class <kebab> --where <path[:line]> [--where <path[:line]> ...] --source <kind:ref>
 //                     --note <text> [--layer <1-6>] [--census <sha>]
 //     Adds one weed per distinct --where (`./a` and `a//b` are recorded as `a` and `a/b`, so those spellings make
@@ -9,15 +9,15 @@
 //     `regrown <id> after bed/<class>@<commit> (check: <where>)` (a tend pass closed its class, so the check that
 //     was meant to hold it did not; the latest tend pass is named). The check reads
 //     `(check: <where> not on the base)` when it is not on the census commit: <sha>, the full commit id of the
-//     census this tick took, else the commit of the site's census. Then the bed has not landed, or one of the check's
+//     census this tick took, else the commit of the garden's census. Then the bed has not landed, or one of the check's
 //     files is gone from the base. It reads `(check: <where>, base unknown)` when there is no such census, the bed's or
-//     the census's commit is in neither the site nor the checkout, or the bed shares no history with the base.
+//     the census's commit is not in the repository, or the bed shares no history with the base.
 //     --source census:seed is for a line of the seed list alone: the class and path (line dropped) must be on a line
-//     of the seed list of the census taken of <sha> and not yet recorded, else of the site's census; otherwise exit
+//     of the seed list of the census taken of <sha> and not yet recorded, else of the garden's census; otherwise exit
 //     2 with `no line of the seed list is <class> in <path>; census:seed is for those lines alone`.
 //   node weeds.ts lines --class <kebab> [--census <sha>]
 //     Prints each pattern line of the class on the seed list of the census taken of <sha> and not yet recorded, else
-//     of the site's census, each followed by the hits that census holds for it (control characters escaped), then
+//     of the garden's census, each followed by the hits that census holds for it (control characters escaped), then
 //     `read <class> <token>`. Exits 2 with `--class must be kebab-case`, the --census message decline gives,
 //     `duplicate-function takes no token; decline its files one at a time on quoted words`, or, without a census or
 //     a line of the class on its seed list, `no line of the seed list is <class>; census:seed is for those lines
@@ -45,7 +45,7 @@
 //     [--baselined <id>,<id>] (a tend pass added a check; close-class only), --one-off <reason> (no check written),
 //     --keep <reason> (the weed is deliberate). Values are one line of text without control characters.
 //     --check goes once per check file, a path spelled two ways (`./a`, `a`) counting once; each must be a file the
-//     tended commit holds in the site (else exit 2 with `--check <path> is no file at <bed>`) and must not hold `, `,
+//     tended commit holds (else exit 2 with `--check <path> is no file at <bed>`) and must not hold `, `,
 //     which joins them in the close's check field (else exit 2).
 //     --baselined names the weeds whose copies stay in the check's baseline: the close leaves them open. It exits 1
 //     with `<id> is in no baseline: no --check file at <bed> names <path>` when no --check file at the tended commit
@@ -54,7 +54,7 @@
 //     `<closed|kept> <n>; <share state>`; the last sync's reason and notes (a bed origin did not take, a census it
 //     left out or kept local, a claim it gave back), as site.ts words them, go to stderr. close-class acts only when
 //     that first sync leaves the share state synced or local and this writer holds a live claim of the class, as bed
-//     does; otherwise it exits 1 with `cannot check the claim of <class>: <state>[ (<reason>)]`, `this site holds no
+//     does; otherwise it exits 1 with `cannot check the claim of <class>: <state>[ (<reason>)]`, `this clone holds no
 //     claim of <class>; run weeds claim --class <class>` or `<class> is claimed by <holder> until <time>`, and
 //     closes nothing. It ends this writer's claim of the class. close --id needs no claim, names a first sync other
 //     than synced or local on stderr, and leaves the claim as it is; it exits 1 with `<class> is claimed by <holder>
@@ -75,9 +75,9 @@
 //                                        claimed by no other writer; both together are a usage error
 //   node weeds.ts list [--class <kebab>] open weeds, one per line; a regrown weed shows the bed and check, as add does
 // A flag goes once per command, except --where with add and --check with close-class; given twice, it exits 2 with
-// `--<flag> goes once with <command>`. A usage error is named before the site is looked for.
+// `--<flag> goes once with <command>`. A usage error is named before the garden is looked for.
 // Paths (--where, a lesson:<path> source, --check) are repository-relative, as given and in their plain form, and no
-// event may hold this machine's home folder, the checkout's path or the site's path: the queue is shared with the
+// event may hold this machine's home folder or the checkout's path: the queue is shared with the
 // repository (exit 2).
 // An event file the log cannot read, or that these commands would not write (among them one with a line break or
 // control character in a field the scripts print; references/site.md lists the rules), is skipped and named on
@@ -530,7 +530,7 @@ function decline(io: Io, flags: Flags, now: Date): number {
 
   const site = openSite(io.cwd);
   const census = censusIn(site.path, flags.census);
-  const refusal = declineRefusal(io.cwd, site, census, request);
+  const refusal = declineRefusal(io.cwd, census, request);
 
   if (refusal !== null) {
     io.err(`weeds decline: ${refusal}\n`);

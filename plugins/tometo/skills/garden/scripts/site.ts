@@ -1,9 +1,10 @@
-// The garden site: a clone beside the repository. Its refs/tometo/log holds the queue and its refs/tometo/census the
-// census (see store-log.ts and store-census.ts), both shared with the checkout's origin under the same refs, as are
-// the beds of tended closes under refs/tometo/beds/<class>; its `garden` branch holds only the .gitignore for the beds.
-// Usage, from the repository:
-//   node site.ts open [--base <branch>]     create the site if missing, plant the garden log and the writer id if
-//                                           missing, sync once, and resolve the base: --base, else the base of the
+// The garden, kept in the repository itself: refs/tometo/log holds the queue and refs/tometo/census the census (see
+// store-log.ts and store-census.ts), both shared with origin under the same refs, as are the beds of tended closes
+// under refs/tometo/beds/<class>. A bed is a worktree of the repository at .claude/worktrees/tometo-<class> on
+// tometo/<class>. The site the summaries name is the repository's main checkout.
+// Usage, from the repository or any of its worktrees:
+//   node site.ts open [--base <branch>]     plant the garden log and the writer id if missing, hide the beds' folder
+//                                           from git status, sync once, and resolve the base: --base, else the base of the
 //                                           census after the sync, else origin's default branch (not asked of an
 //                                           origin on a local path), else main, else master; prints {site, created,
 //                                           base, seeded, shared} and reason when there is one, seeded once the log
@@ -19,11 +20,11 @@
 //                                           share state; a census another sync beat to the move stays pending, said
 //                                           on stderr
 //   node site.ts bed --class <kebab> --base <base>
-//                                           sync once, then, while this site holds the claim of the class, fetch
-//                                           the base into the site and make the bed beds/<class> on bed/<class>
+//                                           sync once, then, while this clone holds the claim of the class, make the
+//                                           bed .claude/worktrees/tometo-<class> on tometo/<class>
 //                                           from origin's bed of the class when there is one, else from the base,
 //                                           or merge origin's bed and the base into the bed that exists; start is
-//                                           the base commit fetched; prints {bed, branch, start, created, run, tool,
+//                                           the base's commit; prints {bed, branch, start, created, run, tool,
 //                                           back, deps}: run and tool the forms that run a package script and a
 //                                           tool in the bed from the checkout (for this bed's package manager,
 //                                           with <script>, <tool> and <args> to fill in), back the call that
@@ -31,34 +32,23 @@
 //                                           being none, linked (to the checkout's node_modules), installed or
 //                                           install, and with install the command that installs the bed's
 //                                           dependencies
-// Exit 0 on success, 1 when bed cannot check the claim or this site does not hold it, or when sync --census has no
+// Exit 0 on success, 1 when bed cannot check the claim or this clone does not hold it, or when sync --census has no
 // census of <sha> to record and the garden's census is not of <sha> or a later commit (nothing is synced or seeded
-// then), 2 on a usage error, no site, a git error or a site or census it cannot use.
-import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
-import { join, resolve } from 'node:path';
+// then), 2 on a usage error, no garden, a git error or a census it cannot use.
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule, printableReason, processIo, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 import { claimRefusalLine } from './weeds-claim.ts';
-import { closeReaders, configValue, git, objectIds, optionalGit, refTip } from './store-git.ts';
-import {
-  append,
-  logRef,
-  plantWriter,
-  readLog,
-  requireSite,
-  siteOf,
-  startLog,
-  withWriter,
-  writerKey,
-} from './store-log.ts';
+import { git, gitSucceeds, optionalGit, refTip } from './store-git.ts';
+import { append, logRef, plantWriter, readLog, requireSite, siteOf, startLog, withWriter } from './store-log.ts';
 import type { Located, Site } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
 import { seedLinesIn, seedLinesLeft } from './census.ts';
-import { makeBed } from './site-bed.ts';
+import { bedsFolder, makeBed } from './site-bed.ts';
 import type { BedSummary } from './site-bed.ts';
-import { sleep, sync, syncTries } from './store-sync.ts';
+import { sync, syncTries } from './store-sync.ts';
 import type { ShareState, SyncResult } from './store-sync.ts';
 import { replay } from './log.ts';
 import { classPattern, escapeUnprintable, objectIdPattern } from './log-fields.ts';
@@ -96,87 +86,19 @@ export function resolveBase(facts: BaseFacts): string {
   return ref(facts.branches.includes('main') || originOnly('main') ? 'main' : 'master');
 }
 
-function repositoryIdentity(top: string): readonly (readonly [string, string])[] {
-  const identity = ['user.name', 'user.email'].map((key) => [key, configValue(top, key) ?? ''] as const);
-  const missing = identity.find(([, value]) => value === '');
-
-  if (missing !== undefined) {
-    throw new Error(`the repository has no ${missing[0]}; set it so the garden commits carry its owner's identity`);
+// The beds' worktrees sit in the checkout, so git status must not list them: the repository's ignore rules, or else
+// a line this adds to its info/exclude.
+function excludeBeds(top: string): void {
+  if (gitSucceeds(top, ['check-ignore', '-q', '--no-index', `${bedsFolder}/tometo-bed/`], { readsOnly: true })) {
+    return;
   }
 
-  return identity;
-}
-
-// The codes Windows gives a rename while another program, such as a virus scanner, holds a file in the folder.
-const lockCodes: readonly unknown[] = ['EPERM', 'EBUSY', 'EACCES'];
-const lockTries = 20;
-// Stryker disable next-line LzJsNumericLiteral: how long a try waits is policy; no result depends on a millisecond more or less
-const lockPauseMs = 250;
-
-export function renameRetrying(
-  from: string,
-  to: string,
-  {
-    rename = renameSync,
-    wait = sleep,
-    platform = process.platform,
-  }: {
-    readonly rename?: (from: string, to: string) => void;
-    readonly wait?: (ms: number) => void;
-    readonly platform?: NodeJS.Platform;
-  } = {},
-): void {
-  for (let tries = 1; ; tries += 1) {
-    try {
-      rename(from, to);
-
-      return;
-    } catch (error: unknown) {
-      const locked =
-        platform === 'win32' && error instanceof Error && 'code' in error && lockCodes.includes(error.code);
-
-      if (!locked || tries === lockTries) {
-        throw error;
-      }
-
-      wait(lockPauseMs);
-    }
-  }
-}
-
-function plant(top: string, site: string): void {
-  if (existsSync(site)) {
-    throw new Error(`${site} is not a garden site; move it away, and the next tick plants the site there`);
-  }
-
-  const identity = repositoryIdentity(top);
-  const planting = `${site}.planting`;
-  rmSync(planting, { recursive: true, force: true });
-  git(top, [
-    'clone',
-    '-q',
-    '--no-checkout',
-    ...[...identity, [writerKey, randomUUID()] as const].flatMap(([key, value]) => ['-c', `${key}=${value}`]),
-    top,
-    planting,
-  ]);
-  git(planting, ['switch', '-q', '--orphan', 'garden']);
-  writeFileSync(join(planting, '.gitignore'), '/beds/\n');
-  git(planting, ['add', '.gitignore']);
-  // A maintenance run the commit starts in the background would hold files in the folder the rename moves next.
-  git(planting, ['-c', 'maintenance.auto=false', 'commit', '-q', '-m', 'garden: plant']);
-  startLog({ path: planting, checkout: top });
-  // Stryker disable next-line CallExpression: equivalent off Windows, which alone keeps a folder a git runs in from moving; a site test fails without it there
-  closeReaders(planting);
-  renameRetrying(planting, site);
-}
-
-function readableCensusRev(site: string): string | undefined {
-  if (!existsSync(join(site, '.git'))) {
-    return undefined;
-  }
-
-  return readableCensus(site, censusRef)?.rev;
+  const exclude = git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'], {
+    readsOnly: true,
+  });
+  const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+  mkdirSync(dirname(exclude), { recursive: true });
+  appendFileSync(exclude, `${text === '' || text.endsWith('\n') ? '' : '\n'}/${bedsFolder}/\n`);
 }
 
 function baseFacts(top: string, site: string, base: string | undefined): BaseFacts {
@@ -196,7 +118,7 @@ function baseFacts(top: string, site: string, base: string | undefined): BaseFac
   return {
     originIsLocal: originUrl !== undefined && (originUrl.startsWith('file:') || existsSync(resolve(top, originUrl))),
     base,
-    censusRev: base === undefined ? readableCensusRev(site) : undefined,
+    censusRev: base === undefined ? readableCensus(site, censusRef)?.rev : undefined,
     originHead: originHeadTarget?.startsWith(originPrefix) ? originHeadTarget.slice(originPrefix.length) : undefined,
     branches: under('refs/heads/'),
     originBranchNames: under(originPrefix).filter((name) => name !== 'HEAD'),
@@ -240,26 +162,16 @@ function checkedBase(top: string, site: string, requested: string | undefined): 
 
 function openOrPlant(top: string, site: string, requested: string | undefined): Opened {
   const base = checkedBase(top, site, requested);
+  const created = refTip(site, logRef) === undefined;
 
-  if (!existsSync(join(site, '.git'))) {
-    plant(top, site);
-
-    return { site, created: true, base };
-  }
-
-  const [garden, log] = objectIds(site, ['refs/heads/garden', logRef]);
-
-  if (garden === undefined) {
-    throw new Error(`${site} has no garden branch, so it is not a garden site; move it away and run open again`);
-  }
-
-  if (log === undefined) {
+  if (created) {
     startLog({ path: site, checkout: top });
   }
 
   plantWriter(site);
+  excludeBeds(top);
 
-  return { site, created: false, base };
+  return { site, created, base };
 }
 
 function checkBed(site: string, bedClass: string, base: string): void {

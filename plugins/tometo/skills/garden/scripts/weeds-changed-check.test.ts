@@ -8,7 +8,6 @@ import { commit, git, repo } from './test-repo.ts';
 import { configEnv, site, writeCensus } from './test-site.ts';
 import { cli, eslintConfig, tendedBed } from './test-weeds.ts';
 import { weedId } from './log.ts';
-import { logRef } from './store-log.ts';
 
 test('a check whose file the base deleted after the bed landed is not on the base', (t) => {
   const check = { 'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n" };
@@ -215,13 +214,14 @@ test('a check path holding glob characters names that one file, not the files th
 });
 
 test('a checkout cloned without every object never fetches for the label', (t) => {
-  const { dir, garden, bed } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
+  const { dir, bed } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   git(dir, ['config', 'uploadpack.allowFilter', 'true']);
   const partial = join(dirname(dir), 'partial');
   git(dirname(dir), [
     'clone',
     '-q',
     '--filter=blob:none',
+    ...['--single-branch', '--branch', 'main'],
     ...['-c', 'user.name=test', '-c', 'user.email=test@example.com'],
     `file://${dir.replaceAll('\\', '/')}`,
     partial,
@@ -236,7 +236,6 @@ test('a checkout cloned without every object never fetches for the label', (t) =
     const ran = cli(dir, args);
     assert.equal(ran.status, 0, `${args[0] ?? ''}: ${ran.stderr}`);
   });
-  git(garden, ['push', '-q', 'origin', logRef]);
   const opened = site(partial, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
 

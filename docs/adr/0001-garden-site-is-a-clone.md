@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0008
+---
+
 # The garden site is a separate clone, not a branch or worktree of the repository
 
 The gardener runs on a loop in repositories where other agents may be committing around the clock, so it works in

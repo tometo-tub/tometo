@@ -9,7 +9,7 @@ queue them with evidence, and turn each recurring weed into a rule so it cannot 
 ```
 
 The plugin lives in [`plugins/tometo/`](plugins/tometo/); its [README](plugins/tometo/README.md)
-covers the skills, the garden site and usage. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
+covers the skills, the garden and usage. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
 
 ## Development
 

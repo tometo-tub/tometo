@@ -1,5 +1,5 @@
 // Which of a bed's commits are its own: made in the bed, so that sharing the bed brings origin nothing else.
-import { git } from './store-git.ts';
+import { git, noLazyFetch } from './store-git.ts';
 
 const gardenPrefixes = ['refs/heads/tometo/', 'refs/tometo/', 'refs/tometo-local/'];
 
@@ -16,7 +16,7 @@ function field(lines: readonly string[], key: string): string | undefined {
 // Each worktree that is not a bed and whose folder is there: --all would read the beds' HEADs too, and
 // --single-worktree reads none but the one it runs in.
 function userWorktrees(repository: string): readonly Worktree[] {
-  const entries = git(repository, ['worktree', 'list', '--porcelain'], { readsOnly: true })
+  const entries = git(repository, ['worktree', 'list', '--porcelain'], noLazyFetch)
     .split('\n\n')
     .map((entry) => entry.split('\n'));
 
@@ -33,11 +33,11 @@ function userWorktrees(repository: string): readonly Worktree[] {
 // Every commit a reflog outside the garden's namespaces names, as the worktree sees them: its own HEAD's and the
 // shared refs'. --reflog would read the beds' reflogs too.
 function reflogCommits(worktree: string): readonly string[] {
-  const reflogs = git(worktree, ['reflog', 'list'], { readsOnly: true })
+  const reflogs = git(worktree, ['reflog', 'list'], noLazyFetch)
     .split('\n')
     .filter((ref) => ref !== '' && !gardenPrefixes.some((prefix) => ref.startsWith(prefix)));
 
-  return git(worktree, ['log', '-g', '--format=%H', ...reflogs, '--'], { readsOnly: true })
+  return git(worktree, ['log', '-g', '--format=%H', ...reflogs, '--'], noLazyFetch)
     .split('\n')
     .filter((line) => line !== '');
 }
@@ -52,7 +52,7 @@ export function ownCommits(repository: string, tip: string): readonly string[] {
     .join('');
   const args = ['rev-list', '--stdin', tip, '--not', '--single-worktree', ...excluded, '--all'];
 
-  return git(repository, args, { input: holders, readsOnly: true })
+  return git(repository, args, { ...noLazyFetch, input: holders })
     .split('\n')
     .filter((line) => line !== '');
 }

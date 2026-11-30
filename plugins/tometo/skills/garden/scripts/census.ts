@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 // Counts census-pattern hits in the tracked files of one git revision and reports what changed since the last census.
 // It reads the revision with `git grep`, so it never checks anything out and works in a clone with no working tree.
-// Usage, from the repository's checkout once site.ts open has planted the garden site:
+// Usage, from the repository's checkout once site.ts open has started the garden:
 //   node census.ts --rev <rev> [--seed]
-//     Prints `site pattern <id>: <regex>[ in <path>, ...]` per pattern the site adds or overrides, then a table of
-//     counts with the change since the site's census (refs/tometo/census), then the new hits, then
+//     Prints `repository pattern <id>: <regex>[ in <path>, ...]` per pattern the repository adds or overrides, then a
+//     table of counts with the change since the garden's census (refs/tometo/census), then the new hits, then
 //     `+ duplicate <name>: new <path>, ...[; already <path>, ...]` per name newly defined in another file, then, with
 //     --seed, the seed list (`= ` lines) and `census: <id> <count>, ...` (or `census: none`), then one JSON summary
 //     line: sha, previousSha (null when there is no census or this checkout lacks its commit), behind (the census's
 //     commit descends from sha), commits (non-merge commits from previousSha to sha, or null), grew, newHits and
-//     newDuplicates. When the new census differs from the site's in more than the time taken, it is written to
-//     refs/tometo-local/pending/<sha>, named by the commit rev-parse gives, with the site's extra patterns; site.ts sync
-//     --census <sha> records it. A patterns change that changes no count or hit
+//     newDuplicates. When the new census differs from the garden's in more than the time taken, it is written to
+//     refs/tometo-local/pending/<sha>, named by the commit rev-parse gives, with the repository's extra patterns;
+//     site.ts sync --census <sha> records it. A patterns change that changes no count or hit
 //     writes nothing: the next census at a new commit carries it.
-//     Exit 0 on success, 2 on a usage or git error, no garden site, or a site census that is not a census.
-// Patterns: patterns.json beside this script, extended or overridden (same id) by the site's .garden/patterns.json,
-// or, when the site has none, by the patterns the site's census carries. A pattern without paths searches sourceGlobs.
+//     Exit 0 on success, 2 on a usage or git error, no garden, or a garden census that is not a census.
+// Patterns: patterns.json beside this script, extended or overridden (same id) by the checkout's .tometo/patterns.json,
+// or, when the checkout has none, by the patterns the garden's census carries. A pattern without paths searches sourceGlobs.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -135,7 +135,7 @@ function parseNamed(file: PatternsFile): unknown {
 }
 
 function extraPatterns(site: string, recorded: StoredCensus | null): PatternsFile | undefined {
-  const siteFile = join(site, '.garden', 'patterns.json');
+  const siteFile = join(site, '.tometo', 'patterns.json');
 
   if (existsSync(siteFile)) {
     return { text: readFileSync(siteFile, 'utf8'), source: siteFile };
@@ -144,7 +144,7 @@ function extraPatterns(site: string, recorded: StoredCensus | null): PatternsFil
   return recorded?.patterns === undefined ? undefined : { text: recorded.patterns, source: censusPatterns };
 }
 
-const censusPatterns = `${censusRef}:patterns.json (a .garden/patterns.json written in the site is read instead)`;
+const censusPatterns = `${censusRef}:patterns.json (a .tometo/patterns.json in the checkout is read instead)`;
 
 function branchName(rev: string): string {
   return rev.replace(/^origin\//, '');
@@ -458,7 +458,7 @@ export function seedLines(census: Census): SeedLine[] {
   return [...files, ...listed];
 }
 
-/** The census taken of `sha` and not yet recorded, else the site's census. */
+/** The census taken of `sha` and not yet recorded, else the garden's census. */
 export function censusIn(site: string, sha: string | undefined): Census | undefined {
   return (
     (sha === undefined ? undefined : readableCensus(site, pendingCensusRef(sha))) ?? readableCensus(site, censusRef)
@@ -548,7 +548,7 @@ function readSite(cwd: string): {
 }
 
 function sitePatternLine({ id, regex, paths }: Pattern): string {
-  return `site pattern ${id}: ${regex}${paths.length === 0 ? '' : ` in ${paths.join(', ')}`}`;
+  return `repository pattern ${id}: ${regex}${paths.length === 0 ? '' : ` in ${paths.join(', ')}`}`;
 }
 
 async function main(argv: readonly string[], io: Io): Promise<number> {

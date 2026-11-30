@@ -58,3 +58,11 @@ label reads the close as not on the base while any one of its check files has no
 - Each check must be a file the tended bed commit holds, read in one batched lookup in the site, else the close exits
   2 before anything syncs. A folder or a missing path is refused, and a file given twice is recorded once.
 - `weeds close` takes `--check` at most once, since it never closes as tended.
+
+## Update, 2026-11-30: one object store
+
+ADR 0008 keeps the garden in the repository itself, so the bed's commits, the census commit and the base share one
+object store and the label no longer lends a second one through `GIT_ALTERNATE_OBJECT_DIRECTORIES`. Lazy fetch stays
+off: in a partial clone, a commit the clone lacks still reads as missing, and the check ends with `, base unknown`,
+rather than being fetched from `origin`. "Run git in the garden site" above no longer names an option, as there is no
+site.

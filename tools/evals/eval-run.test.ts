@@ -96,7 +96,7 @@ test('samples hide the configuration from the sample paths a judge sees, and giv
   );
 });
 
-test('slimArgs runs the case prompt on the sample with its site, plugin, model, limit, allow list and rules', () => {
+test('slimArgs runs the case prompt on the sample with its plugin, model, limit, allow list and rules', () => {
   const evalCase = { ...gardenCase(), rules: 'rules' };
   const [run] = runPlan({
     evalCase,
@@ -112,8 +112,6 @@ test('slimArgs runs the case prompt on the sample with its site, plugin, model, 
     'S:/samples/iteration-2-39dc3c8c34',
     '--prompt-file',
     'E:/evals/prompts/garden.md',
-    '--add-dir',
-    'S:/samples/iteration-2-39dc3c8c34.garden',
     '--out',
     'W:/iteration-2/eval-garden-seed-opus/new_skill/run-1/outputs/result.json',
     '--plugin-dir',
@@ -126,6 +124,24 @@ test('slimArgs runs the case prompt on the sample with its site, plugin, model, 
     'Edit Write',
     '--rules',
     'E:/evals/rules',
+  ]);
+});
+
+test('slimArgs adds the garden clone an older plugin planted beside the sample as a working folder', () => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-run-')).replaceAll('\\', '/');
+  const [run] = runPlan({
+    evalCase: gardenCase(),
+    iterationDir: 'W:/iteration-2',
+    samplesRoot: root,
+    configs: { old_skill: 'P:/old' },
+    models: ['opus'],
+    runs: 1,
+  });
+  mkdirSync(`${run?.sample ?? ''}.garden`);
+
+  assert.deepEqual(run === undefined ? [] : slimArgs(gardenCase(), 'E:/evals', run).slice(4, 6), [
+    '--add-dir',
+    `${run?.sample ?? ''}.garden`,
   ]);
 });
 
@@ -145,7 +161,7 @@ test('resume continues the run session with the resume prompt and the case setti
     [
       {
         args: [
-          ...['--cwd', sample, '--prompt-file', 'E:/evals/prompts/resume.md', '--add-dir', `${sample}.garden`],
+          ...['--cwd', sample, '--prompt-file', 'E:/evals/prompts/resume.md'],
           ...['--out', `${outputs}/result-resume-1.json`, '--plugin-dir', 'P:/new', '--model', 'sonnet'],
           ...['--timeout-min', '14', '--allow', 'Edit Write', '--resume', 's1'],
         ],
@@ -154,7 +170,7 @@ test('resume continues the run session with the resume prompt and the case setti
       ['--prompt-file', 'E:/evals/prompts/resume.md'],
     ],
   );
-  assert.equal(second?.args[7], `${outputs}/result-resume-2.json`);
+  assert.equal(second?.args[5], `${outputs}/result-resume-2.json`);
 });
 
 test('findEvalCase reads the named case from evals.json, with no rules unless it names some, and refuses an unknown name', () => {
@@ -383,7 +399,7 @@ function sampleAt(path: string): Sample {
   };
 }
 
-test('scaffold clones main alone into a bare origin and a sample, opens its garden site and gives it the patterns', (t) => {
+test('scaffold clones main alone into a bare origin and a sample, opens its garden and gives the sample the patterns', (t) => {
   const { origin, head, root } = scaffoldSetup(t);
   git(origin, ['branch', 'other']);
 
@@ -394,9 +410,29 @@ test('scaffold clones main alone into a bare origin and a sample, opens its gard
       git(`${root}/sample-origin.git`, ['for-each-ref', '--format=%(refname)']),
       git(`${root}/sample`, ['rev-parse', 'HEAD']),
       existsSync(`${root}/sample.garden`),
-      readFileSync(`${root}/sample.garden/.garden/patterns.json`, 'utf8'),
+      readFileSync(`${root}/sample/.tometo/patterns.json`, 'utf8'),
     ],
-    ['refs/heads/main\nrefs/tometo/log', head, true, '{"patterns":[]}\n'],
+    ['refs/heads/main\nrefs/tometo/log', head, false, '{"patterns":[]}\n'],
+  );
+});
+
+test('scaffold gives the patterns to the garden clone of an older plugin that plants one beside the sample', (t) => {
+  const { origin, root } = scaffoldSetup(t);
+  const plugin = `${root}/old-plugin`;
+  mkdirSync(`${plugin}/skills/garden/scripts`, { recursive: true });
+  writeFileSync(
+    `${plugin}/skills/garden/scripts/site.ts`,
+    "import { mkdirSync } from 'node:fs';\nmkdirSync(`${process.cwd()}.garden`);\n",
+  );
+
+  scaffold({ ...sampleAt(`${root}/sample`), plugin }, origin, join(root, 'patterns.json'));
+
+  assert.deepEqual(
+    [
+      readFileSync(`${root}/sample.garden/.garden/patterns.json`, 'utf8'),
+      existsSync(`${root}/sample/.tometo/patterns.json`),
+    ],
+    ['{"patterns":[]}\n', false],
   );
 });
 

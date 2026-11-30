@@ -18,7 +18,7 @@ export function claimRefusalLine(site: Site, weedClass: string, pre: SyncResult,
       return undefined;
     }
     case 'unclaimed': {
-      return `this site holds no claim of ${weedClass}; run weeds claim --class ${weedClass}`;
+      return `this clone holds no claim of ${weedClass}; run weeds claim --class ${weedClass}`;
     }
     case 'held': {
       return claimedByLine(refusal.owner);

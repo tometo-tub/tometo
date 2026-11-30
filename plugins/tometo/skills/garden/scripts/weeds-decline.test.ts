@@ -254,14 +254,14 @@ test('a duplicate-function decline matches a quote across lines that open with /
   );
 });
 
-test("a duplicate-function decline reads the census's commit through the site, though the checkout lacks it", (t) => {
+test("a duplicate-function decline reads the census's commit from a bed, though the checked-out branch lacks it", (t) => {
   const { dir, garden } = planted(t);
   const bed = bedFromMain(garden, 'any-type');
-  const onlyInSite = commit(bed, {
+  const onlyInBed = commit(bed, {
     'src/x.ts': 'export function foo() {}\n',
     'src/y.ts': '// Kept apart: the worker loads no shared module.\nexport function foo() {}\n',
   });
-  writeCensusText(garden, censusText(onlyInSite, { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  writeCensusText(garden, censusText(onlyInBed, { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const declined = cli(dir, [
     'decline',
@@ -274,7 +274,11 @@ test("a duplicate-function decline reads the census's commit through the site, t
   ]);
 
   assert.deepEqual(
-    [declined.status, declined.stderr, spawnSync('git', ['cat-file', '-e', onlyInSite], { cwd: dir }).status],
+    [
+      declined.status,
+      declined.stderr,
+      spawnSync('git', ['merge-base', '--is-ancestor', onlyInBed, 'HEAD'], { cwd: dir }).status,
+    ],
     [0, '', 1],
   );
 });

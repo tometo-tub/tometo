@@ -1,6 +1,6 @@
 ---
 name: tend
-description: Tend one class of queued weeds - find the root cause, add the strongest check that rejects the class, prove it fails on a real weed, then fix or baseline every instance, in a bed branch beside the repository for a human to land. Use for "tend <class>", "pull these weeds", "make this mistake impossible", or a `ready to tend` line from a garden tick.
+description: Tend one class of queued weeds - find the root cause, add the strongest check that rejects the class, prove it fails on a real weed, then fix or baseline every instance, in a bed branch of the repository for a human to land. Use for "tend <class>", "pull these weeds", "make this mistake impossible", or a `ready to tend` line from a garden tick.
 argument-hint: '[<class>] [--base <branch>]'
 allowed-tools:
   - Read(${CLAUDE_SKILL_DIR}/**)
@@ -15,8 +15,9 @@ allowed-tools:
 Tend one class of weeds from the garden queue. Arguments: $ARGUMENTS
 
 Every weed pulled becomes a rule, so it cannot grow back. A tend pass writes the rule first, proves it rejects the
-weed, then clears the bed. It works in a bed: a worktree of the garden site on branch `bed/<class>`. It never
-writes to the repository's checkout (tool caches in a linked `node_modules` aside), never pushes with git itself and
+weed, then clears the bed. It works in a bed: a worktree of the repository at `.claude/worktrees/tometo-<class>` on
+branch `tometo/<class>`. It never writes to the repository's checkout outside the bed (tool caches in a linked
+`node_modules` aside), never pushes with git itself and
 never merges; a human lands the bed. The scripts push to the repository's `origin`, under `refs/tometo/` only: the
 queue's `refs/tometo/log` with the claim, the release and the close, and the closed bed's
 `refs/tometo/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
@@ -38,24 +39,21 @@ Two rules hold for the whole pass:
   another way.
 
 When the pass stops at any point after step 1's claim, its last command is `weeds release --class <class>`, so
-another clone can tend the class; the bed and its commits stay in the site for the next pass. When you continue a pass
+another clone can tend the class; the bed and its commits stay for the next pass. When you continue a pass
 that stopped (a usage limit, a restart), first renew the claim from the repository's checkout with
 `weeds claim --class <class>`; when that prints anything but `claimed`, stop and report its line.
 
-Two scripts of the `garden` skill do the site's bookkeeping: `site` below is
+Two scripts of the `garden` skill do the garden's bookkeeping: `site` below is
 `node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/site.ts"`, and `weeds` is
-`node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/weeds.ts"`, run from the repository's checkout: it finds the
-site's queue from there. Both run without asking when the Bash call holds that command alone, as written.
+`node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/weeds.ts"`, run from the repository's checkout: they find the
+garden from there. Both run without asking when the Bash call holds that command alone, as written.
 `<checkout>` below is the repository's checkout, the directory the session started in.
 
-A tend pass runs under the user's own permission rules, and the site lies beside the repository, outside the
-session's working directory. Until it is added as one, Claude Code asks before every read or edit of a bed file and
-refuses `cd`, `cat`, `cmp` and git's file arguments there. So after `site open` (step 1), unless `<site>` is among
-the session's working directories (the session's environment lists any added ones), ask the user to run
-`/add-dir <site>` (or to start the session with `--add-dir <site>`) and wait. Then:
+A tend pass runs under the user's own permission rules. The bed lies inside the checkout, so it is in the session's
+working directory. Then:
 
 - Stay in the repository's checkout and point each command at the bed (`<bed>`, the full path
-  `<site>/beds/<class>`). Git: `git -C "<bed>" ...`. Run a package script with the `run` form and a tool with no
+  `<checkout>/.claude/worktrees/tometo-<class>`). Git: `git -C "<bed>" ...`. Run a package script with the `run` form and a tool with no
   script with the `tool` form that `site bed` prints (step 4), filling in `<script>`, `<tool>` and `<args>` (an
   empty `<args>` drops the placeholder, and a `--` before it too) and nothing else, with paths relative to the bed,
   such as `prettier --check .` or `nx run-many -t lint --output-style=static`: the tool starts in the bed's root,
@@ -63,7 +61,7 @@ the session's working directories (the session's environment lists any added one
   project's test script, or `cd "<bed>" && node --test <file>`.
   Put options before file and path arguments: many tools read what follows the files as more files. In an Nx
   workspace, add `--output-style=static` to every `nx run` and `nx run-many`, so each task's output is in the tool
-  result. `site` and `weeds` find the site from the checkout.
+  result. `site` and `weeds` find the garden from the checkout.
 - Learn what an installed tool does from its `--help` or its documentation, and its version from the lockfile or
   `npm --prefix "<bed>" ls <package>`; never read `node_modules`.
 - After every command that starts with `cd`, send the `back` form as your very next call: the shell stays in the bed
@@ -71,7 +69,7 @@ the session's working directories (the session's environment lists any added one
   put nothing after the command. Never put git after a `cd`: Claude Code refuses such a chain, whatever the allow
   list says.
 - Send each command bare: no pipe (`| tail`, `| head`, `| node -e`), no redirect (`>`, `2>&1`) and no second command
-  after `;` or `&&` (the `cd "<bed>" &&` above aside). Claude Code refuses those forms in the bed and the site. Read
+  after `;` or `&&` (the `cd "<bed>" &&` above aside). Claude Code refuses those forms in the bed. Read
   the summary lines in the tool result. A passing command's long output is saved to a file the result names; a
   failing command's output is not, and loses its middle. When a starting command (step 4) prints more than the
   result shows, run a narrower one (one project's tests, one file's lint); a rerun after the change follows step 6.
@@ -87,8 +85,8 @@ the session's working directories (the session's environment lists any added one
 
 ## 1. Pick the class
 
-Run `site open`, passing `--base <branch>` when the arguments name one; its JSON line names `<site>` and `<base>`
-(`${CLAUDE_PLUGIN_ROOT}/skills/garden/references/site.md` explains both). Then claim the class, so no other
+Run `site open`, passing `--base <branch>` when the arguments name one; its JSON line names `<base>`
+(`${CLAUDE_PLUGIN_ROOT}/skills/garden/references/site.md` explains it). Then claim the class, so no other
 clone or CI run tends it at the same time: `weeds claim --class <class>` with a class argument, else `weeds claim`,
 which takes the first ready class (open weeds in two or more files, not `stale-verification` or `repeated-lesson`,
 not claimed by another writer) and prints it; say which. It prints `claimed <class> until <time>` and exits 0 when the
@@ -134,8 +132,8 @@ Then decide, and say which in your reply:
 - **Tend**: continue.
 
 Keep and one-off end the claim through `close-class`. `close-class` closes nothing and exits 1 unless its first sync
-is `synced` or `local` and this site still holds the claim; report its line as it is
-(`cannot check the claim of <class>: ...`, `this site holds no claim of <class>; ...` or
+is `synced` or `local` and this clone still holds the claim; report its line as it is
+(`cannot check the claim of <class>: ...`, `this clone holds no claim of <class>; ...` or
 `<class> is claimed by <holder> until <time>`). Done when you have said the root cause and the decision.
 
 ## 3. Choose the layer
@@ -325,7 +323,7 @@ closed one by one, and each weed baselined, in the report. Then close the class:
 repository-relative (`eslint.config.mjs`, not a path on this machine), and
 `--baselined <id>,<id>` naming the baselined weeds when there are any. When it refuses the list, fix the list and
 run it again. `<short sha>` is the bed's last commit, printed by `git -C "<bed>" rev-parse --short HEAD` after your
-last commit; with any other commit the bed stays in the site. On any other non-zero exit, report its line and stop;
+last commit; with any other commit the bed stays local. On any other non-zero exit, report its line and stop;
 the bed stays for the next pass. Done when `close-class` prints `closed <n>; <state>`.
 
 ## 8. Report
@@ -344,7 +342,7 @@ the bed stays for the next pass. Done when `close-class` prints `closed <n>; <st
 - The lint, type-check and test commands run in the bed, with their summary lines from step 4's starting results
   and from after the change.
 - A layer 3 proposal, if one would help, described but not built.
-- How to land it, from the repository: `git fetch origin refs/tometo/beds/<class>` when the bed was shared, or
-  `git fetch ../<repo>.garden bed/<class>` when it was not (the close did not end `synced`, or a line on stderr named
-  the bed); say which applies. Then review and merge the fetched commit the way the repository lands work, and
-  delete `refs/tometo/beds/<class>` on `origin` once it has landed.
+- How to land it: in this clone, review and merge the branch `tometo/<class>`; in another clone,
+  `git fetch origin refs/tometo/beds/<class>` when the bed was shared (the close ended `synced` and no line on stderr
+  named the bed), then review and merge the fetched commit. Say which applies. Land it the way the repository lands
+  work, and delete `refs/tometo/beds/<class>` on `origin` once it has landed.

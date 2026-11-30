@@ -50,14 +50,14 @@ function startCounts(
   }
 }
 
-startCounts('open that plants a new site in a repository with no origin', { spawn: 16, reader: 14 }, (t, strategy) => {
+startCounts('open that plants a new site in a repository with no origin', { spawn: 15, reader: 11 }, (t, strategy) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
   return gitStarts(t, (env) => siteProcess(dir, ['open', '--base', 'main'], env).status, strategy);
 });
 
-startCounts('open on a planted site in a repository with no origin', { spawn: 10, reader: 7 }, (t, strategy) => {
+startCounts('open on a planted site in a repository with no origin', { spawn: 11, reader: 7 }, (t, strategy) => {
   const { dir } = planted(t);
 
   return gitStarts(t, (env) => siteProcess(dir, ['open', '--base', 'main'], env).status, strategy);
@@ -65,7 +65,7 @@ startCounts('open on a planted site in a repository with no origin', { spawn: 10
 
 startCounts(
   'open on a planted site whose origin holds its log, pushing nothing,',
-  { spawn: 14, reader: 10 },
+  { spawn: 14, reader: 9 },
   (t, strategy) => {
     const { dir } = planted(t);
     bareRemote(dir);
@@ -75,7 +75,7 @@ startCounts(
   },
 );
 
-startCounts('sync of a site with an event the origin lacks', { spawn: 11, reader: 10 }, (t, strategy) => {
+startCounts('sync of a site with an event the origin lacks', { spawn: 11, reader: 9 }, (t, strategy) => {
   const { dir } = planted(t);
   bareRemote(dir);
   assert.equal(siteProcess(dir, ['sync']).summary.get('shared'), 'synced');
@@ -89,7 +89,7 @@ startCounts('sync of a site with an event the origin lacks', { spawn: 11, reader
 
 startCounts(
   'sync of a site whose events the origin lacks while the origin holds events it lacks',
-  { spawn: 12, reader: 11 },
+  { spawn: 12, reader: 10 },
   (t, strategy) => {
     const { first, second } = sharedPair(t);
     assert.equal(
@@ -108,7 +108,7 @@ startCounts(
 
 startCounts(
   'sync --census --seeded that records the census of a garden with no origin',
-  { spawn: 14, reader: 9 },
+  { spawn: 14, reader: 8 },
   (t, strategy) => {
     const { dir, garden } = planted(t);
     const sha = git(dir, ['rev-parse', 'HEAD']);
@@ -120,7 +120,7 @@ startCounts(
 
 startCounts(
   'sync --census that records the census and pushes it, with no other pending census,',
-  { spawn: 15, reader: 12 },
+  { spawn: 15, reader: 11 },
   (t, strategy) => {
     const { dir, garden } = planted(t);
     bareRemote(dir);
@@ -134,7 +134,7 @@ startCounts(
 
 startCounts(
   'sync --census --seeded of a census already recorded, with no pending census left,',
-  { spawn: 12, reader: 6 },
+  { spawn: 13, reader: 6 },
   (t, strategy) => {
     const { dir, garden } = planted(t);
     const sha = git(dir, ['rev-parse', 'HEAD']);
@@ -147,7 +147,7 @@ startCounts(
 
 startCounts(
   'bed that makes a new bed for a claimed class in a garden with no origin',
-  { spawn: 9, reader: 6 },
+  { spawn: 9, reader: 5 },
   (t, strategy) => {
     const { dir } = planted(t);
     addWeed(dir, 'src/a.ts:1');
@@ -161,7 +161,7 @@ startCounts(
   },
 );
 
-startCounts('an add that adds a weed', { spawn: 7, reader: 5 }, (t, strategy) => {
+startCounts('an add that adds a weed', { spawn: 7, reader: 4 }, (t, strategy) => {
   const { dir } = planted(t);
 
   return gitStarts(
@@ -172,7 +172,7 @@ startCounts('an add that adds a weed', { spawn: 7, reader: 5 }, (t, strategy) =>
   );
 });
 
-startCounts('claim of a class with an origin and no race', { spawn: 24, reader: 14 }, (t, strategy) => {
+startCounts('claim of a class with an origin and no race', { spawn: 24, reader: 13 }, (t, strategy) => {
   const { dir } = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
@@ -181,13 +181,15 @@ startCounts('claim of a class with an origin and no race', { spawn: 24, reader: 
   return gitStarts(t, (env) => cliProcess(dir, ['claim', '--class', 'any-type'], env).status, strategy);
 });
 
-startCounts('close-class --tended with an origin and no shared bed', { spawn: 32, reader: 19 }, (t, strategy) => {
+startCounts('close-class --tended with an origin and no shared bed', { spawn: 35, reader: 21 }, (t, strategy) => {
   const { dir, garden } = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cliProcess(dir, ['claim', '--class', 'any-type']).status, 0);
   assert.equal(siteProcess(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
-  const tip = commit(join(garden, 'beds', 'any-type'), { 'checks/any-type.mjs': 'export {};\n' });
+  const tip = commit(join(garden, '.claude', 'worktrees', 'tometo-any-type'), {
+    'checks/any-type.mjs': 'export {};\n',
+  });
   const close = [
     'close-class',
     '--class',
@@ -203,7 +205,7 @@ startCounts('close-class --tended with an origin and no shared bed', { spawn: 32
 
 startCounts(
   'sync --census with one pending census of an older base left by a crashed tick',
-  { spawn: 16, reader: 13 },
+  { spawn: 16, reader: 12 },
   (t, strategy) => {
     const { dir, garden } = planted(t);
     bareRemote(dir);
@@ -218,7 +220,7 @@ startCounts(
   },
 );
 
-startCounts('list', { spawn: 5, reader: 3 }, (t, strategy) => {
+startCounts('list', { spawn: 6, reader: 3 }, (t, strategy) => {
   const { dir } = planted(t);
 
   return gitStarts(t, (env) => cliProcess(dir, ['list'], env).status, strategy);

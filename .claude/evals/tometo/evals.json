@@ -1,6 +1,6 @@
 {
   "plugin": "tometo",
-  "sample": "A clone of the sample repository's bare origin, main only, with a garden site planted by `site.ts open` and site-patterns.json as its .garden/patterns.json.",
+  "sample": "A clone of the sample repository's bare origin, main only, with its garden started by `site.ts open` and site-patterns.json as its .tometo/patterns.json (a plugin text from before the garden moved into the repository plants a .garden clone beside the sample and gets the file as that clone's .garden/patterns.json).",
   "evals": [
     {
       "id": 0,

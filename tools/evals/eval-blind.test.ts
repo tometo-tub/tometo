@@ -53,10 +53,12 @@ function gradedIteration(): string {
   for (const [index, [config, plugin]] of Object.entries(plugins).entries()) {
     const outputs = `${evalFolder}/${config}/run-1/outputs`;
     mkdirSync(outputs, { recursive: true });
-    writeFileSync(`${outputs}/result.json`, JSON.stringify({ cwd: `S:/samples/it-${String(index)}`, ms: 1 }));
+    writeFileSync(`${outputs}/result.json`, JSON.stringify({ cwd: `${iteration}/samples/it-${String(index)}`, ms: 1 }));
     writeFileSync(`${outputs}/calls.jsonl`, `{"input":"${plugin}/x.ts"}\n`);
     writeFileSync(`${outputs}/final.md`, `## result.json\n\nDone by ${config}.\n`);
   }
+  // The older plugin planted its garden in a clone beside its sample.
+  mkdirSync(`${iteration}/samples/it-1.garden`, { recursive: true });
 
   return iteration;
 }
@@ -77,7 +79,8 @@ test('blind gives the judge each run under a letter with its calls, report, meta
   const key: unknown = JSON.parse(readFileSync(`${iteration}/judge-garden-seed-1.key.json`, 'utf8'));
   const keyed = isRecord(key) ? Object.entries(key) : [];
   const runJson = (letter: string): unknown => JSON.parse(readFileSync(`${judgeFolder}/${letter}/run.json`, 'utf8'));
-  const checkout = (runDir: unknown): string => `S:/samples/it-${String(runDir).includes('new_skill') ? '0' : '1'}`;
+  const older = (runDir: unknown): boolean => String(runDir).includes('old_skill');
+  const checkout = (runDir: unknown): string => `${iteration}/samples/it-${older(runDir) ? '1' : '0'}`;
 
   assert.deepEqual(
     [
@@ -93,7 +96,7 @@ test('blind gives the judge each run under a letter with its calls, report, meta
       keyed.map(([, runDir]) => ({
         model: 'sonnet',
         checkout: checkout(runDir),
-        site: `${checkout(runDir)}.garden`,
+        garden: older(runDir) ? `${checkout(runDir)}.garden` : checkout(runDir),
       })),
     ],
   );

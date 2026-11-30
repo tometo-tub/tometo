@@ -1,8 +1,7 @@
-// The garden site and its log: where the site is, and how events are read from and appended to refs/tometo/log.
+// The garden and its log: which repository holds it, and how events are read from and appended to refs/tometo/log.
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 import { eventPath, maxClockOf, parseEvent, stamp } from './log.ts';
 import type { EventDraft, GardenEvent } from './log.ts';
@@ -102,14 +101,11 @@ export function plantWriter(site: string): void {
   }
 }
 
+// The garden lives in the repository itself, so its path is the main checkout's, from a bed's worktree too.
 export function siteOf(cwd: string): Located {
   const checkout = resolve(mainCheckout(cwd));
 
-  if (basename(checkout).endsWith('.garden')) {
-    throw new Error(`${cwd} is in a garden site or bed; run the garden scripts from the repository's checkout`);
-  }
-
-  return { checkout, path: join(dirname(checkout), `${basename(checkout)}.garden`) };
+  return { checkout, path: checkout };
 }
 
 export interface Site {
@@ -121,8 +117,8 @@ export interface Site {
 export type Located = Pick<Site, 'checkout' | 'path'>;
 
 export function requireSite(path: string): void {
-  if (!existsSync(join(path, '.git'))) {
-    throw new Error(`no garden site at ${path}; run site.ts open first`);
+  if (refTip(path, logRef) === undefined) {
+    throw new Error(`no garden in ${path}; run site.ts open first`);
   }
 }
 
@@ -175,7 +171,7 @@ function blobsAt(
       throw new Error(`the log's ${path} names ${oid}, a ${object.type}, not a file`);
     }
 
-    return object.kind === 'missing' ? [{ path, why: 'missing from the site' }] : [];
+    return object.kind === 'missing' ? [{ path, why: 'missing from the repository' }] : [];
   });
   const skipped = [
     ...listed.filter(({ type }) => type !== 'blob').map(({ type, path }) => ({ path, why: `a ${type}, not a file` })),

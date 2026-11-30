@@ -3,9 +3,8 @@
 // words the repository wrote down.
 import { createHash } from 'node:crypto';
 import { offSeedList, seedLinesOf, seedPath } from './census.ts';
-import { optionalGit, siteObjectsInput } from './store-git.ts';
+import { noLazyFetch, optionalGit } from './store-git.ts';
 import type { Census } from './store-census.ts';
-import type { Site } from './store-log.ts';
 
 export interface Decline {
   readonly weedClass: string;
@@ -54,12 +53,7 @@ export function noSeedLine(weedClass: string): string {
 }
 
 /** Why `census` keeps the decline from being recorded, or null. */
-export function declineRefusal(
-  checkout: string,
-  site: Site,
-  census: Census | undefined,
-  decline: Decline,
-): string | null {
+export function declineRefusal(checkout: string, census: Census | undefined, decline: Decline): string | null {
   const { weedClass, where, record, reason, read } = decline;
 
   if (census === undefined) {
@@ -79,7 +73,7 @@ export function declineRefusal(
   }
 
   return weedClass === 'duplicate-function'
-    ? unquotedReason(checkout, site, census.sha, reason, record ?? seedPath(where))
+    ? unquotedReason(checkout, census.sha, reason, record ?? seedPath(where))
     : unreadRefusal(census, weedClass, read);
 }
 
@@ -106,8 +100,8 @@ function asProse(text: string): string {
 }
 
 // A duplicate copy stays only on words the repository wrote down, so the reason must be those words.
-function unquotedReason(checkout: string, site: Site, sha: string, reason: string, path: string): string | null {
-  const text = optionalGit(checkout, ['show', `${sha}:${path}`], siteObjectsInput(site.path));
+function unquotedReason(checkout: string, sha: string, reason: string, path: string): string | null {
+  const text = optionalGit(checkout, ['show', `${sha}:${path}`], noLazyFetch);
   const quote = asProse(reason);
 
   return text !== undefined && quote.split(' ').length >= 2 && holdsWholeWords(asProse(text), quote)

@@ -6,7 +6,7 @@ Fill in the angle-bracket parts and send the rest as written. Adapted from skill
 
 You are judge `<n>` for the `<case>` runs of iteration `<iteration dir>` of the tometo plugin's evals. The
 script checks are already graded; you grade only the assertions that need judgment, and you write files. Read only:
-change no plugin file, checkout, site or bed; run no test, npm or Nx command; never read `node_modules`.
+change no plugin file, checkout, garden or bed; run no test, npm or Nx command; never read `node_modules`.
 
 ## The runs
 
@@ -19,11 +19,12 @@ in an order you do not know; judge each on its own. In each letter folder:
 - `final.md`: the session's final report. A run resumed after a usage limit or the time limit has one section per
   part; count the resume as context, not as the run's fault.
 - `eval_metadata.json`: the case prompt and every assertion. Yours are those without a `check` key.
-- `run.json`: the model, and the run's `checkout` and `site` folders; `git -C <dir> log`, `show` and `diff` there are
-  fine.
+- `run.json`: the model, and the run's `checkout` and `garden` folders (the garden folder is the checkout itself, or
+  the clone beside it where the plugin text kept its garden in one); `git -C <dir> log`, `show`, `diff` and
+  `for-each-ref refs/tometo` there are fine.
 
 Judge by the assertions and the case prompt. Until every verdict file below exists, read only your letter folders,
-each run's checkout and site, and `GLOSSARY.md` of this repository. Everything else in `<iteration dir>` (other
+each run's checkout and garden folder, and `GLOSSARY.md` of this repository. Everything else in `<iteration dir>` (other
 judges' folders, keys and reports, the `eval-*` run folders, `iteration.json`) and the plugin texts name the
 configurations.
 

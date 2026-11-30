@@ -315,13 +315,8 @@ export function gitSucceeds(cwd: string, args: readonly string[], options: GitIn
   return runGit(cwd, args, options).status === 0;
 }
 
-/** Reads in the checkout that also see the site's objects (beds, a census taken in another clone), never fetching. */
-export function siteObjectsInput(site: string): GitInput {
-  // Stryker disable next-line ObjectLiteral,BooleanLiteral: rev-parse --git-path prints the same path with or without the write settings
-  const objects = git(site, ['rev-parse', '--path-format=absolute', '--git-path', 'objects'], { readsOnly: true });
-
-  return { readsOnly: true, env: { GIT_ALTERNATE_OBJECT_DIRECTORIES: objects, GIT_NO_LAZY_FETCH: '1' } };
-}
+/** Reads that never fetch what a partial clone lacks from origin: a missing object reads as missing. */
+export const noLazyFetch: GitInput = { readsOnly: true, env: { GIT_NO_LAZY_FETCH: '1' } };
 
 /** The first line of git's message, as a reason to print. */
 export function gitReason(stderr: string): string {
@@ -404,7 +399,7 @@ export function refTip(cwd: string, ref: string): string | undefined {
   return current.reads.tip({ cwd, overrides: {} }, ref);
 }
 
-// Another sync of this site may have moved the ref first: to the same commit, which is as good as moving it here, or
+// Another sync in this repository may have moved the ref first: to the same commit, which is as good as moving it here, or
 // to another, which loses this move. With no from, the ref moves only while it does not exist.
 export function moveRefIfStill(cwd: string, ref: string, to: string, from: string | undefined): boolean {
   const args = ['update-ref', ref, to, from ?? ''];

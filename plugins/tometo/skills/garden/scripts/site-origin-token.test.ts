@@ -42,12 +42,11 @@ test('a sync through an origin URL holding a token pushes the queue, and prints 
     [0, { shared: 'synced', events: 1 }, git(garden, ['rev-parse', logRef])],
     output,
   );
+  // The token stays where the user put it, in the checkout's config, and nowhere else.
   assert.deepEqual(
-    [needles.filter((needle) => output.includes(needle)), filesHolding(join(garden, '.git'), needles)],
-    [[], []],
+    [needles.filter((needle) => output.includes(needle)), filesHolding(join(dir, '.git'), needles)],
+    [[], [join(dir, '.git', 'config')]],
   );
-  // The scan finds the token where it is: in the checkout's config.
-  assert.deepEqual(filesHolding(join(dir, '.git'), needles), [join(dir, '.git', 'config')]);
 });
 
 test("a sync through an origin URL whose token origin refuses, with git's tracing on, prints git's reason and none of the token", async (t) => {

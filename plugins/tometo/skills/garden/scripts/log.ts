@@ -79,7 +79,7 @@ export function checkFiles(tended: TendedClose): readonly string[] {
 export interface ClaimEvent extends EventBase {
   readonly op: 'claim';
   readonly class: string;
-  /** The site's writer id. */
+  /** This clone's writer id. */
   readonly writer: string;
   /** Display only: the checkout's `tometo.name`, or `writer <first 8 of the writer id>`; never `user.name`. */
   readonly holder: string;

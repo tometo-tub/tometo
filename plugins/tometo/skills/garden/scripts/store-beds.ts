@@ -1,5 +1,5 @@
 // The shared beds: which bed branches a sync pushes to origin as refs/tometo/beds/<class>, which stay local and why.
-import { join } from 'node:path';
+import { ownCommits } from './store-bed-commits.ts';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
 import {
   git,
@@ -7,6 +7,7 @@ import {
   gitSucceeds,
   isKnownAncestor,
   networkGit,
+  noLazyFetch,
   objectIds,
   pushReport,
   refsUnder,
@@ -15,7 +16,7 @@ import {
 import { logRef, machinePathTest, readReplica } from './store-log.ts';
 import type { Site } from './store-log.ts';
 
-const bedBranches = 'refs/heads/bed/';
+const bedBranches = 'refs/heads/tometo/';
 
 const fetchedBeds = 'refs/tometo-local/shared/beds/';
 
@@ -88,7 +89,6 @@ function readBedLog(log: string): { readonly commits: readonly string[]; readonl
 }
 
 function bedStaysLocal(site: Site, tip: string, shared: string | undefined): string | undefined {
-  const lent = { GIT_ALTERNATE_OBJECT_DIRECTORIES: join(site.path, '.git', 'objects'), GIT_NO_LAZY_FETCH: '1' };
   const { commits, added } = readBedLog(
     git(
       site.checkout,
@@ -107,13 +107,12 @@ function bedStaysLocal(site: Site, tip: string, shared: string | undefined): str
         '--remotes=origin',
         ...(shared === undefined ? [] : [shared]),
       ],
-      { readsOnly: true, env: lent },
+      noLazyFetch,
     ),
   );
-  // The bed's own commits were made in the site, so the checkout lacks them; one it holds came from somewhere else.
-  const held = objectIds(site.checkout, commits, { env: { GIT_NO_LAZY_FETCH: '1' } });
+  const own = new Set(ownCommits(site.checkout, tip));
 
-  if (held.some((oid) => oid !== undefined)) {
+  if (commits.some((commit) => !own.has(commit))) {
     return 'stays local: its base is on no branch fetched from origin';
   }
 
@@ -185,7 +184,7 @@ export function planBeds(site: Site, leaving: readonly { readonly path: string }
   });
   const pushing = judged.flatMap(({ weedClass, tip, why }) => (why === undefined ? [{ weedClass, tip }] : []));
   const diverged = judged.flatMap(({ weedClass, why }) =>
-    why === undefined ? [] : [`${weedClass}: bed/${weedClass} ${why}`],
+    why === undefined ? [] : [`${weedClass}: tometo/${weedClass} ${why}`],
   );
 
   return { pushing, diverged, landed };

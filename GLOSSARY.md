@@ -47,7 +47,7 @@ Said of a weed found again while it is still open; it is not queued twice.
 **Regrown**:
 Said of a weed of a class a tend pass closed, wherever it comes back; the check that was meant to hold it did not.
 A weed of a class only ever closed as a one-off is new, not regrown: no check was written to hold it. Its check is
-marked `not on the base` while the bed has not landed, and `base unknown` when the site cannot tell.
+marked `not on the base` while the bed has not landed, and `base unknown` when the garden cannot tell.
 
 **Kept**:
 Said of a weed taken off the queue for good with no check: a human or a tend pass judged it deliberate, or a seed
@@ -113,8 +113,8 @@ Together the events give the queue and each weed's status.
 _Avoid_: row, record (records are the repository's own)
 
 **Writer**:
-A garden site that adds events to the garden log, named by an id of its own that its claims carry. Two clones of
-one repository are two writers.
+A clone of the repository that adds events to the garden log, named by an id of its own that its claims carry. Two
+clones of one repository are two writers.
 
 **Records**:
 What the repository writes down about its own work: plans, summaries, lessons, decisions, agent instructions and
@@ -179,23 +179,18 @@ _Avoid_: baseline (a baseline is what a check tolerates)
 The branch work lands on, which a tick watches and a bed starts from. Short form: base.
 _Avoid_: target branch
 
-**Garden site**:
-A clone of the repository beside it that holds the garden log, the census and the beds, so the gardener's own work stays
-out of the repository's checkout.
-_Avoid_: garden clone, workspace
-
-**Garden branch**:
-The site's branch, which holds only the ignore rule for the beds, never the repository's code. The garden log
-and the census are not on it: each is a ref of its own.
+**Garden**:
+The repository's own record of its weeds: the garden log, the census and the beds, kept in the repository itself and
+shared through its `origin`. No checkout shows it.
+_Avoid_: site, garden site, garden clone (the garden is no clone)
 
 **Garden log**:
-The site's ref `refs/tometo/log`, which holds the garden's events, a set that only grows. It is a ref, not a branch
-or a folder, so nothing checks it out.
+The garden's events, a set that only grows. Nothing checks it out.
 _Avoid_: weeds file, queue branch
 
 **Shared log**:
-The garden log on the repository's `origin`, under the same ref. A site syncs with it: fetches it, merges it into its
-own garden log and pushes the result back.
+The garden log on the repository's `origin`. A sync fetches it, merges it into the local garden log and pushes the
+result back.
 _Avoid_: remote queue, garden remote
 
 **Share state**:
@@ -203,6 +198,6 @@ What a sync says about the shared log: `local`, `synced`, `offline`, `read-only`
 _Avoid_: sync status
 
 **Bed**:
-A tend pass's working copy and branch in the garden site, holding one proposed change for a human to land. A sync
-shares the bed of a tended close as the shared bed, which the next bed of its class in any clone starts from.
+A tend pass's worktree and branch in the repository, holding one proposed change for a human to land. A sync shares
+the bed of a tended close as the shared bed, which the next bed of its class in any clone starts from.
 _Avoid_: patch, fix branch

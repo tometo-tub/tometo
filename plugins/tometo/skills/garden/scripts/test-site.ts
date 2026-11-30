@@ -8,7 +8,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -76,22 +75,16 @@ export function planted(t: TestContext): Planted {
   });
   cpSync(template, folder, { recursive: true });
   const dir = join(folder, 'repo');
-  const garden = join(folder, 'repo.garden');
-  const config = join(garden, '.git', 'config');
-  const origin = (folderOfRepo: string): string =>
-    `url = ${join(realpathSync.native(folderOfRepo), 'repo').replaceAll('\\', '\\\\')}\n`;
+  const config = join(dir, '.git', 'config');
   const text = readFileSync(config, 'utf8');
-  assert.ok(text.includes(origin(template)), `${config} names its origin as ${origin(template)}`);
   assert.match(text, /^\twriter = /m);
+  // A replacer function, as a replacement string would expand a $& or $1.
   writeFileSync(
     config,
-    // Replacer functions, as a replacement string would expand a $& or $1 in the path.
-    text
-      .replace(origin(template), () => origin(folder))
-      .replace(/^\twriter = .*$/m, () => `\twriter = ${randomUUID()}`),
+    text.replace(/^\twriter = .*$/m, () => `\twriter = ${randomUUID()}`),
   );
 
-  return { dir, garden };
+  return { dir, garden: dir };
 }
 
 // A bare remote with the template's main pushed to it, made once per test process: a local push starts several

@@ -479,7 +479,7 @@ test('a census push whose lease another clone took first is decided again agains
   );
 });
 
-test('a sync whose move to the shared census another sync of the site beat with another census ends behind, saying so', (t) => {
+test('a sync whose move to the shared census another sync in this repository beat with another census ends behind, saying so', (t) => {
   const { first, second } = sharedPair(t);
   record(first, git(first.dir, ['rev-parse', 'HEAD']));
   const sha = commit(second.dir, { 'src/b.ts': 'export const b = 2;\n' });
@@ -488,10 +488,10 @@ test('a sync whose move to the shared census another sync of the site beat with 
 
   const result = sync(openSite(second.dir), { attempts: 1 });
 
-  assert.deepEqual([result.state, result.reason], ['behind', 'another sync of the site moved the census first']);
+  assert.deepEqual([result.state, result.reason], ['behind', 'another sync in this repository moved the census first']);
 });
 
-test('a sync whose record of its pending census another sync of the site beat with another census ends behind', (t) => {
+test('a sync whose record of its pending census another sync in this repository beat with another census ends behind', (t) => {
   const place = planted(t);
   bareRemote(place.dir);
   const sha = git(place.dir, ['rev-parse', 'HEAD']);
@@ -503,7 +503,7 @@ test('a sync whose record of its pending census another sync of the site beat wi
   assert.equal(sync(openSite(place.dir), { attempts: 1, census: sha }).state, 'behind');
 });
 
-test('a sync --census whose last record another sync of the site beat keeps the pending census', (t) => {
+test('a sync --census whose last record another sync in this repository beat keeps the pending census', (t) => {
   const place = planted(t);
   const sha = git(place.dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: place.garden, checkout: place.dir }, sha, censusText(sha));
@@ -524,7 +524,7 @@ test('a sync --census whose last record another sync of the site beat keeps the 
   );
 });
 
-test('a sync --census whose last record another sync of the site beat says the census stays pending', (t) => {
+test('a sync --census whose last record another sync in this repository beat says the census stays pending', (t) => {
   const place = planted(t);
   const sha = git(place.dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: place.garden, checkout: place.dir }, sha, censusText(sha));
@@ -540,7 +540,7 @@ test('a sync --census whose last record another sync of the site beat says the c
   );
 });
 
-test('a sync --census whose census another sync of the site recorded first counts it recorded', (t) => {
+test('a sync --census whose census another sync in this repository recorded first counts it recorded', (t) => {
   const place = planted(t);
   const sha = git(place.dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: place.garden, checkout: place.dir }, sha, censusText(sha));
@@ -615,7 +615,7 @@ test('a sync of a site whose census is not a census says on stderr that it stays
     [synced.status, synced.stderr],
     [
       0,
-      `site: the site's ${censusRef} is not a census, so it stays local; delete it in the site (git update-ref -d ${censusRef}), and the next tick records a new one\n`,
+      `site: the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one\n`,
     ],
   );
 });

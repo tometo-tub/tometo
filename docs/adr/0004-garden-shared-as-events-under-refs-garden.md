@@ -105,3 +105,14 @@ remote for good.
 - The stored plain form keeps each `\` as it is, since a backslash is a legal file name character on Linux and macOS;
   only the check reads it as `/`. So a name such as `.\c:` is refused there though it is legal, which errs on the
   safe side.
+
+## Update, 2026-11-30: the garden moves into the repository
+
+ADR 0008 keeps the garden in the repository itself, with no clone beside it. Three things above change:
+
+- The shared refs are `refs/tometo/log`, `refs/tometo/census` and `refs/tometo/beds/<class>`; the refs that stay on
+  one machine (pending censuses, what the last sync saw, refs not yet pushed) are under `refs/tometo-local/`. Nothing
+  moves the old `refs/garden/*` refs: a garden started before this change starts again.
+- "Every site holds a full copy" now reads "every clone that gardens holds a full copy".
+- A bed's own commits are no longer the ones a second object store lacks. They are the commits that no ref, reflog or
+  worktree HEAD outside the garden's own holds; the rest of that rule is unchanged.

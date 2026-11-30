@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { renameRetrying, resolveBase } from './site.ts';
+import { resolveBase } from './site.ts';
 import { readStrategyVariable } from './store-git-objects.ts';
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
@@ -186,7 +186,7 @@ test('open gives a new site a writer id of its own, which a second open keeps', 
 
   assert.match(writer, /^[0-9a-f-]{36}$/);
   assert.equal(git(garden, ['config', 'tometo.writer']), writer);
-  assert.notEqual(git(join(dirname(other), 'repo.garden'), ['config', 'tometo.writer']), writer);
+  assert.notEqual(git(other, ['config', 'tometo.writer']), writer);
 });
 
 test('open plants the garden log on a site planted before the site held one', (t) => {
@@ -211,25 +211,26 @@ test('open gives a writer id to a site whose log has lost it, and keeps the log'
   assert.equal(git(garden, ['rev-parse', logRef]), log);
 });
 
-test('open refuses a repository at the site path that has no garden branch, and writes nothing into it', (t) => {
+test("open leaves the repository's branches, HEAD, index and files as they were", (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  const garden = join(dirname(dir), 'repo.garden');
-  git(dirname(dir), ['clone', '-q', dir, garden]);
+  writeFileSync(join(dir, 'src', 'a.ts'), 'export const a = 2;\n');
+  const before = [
+    git(dir, ['for-each-ref', 'refs/heads', 'refs/tags']),
+    git(dir, ['rev-parse', 'HEAD']),
+    git(dir, ['status', '--porcelain']),
+  ];
 
   const result = site(dir, ['open', '--base', 'main']);
 
-  assert.match(
-    result.stderr,
-    /^site: .+repo\.garden has no garden branch, so it is not a garden site; move it away and run open again\n$/,
-  );
+  assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
     [
-      result.status,
-      git(garden, ['for-each-ref', 'refs/tometo']),
-      git(garden, ['config', '--local', '--list']).includes('tometo.writer'),
+      git(dir, ['for-each-ref', 'refs/heads', 'refs/tags']),
+      git(dir, ['rev-parse', 'HEAD']),
+      git(dir, ['status', '--porcelain']),
     ],
-    [2, '', false],
+    before,
   );
 });
 
@@ -246,16 +247,14 @@ test('open on a site whose config git cannot read exits 2 with the error git giv
   );
 });
 
-test('open refuses a repository with no user.email and plants no site', (t) => {
+test('open plants the garden in a repository with no user.email, as the garden commits name their own author', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
   git(dir, ['config', 'user.email', '']);
 
   const result = site(dir, ['open']);
 
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /user\.email/);
-  assert.equal(existsSync(join(dirname(dir), 'repo.garden')), false);
+  assert.deepEqual([result.status, result.summary.get('created')], [0, true], result.stderr);
 });
 
 test('open in a repository with no origin reports the garden as local', (t) => {
@@ -311,7 +310,7 @@ test('a site planted from a clone of depth 1 fetches and pushes the garden log',
 
   assert.deepEqual(
     [result.summary.get('shared'), result.summary.get('events'), git(remote, ['rev-parse', logRef])],
-    ['synced', 1, git(join(dirname(source), 'clone.garden'), ['rev-parse', logRef])],
+    ['synced', 1, git(clone, ['rev-parse', logRef])],
   );
 });
 
@@ -327,14 +326,14 @@ test('sync in a repository with no origin prints that the garden stays local and
   );
 });
 
-test('sync in a repository with no garden site exits 2 saying to open the site first', (t) => {
+test('sync in a repository with no garden exits 2 saying to open it first', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
   const result = site(dir, ['sync']);
 
   assert.deepEqual(
-    [result.status, /^site: no garden site at .*repo\.garden; run site\.ts open first\n$/.test(result.stderr)],
+    [result.status, /^site: no garden in .*repo; run site\.ts open first\n$/.test(result.stderr)],
     [2, true],
     result.stderr,
   );
@@ -500,7 +499,7 @@ test('an unknown command is a usage error and plants no site', (t) => {
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /usage/);
-  assert.equal(existsSync(join(dirname(dir), 'repo.garden')), false);
+  assert.equal(git(dir, ['for-each-ref', 'refs/tometo']), '');
 });
 
 test('an argument the command does not take is a usage error, not ignored', (t) => {
@@ -509,7 +508,7 @@ test('an argument the command does not take is a usage error, not ignored', (t) 
 
   const branchWithoutFlag = site(dir, ['open', 'develop']);
   const messageOnOpen = site(dir, ['open', '--message', 'garden: watch']);
-  const plantedAnyway = existsSync(join(dirname(dir), 'repo.garden'));
+  const plantedAnyway = git(dir, ['for-each-ref', 'refs/tometo']) !== '';
   const opened = site(dir, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
   const baseOnSync = site(dir, ['sync', '--census', 'a'.repeat(40), '--base', 'main']);
@@ -527,7 +526,7 @@ test('--class belongs to bed alone, and --message to no command', (t) => {
   const messageOnBed = site(dir, ['bed', '--class', 'any-type', '--base', 'main', '--message', 'garden: watch']);
 
   assert.deepEqual([classOnOpen.status, classOnSync.status, messageOnBed.status], [2, 2, 2]);
-  assert.equal(git(garden, ['branch', '--list', 'bed/*']), '');
+  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('--census and --seeded belong to sync alone', (t) => {
@@ -552,90 +551,7 @@ test('bed without --class or without --base is a usage error, not an open', (t) 
 
   assert.deepEqual([withoutBase.status, withoutClass.status], [2, 2]);
   assert.match(withoutClass.stderr, /usage/);
-  assert.equal(git(garden, ['branch', '--list', 'bed/*']), '');
-});
-
-// A rename on Windows that fails with each given error code in turn, then goes through. Renames and waits go to
-// one log.
-function renameFailing(...codes: readonly string[]): {
-  readonly calls: string[];
-  readonly rename: (from: string, to: string) => void;
-  readonly wait: () => void;
-  readonly platform: NodeJS.Platform;
-} {
-  const calls: string[] = [];
-  let tries = 0;
-  const rename = (from: string, to: string): void => {
-    calls.push(`${from}->${to}`);
-    const code = codes[tries];
-    tries += 1;
-
-    if (code !== undefined) {
-      throw Object.assign(new Error(code), { code });
-    }
-  };
-
-  return { calls, rename, wait: () => calls.push('wait'), platform: 'win32' };
-}
-
-test('a rename that nothing holds up runs once', () => {
-  const standIn = renameFailing();
-
-  renameRetrying('a', 'b', standIn);
-
-  assert.deepEqual(standIn.calls, ['a->b']);
-});
-
-test('a rename held up by a Windows file lock waits and tries again until it goes through', () => {
-  const standIn = renameFailing('EPERM', 'EPERM', 'EPERM');
-
-  renameRetrying('a', 'b', standIn);
-
-  assert.deepEqual(standIn.calls, ['a->b', 'wait', 'a->b', 'wait', 'a->b', 'wait', 'a->b']);
-});
-
-test('a rename held up as busy or access denied is waited out like any file lock', () => {
-  const standIn = renameFailing('EBUSY', 'EACCES');
-
-  renameRetrying('a', 'b', standIn);
-
-  assert.deepEqual(standIn.calls, ['a->b', 'wait', 'a->b', 'wait', 'a->b']);
-});
-
-test('a file lock is waited out for real time when no wait is given', () => {
-  const { rename, platform } = renameFailing('EPERM');
-  const started = performance.now();
-
-  renameRetrying('a', 'b', { rename, platform });
-
-  assert.ok(performance.now() - started >= 200);
-});
-
-test('a file lock that never lets go is thrown after a bounded number of tries', () => {
-  const standIn = renameFailing(...Array.from({ length: 100 }, () => 'EPERM'));
-
-  assert.throws(() => {
-    renameRetrying('a', 'b', standIn);
-  }, /EPERM/);
-  assert.equal(standIn.calls.filter((call) => call === 'a->b').length, 20);
-});
-
-test('a rename error that is not a file lock is thrown at once', () => {
-  const standIn = renameFailing('ENOENT');
-
-  assert.throws(() => {
-    renameRetrying('a', 'b', standIn);
-  }, /ENOENT/);
-  assert.deepEqual(standIn.calls, ['a->b']);
-});
-
-test('on Linux and macOS a permission error from a rename is thrown at once, not waited out', () => {
-  const standIn = renameFailing('EPERM');
-
-  assert.throws(() => {
-    renameRetrying('a', 'b', { ...standIn, platform: 'linux' });
-  }, /EPERM/);
-  assert.deepEqual(standIn.calls, ['a->b']);
+  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('open in a clone with no local main reports origin/main', (t) => {
@@ -688,15 +604,16 @@ for (const [strategy, commands] of [
       'remote',
       'for-each-ref',
       'rev-parse',
-      'cat-file',
+      'rev-parse',
       'config',
+      'check-ignore',
       'remote',
       'rev-parse',
       'ls-tree',
       'cat-file',
     ],
   ],
-  ['reader', ['rev-parse', 'remote', 'for-each-ref', 'cat-file', 'cat-file', 'config', 'remote']],
+  ['reader', ['rev-parse', 'remote', 'for-each-ref', 'cat-file', 'config', 'check-ignore', 'remote']],
 ] as const) {
   test(`open on a planted site reads the base without reading the repository config first, reading through ${strategy}`, (t) => {
     const { dir } = planted(t);
@@ -742,7 +659,7 @@ test('open refuses a base whose name the agent could not pass to a shell as it i
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /x\$\(id\)/);
-  assert.equal(existsSync(join(dirname(dir), 'repo.garden')), false);
+  assert.equal(git(dir, ['for-each-ref', 'refs/tometo']), '');
 });
 
 test('open refuses a base whose first character a shell would expand', (t) => {
@@ -754,35 +671,26 @@ test('open refuses a base whose first character a shell would expand', (t) => {
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /\$HOME has characters a shell would expand/);
-  assert.equal(existsSync(join(dirname(dir), 'repo.garden')), false);
+  assert.equal(git(dir, ['for-each-ref', 'refs/tometo']), '');
 });
 
-test('open from inside a bed is an error and plants no site there', (t) => {
-  const { garden } = planted(t);
-  const bed = join(garden, 'beds', 'any-type');
-  git(garden, ['worktree', 'add', '-q', '-b', 'bed/any-type', bed, 'main']);
+for (const [from, worktreeOf] of [
+  ['a bed', (dir: string): string => join(dir, '.claude', 'worktrees', 'tometo-any-type')],
+  ['a linked worktree', (dir: string): string => join(dirname(dir), 'agent-x')],
+] as const) {
+  test(`open from ${from} uses the garden of the main checkout`, (t) => {
+    const { dir } = planted(t);
+    const worktree = worktreeOf(dir);
+    git(dir, ['worktree', 'add', '-q', '--detach', worktree, 'main']);
 
-  const result = site(bed, ['open', '--base', 'main']);
+    const result = site(worktree, ['open', '--base', 'main']);
 
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /checkout/);
-  assert.equal(existsSync(join(garden, 'beds', 'any-type.garden')), false);
-});
-
-test('open from a linked worktree uses the site beside the main checkout', (t) => {
-  const dir = repo(t);
-  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  const worktree = join(dirname(dir), 'agent-x');
-  git(dir, ['worktree', 'add', '-q', '-b', 'agent-x', worktree]);
-
-  const result = site(worktree, ['open', '--base', 'main']);
-
-  assert.equal(result.status, 0, result.stderr);
-  const reported = result.summary.get('site');
-  assert.ok(typeof reported === 'string');
-  assert.equal(realpathSync.native(reported), realpathSync.native(join(dirname(dir), 'repo.garden')));
-  assert.equal(existsSync(join(dirname(dir), 'agent-x.garden')), false);
-});
+    assert.equal(result.status, 0, result.stderr);
+    const reported = result.summary.get('site');
+    assert.ok(typeof reported === 'string');
+    assert.equal(realpathSync.native(reported), realpathSync.native(dir));
+  });
+}
 
 test('sync --census --seeded adds a seed event naming the commit the seed pass read', (t) => {
   const { dir, garden } = planted(t);
@@ -926,62 +834,6 @@ test('open reports the site seeded once sync --census --seeded has run, and not 
   assert.deepEqual([before.summary.get('seeded'), after.summary.get('seeded')], [false, true]);
 });
 
-test('open refuses a folder where the site goes that is not a site, before cloning anything', (t) => {
-  const dir = repo(t);
-  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  const garden = join(dirname(dir), 'repo.garden');
-  mkdirSync(garden);
-  writeFileSync(join(garden, 'notes.txt'), 'mine\n');
-
-  const result = site(dir, ['open', '--base', 'main']);
-
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /repo\.garden is not a garden site/);
-  assert.equal(existsSync(join(dirname(dir), 'repo.garden.planting')), false);
-  assert.equal(readFileSync(join(garden, 'notes.txt'), 'utf8'), 'mine\n');
-});
-
-test('open without a base looks for no census in a folder where the site goes that is not a site', (t) => {
-  const dir = repo(t);
-  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  mkdirSync(join(dirname(dir), 'repo.garden'));
-
-  const result = site(dir, ['open']);
-
-  assert.deepEqual(
-    [result.status, /^site: .+repo\.garden is not a garden site; move it away/.test(result.stderr)],
-    [2, true],
-    result.stderr,
-  );
-});
-
-test('open plants over the leftover of a plant that stopped part way', (t) => {
-  const dir = repo(t);
-  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  const leftover = join(dirname(dir), 'repo.garden.planting');
-  git(dirname(dir), ['clone', '-q', '--no-checkout', dir, leftover]);
-
-  const result = site(dir, ['open', '--base', 'main']);
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.summary.get('created'), true);
-  assert.equal(existsSync(leftover), false);
-  assert.equal(git(join(dirname(dir), 'repo.garden'), ['log', '--format=%s']), 'garden: plant');
-});
-
-test('open plants a site that keeps the garden log its clone copied from the checkout, reading through reader', (t) => {
-  const { dir, garden } = planted(t);
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
-  git(dir, ['fetch', '-q', garden, `${logRef}:${logRef}`]);
-  rmSync(garden, { recursive: true, force: true });
-  const env = configEnv([['remote.origin.fetch', '+refs/tometo/*:refs/tometo/*']]);
-
-  const result = site(dir, ['open', '--base', 'main'], { ...env, [readStrategyVariable]: 'reader' });
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(garden, ['rev-parse', logRef]), git(dir, ['rev-parse', logRef]));
-});
-
 test('a census that is not a census does not stop open, which takes the base it would take with none', (t) => {
   const { dir, garden } = planted(t);
   writeCensusText(garden, '{"rev":');
@@ -1012,7 +864,7 @@ test('the site runs none of the user hooks and signs nothing, whatever the user 
 
   const opened = site(dir, ['open', '--base', 'main'], env);
   assert.equal(opened.status, 0, opened.stderr);
-  const recorded = site(dir, ['sync', '--census', pendCensus(dir, join(dirname(dir), 'repo.garden')).sha], env);
+  const recorded = site(dir, ['sync', '--census', pendCensus(dir, dir).sha], env);
 
   assert.equal(recorded.status, 0, recorded.stderr);
   assert.equal(existsSync(ran) ? readFileSync(ran, 'utf8') : '', '');
@@ -1031,7 +883,7 @@ test('the site runs none of the hooks the user set up by name in their git confi
 
   const opened = site(dir, ['open', '--base', 'main'], env);
   assert.equal(opened.status, 0, opened.stderr);
-  const recorded = site(dir, ['sync', '--census', pendCensus(dir, join(dirname(dir), 'repo.garden')).sha], env);
+  const recorded = site(dir, ['sync', '--census', pendCensus(dir, dir).sha], env);
   assert.equal(recorded.status, 0, recorded.stderr);
   cli(dir, ['add', '--class', 'probe', '--where', 'src/a.ts:1', '--source', 'census:probe'], env);
   cli(dir, ['claim', '--class', 'probe'], env);
@@ -1057,7 +909,7 @@ for (const [holds, name] of [
 
     const opened = site(dir, ['open', '--base', 'main'], env);
     assert.equal(opened.status, 0, opened.stderr);
-    const recorded = site(dir, ['sync', '--census', pendCensus(dir, join(dirname(dir), 'repo.garden')).sha], env);
+    const recorded = site(dir, ['sync', '--census', pendCensus(dir, dir).sha], env);
 
     assert.equal(recorded.status, 0, recorded.stderr);
     assert.equal(existsSync(ran) ? readFileSync(ran, 'utf8') : '', '');
@@ -1077,7 +929,7 @@ test('open without git on the PATH is an error that names git, not a crash', (t)
   assert.match(result.stderr, /^site: git /);
 });
 
-test('open run with GIT_DIR set, as from a git hook, plants the site and leaves the repository alone', (t) => {
+test('open run with GIT_DIR set, as from a git hook, plants the garden and leaves the checkout on its branch', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
@@ -1085,19 +937,7 @@ test('open run with GIT_DIR set, as from a git hook, plants the site and leaves 
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(git(dir, ['branch', '--show-current']), 'main');
-  assert.equal(git(join(dirname(dir), 'repo.garden'), ['log', '--format=%s', 'garden']), 'garden: plant');
-});
-
-test('open keeps git settings passed in the environment, such as an identity for a container', (t) => {
-  const dir = repo(t);
-  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  git(dir, ['config', '--unset', 'user.email']);
-  const env = configEnv([['user.email', 'env@example.com']]);
-
-  const result = site(dir, ['open', '--base', 'main'], env);
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(join(dirname(dir), 'repo.garden'), ['log', '--format=%ae', 'garden']), 'env@example.com');
+  assert.equal(git(dir, ['show', `${logRef}:garden.json`]), '{"format":1}');
 });
 
 test('open reads the identity from the repository even with GIT_CONFIG naming another config file', (t) => {
@@ -1112,7 +952,7 @@ test('open reads the identity from the repository even with GIT_CONFIG naming an
   assert.equal(readFileSync(other, 'utf8'), '[user]\n');
 });
 
-test('open in a checkout whose git folder lives elsewhere plants the site beside the checkout', (t) => {
+test('open in a checkout whose git folder lives elsewhere plants the garden in that git folder', (t) => {
   const parent = dirname(repo(t));
   const checkout = join(parent, 'separate');
   git(parent, ['init', '-q', '-b', 'main', '--separate-git-dir', join(parent, 'separate.git'), checkout]);
@@ -1123,24 +963,24 @@ test('open in a checkout whose git folder lives elsewhere plants the site beside
   const result = site(checkout, ['open', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(join(parent, 'separate.garden'), ['log', '--format=%s', 'garden']), 'garden: plant');
+  assert.equal(git(join(parent, 'separate.git'), ['show', `${logRef}:garden.json`]), '{"format":1}');
 });
 
-test('open on an existing site plants nothing new', (t) => {
+test('open on an existing garden plants nothing new', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
   const first = site(dir, ['open', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
+  const log = git(dir, ['rev-parse', logRef]);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 
   const second = site(dir, ['open', '--base', 'main']);
 
   assert.equal(second.status, 0, second.stderr);
-  assert.equal(second.summary.get('created'), false);
-  assert.equal(git(join(dirname(dir), 'repo.garden'), ['rev-list', '--count', 'garden']), '1');
+  assert.deepEqual([second.summary.get('created'), git(dir, ['rev-parse', logRef])], [false, log]);
 });
 
-test('open creates the site beside the repository, holding only the plant commit on an orphan garden branch', (t) => {
+test('open plants the garden in the repository itself and reports the repository as its site', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
@@ -1149,13 +989,38 @@ test('open creates the site beside the repository, holding only the plant commit
   assert.equal(result.status, 0, result.stderr);
   const reported = result.summary.get('site');
   assert.ok(typeof reported === 'string');
-  const expected = join(dirname(dir), 'repo.garden');
-  assert.equal(realpathSync.native(reported), realpathSync.native(expected));
-  assert.equal(result.summary.get('created'), true);
-  assert.equal(result.summary.get('seeded'), false);
-  assert.equal(result.summary.get('base'), 'main');
-  assert.equal(git(expected, ['branch', '--show-current']), 'garden');
-  assert.equal(git(expected, ['log', '--format=%s | %an <%ae>']), 'garden: plant | test <test@example.com>');
-  assert.equal(git(expected, ['ls-tree', '-r', '--name-only', 'HEAD']), '.gitignore');
-  assert.equal(readFileSync(join(expected, '.gitignore'), 'utf8'), '/beds/\n');
+  assert.equal(realpathSync.native(reported), realpathSync.native(dir));
+  assert.deepEqual(
+    [result.summary.get('created'), result.summary.get('seeded'), result.summary.get('base')],
+    [true, false, 'main'],
+  );
+  assert.equal(existsSync(join(dirname(dir), 'repo.garden')), false);
+});
+
+test('open hides the beds from git status with a line in info/exclude, written once', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
+  const exclude = join(dir, '.git', 'info', 'exclude');
+  writeFileSync(exclude, '*.log');
+
+  site(dir, ['open', '--base', 'main']);
+  site(dir, ['open', '--base', 'main']);
+  mkdirSync(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { recursive: true });
+  writeFileSync(join(dir, '.claude', 'worktrees', 'tometo-any-type', 'x.ts'), '');
+
+  assert.deepEqual(
+    [readFileSync(exclude, 'utf8'), git(dir, ['status', '--porcelain'])],
+    ['*.log\n/.claude/worktrees/\n', ''],
+  );
+});
+
+test("open adds no exclude line when the repository's own ignore rules already hide the beds", (t) => {
+  const dir = repo(t);
+  commit(dir, { '.gitignore': '.claude/worktrees/\n' });
+  const exclude = join(dir, '.git', 'info', 'exclude');
+  const before = existsSync(exclude) ? readFileSync(exclude, 'utf8') : undefined;
+
+  site(dir, ['open', '--base', 'main']);
+
+  assert.equal(existsSync(exclude) ? readFileSync(exclude, 'utf8') : undefined, before);
 });

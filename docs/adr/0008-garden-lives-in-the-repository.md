@@ -1,0 +1,30 @@
+# The garden lives in the repository it gardens, under names that start with tometo
+
+The plugin uses one repository and no clone beside it. The maintainer's requirement: "the plugin only uses a single
+repo. All plugin work should be in worktrees/branches/tags in the very same repo. All branches, tags, worktrees, etc.
+managed by the plugin should be prefixed with "tometo-" or "tometo/" for clarity." So the garden's shared refs are
+`refs/tometo/*` (the log, the census and the shared beds), the refs that stay on one machine are
+`refs/tometo-local/*`, each bed is the branch `tometo/<class>` with its worktree at
+`.claude/worktrees/tometo-<class>` in the main checkout, and the census patterns file is `.tometo/patterns.json`.
+The scripts write the garden's refs with plumbing only, so the checkout's branch, index and files stay as they were.
+
+## Considered Options
+
+- **A separate clone beside the repository** (ADR 0001). Ruled out by the requirement above.
+- **Bed worktrees under `.git/tometo/worktrees`.** Claude Code refuses writes under `.git/`, so a tend pass could not
+  edit its bed.
+- **Bed worktrees under `.tometo/worktrees`.** A repository's ignore rules do not hide that folder, so tools such as
+  Prettier read the beds' files as the checkout's own. `.claude/worktrees/` is where Claude Code keeps its own
+  worktrees, and repositories usually ignore it already; where they do not, `site.ts open` adds `/.claude/worktrees/`
+  to `.git/info/exclude`.
+
+## Consequences
+
+- Other agents in the repository see the garden: `tometo/*` branches in `git branch`, bed worktrees in
+  `git worktree list`, and `refs/tometo/*` in `git for-each-ref`. ADR 0001 avoided this. The prefix names them; it
+  does not protect them from another agent's branch or worktree clean-up.
+- A bed may bring `origin` only its own commits (ADR 0004). With one object store, a bed's own commits are the ones
+  no ref, reflog or worktree HEAD outside the garden holds. Git has no single `rev-list` form for that, so the
+  holders are listed one by one and excluded.
+- Fetching the garden writes no `FETCH_HEAD` and no tags (`--no-write-fetch-head --no-tags`), so a sync leaves the
+  repository's own fetch state as it was.

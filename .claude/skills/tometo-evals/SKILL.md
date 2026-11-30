@@ -38,7 +38,8 @@ of the sample repository), `LZ_EVAL_RUN_SLIM` (the path of the slim runner, `run
 3. `node tools/evals/eval-run.ts scaffold <iteration dir>`. It keeps every sample that exists and makes the missing
    ones, so after raising `runs` it scaffolds only the new runs' samples.
 
-Done when every configuration, model and run has a sample with a `.garden` site beside it.
+Done when every configuration, model and run has a sample whose garden `site.ts open` started: in the sample's own
+refs, or, for a plugin text from before the garden moved into the repository, in a `.garden` clone beside it.
 
 ## 2. Run the cases
 
@@ -61,7 +62,7 @@ scaffolds fresh samples and runs the seed pass. Once every seed rerun exited 0,
 that crashed starts over the same way, from its seed run, and so do two more: one the time limit killed, whose
 `result.json` names no session, and one the usage limit stopped before it read the skill's references, because a
 resumed session keeps none of the skill's permissions and its first reference read is refused (iteration 9, two
-runs). A killed tend run can leave an Nx daemon running in its bed, and `rerun` then fails to move the site; stop the
+runs). A killed tend run can leave an Nx daemon running in its bed, and `rerun` then fails to move the sample; stop the
 process whose command line names the sample first. Delete the `set-aside-<n>` folders once nothing in them is
 wanted.
 
@@ -118,7 +119,7 @@ group instead of a full re-run when possible." Results are not clear when a wors
 differs, or when the gain the change targets rests on one run per model. Set `runs` in `iteration.json` and go back to
 step 1.3; steps 2 to 4 then run and judge only the new runs, and the benchmark covers every run.
 
-Record the decision with its evidence in the plan or log the round belongs to. Then remove each sample, its `.garden` site and
-its `-origin.git` (all under `LZ_EVAL_SAMPLES_ROOT`), and `git worktree remove` the worktrees of step 1.
+Record the decision with its evidence in the plan or log the round belongs to. Then remove each sample, its `.garden` clone if it has one,
+and its `-origin.git` (all under `LZ_EVAL_SAMPLES_ROOT`), and `git worktree remove` the worktrees of step 1.
 
 Done when the decision and every worse assertion with its cause are recorded and the samples and worktrees are gone.

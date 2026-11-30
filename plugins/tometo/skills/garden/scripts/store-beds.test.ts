@@ -142,7 +142,7 @@ test('a bed whose ref on origin is not a commit stays local and is named, and th
     [result.state, result.notes, git(place.remote, ['rev-parse', logRef])],
     [
       'synced',
-      ["any-type: bed/any-type stays local: origin's refs/tometo/beds/any-type is not a commit"],
+      ["any-type: tometo/any-type stays local: origin's refs/tometo/beds/any-type is not a commit"],
       git(place.garden, ['rev-parse', logRef]),
     ],
   );
@@ -158,7 +158,7 @@ test('site sync names a bed it left out on stderr', (t) => {
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, "site: any-type: bed/any-type does not descend from origin's bed\n"],
+    [0, "site: any-type: tometo/any-type does not descend from origin's bed\n"],
   );
 });
 
@@ -321,7 +321,7 @@ test('a bed made from a commit no branch fetched from origin holds stays local a
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ['any-type: bed/any-type stays local: its base is on no branch fetched from origin'], ''],
+    ['synced', ['any-type: tometo/any-type stays local: its base is on no branch fetched from origin'], ''],
   );
 });
 
@@ -330,8 +330,7 @@ test('a bed made from a commit only a tag holds stays local and is named', (t) =
   commit(place.dir, { 'src/private.ts': 'export const unpushed = 1;\n' });
   git(place.dir, ['tag', 'private']);
   git(place.dir, ['reset', '-q', '--hard', 'HEAD~1']);
-  git(place.bed, ['fetch', '-q', 'origin', 'refs/tags/private']);
-  git(place.bed, ['merge', '-q', '--ff-only', 'FETCH_HEAD']);
+  git(place.bed, ['merge', '-q', '--ff-only', 'private']);
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   git(place.dir, ['config', 'tometo.share', 'true']);
@@ -340,7 +339,7 @@ test('a bed made from a commit only a tag holds stays local and is named', (t) =
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ['any-type: bed/any-type stays local: its base is on no branch fetched from origin'], ''],
+    ['synced', ['any-type: tometo/any-type stays local: its base is on no branch fetched from origin'], ''],
   );
 });
 
@@ -351,7 +350,7 @@ function signTipByHand(bed: string): void {
     encoding: 'utf8',
     input: `${text.replace(/^(committer .*)$/m, '$1\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n fake\n -----END PGP SIGNATURE-----')}\n`,
   });
-  git(bed, ['update-ref', 'refs/heads/bed/any-type', signed.stdout.trim()]);
+  git(bed, ['update-ref', 'refs/heads/tometo/any-type', signed.stdout.trim()]);
 }
 
 test("a sync reads a signed bed's commits without starting the program that checks signatures", (t) => {
@@ -382,7 +381,7 @@ test("a bed that adds a line holding the site's path stays local and is named", 
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ['any-type: bed/any-type stays local: it holds a path on this machine'], ''],
+    ['synced', ['any-type: tometo/any-type stays local: it holds a path on this machine'], ''],
   );
 });
 
@@ -397,7 +396,11 @@ function keptLocalForAPath(t: TestContext, make: (place: Tended) => void): reado
   return [result.state, result.notes, bedRef(place.remote)];
 }
 
-const keptForAPath = ['synced', ['any-type: bed/any-type stays local: it holds a path on this machine'], ''] as const;
+const keptForAPath = [
+  'synced',
+  ['any-type: tometo/any-type stays local: it holds a path on this machine'],
+  '',
+] as const;
 
 test("a bed that adds a line starting with ++ and holding the site's path stays local", (t) => {
   assert.deepEqual(
@@ -432,12 +435,13 @@ test("a bed whose merge adds, in its resolution only, a line holding the site's 
     keptLocalForAPath(t, (place) => {
       git(place.bed, ['switch', '-q', '-c', 'side']);
       commit(place.bed, { 'checks/side.txt': 'side\n' });
-      git(place.bed, ['switch', '-q', 'bed/any-type']);
+      git(place.bed, ['switch', '-q', 'tometo/any-type']);
       commit(place.bed, { 'checks/main.txt': 'main\n' });
       git(place.bed, ['merge', '-q', '--no-commit', 'side']);
       writeFileSync(join(place.bed, 'checks', 'merged.txt'), `built in ${realpathSync.native(place.garden)}\n`);
       git(place.bed, ['add', '-A']);
       git(place.bed, ['commit', '-q', '--no-edit']);
+      git(place.bed, ['branch', '-q', '-D', 'side']);
       tend(place, { 'checks/any-type.mjs': 'export {};\n' });
     }),
     keptForAPath,
@@ -467,7 +471,7 @@ function endTipMessageWithNoLineBreak(bed: string, lastLine: string): void {
     encoding: 'utf8',
     input: `${text.slice(0, text.indexOf('\n\n'))}\n\nnotes\n\n${lastLine}`,
   });
-  git(bed, ['update-ref', 'refs/heads/bed/any-type', ended.stdout.trim()]);
+  git(bed, ['update-ref', 'refs/heads/tometo/any-type', ended.stdout.trim()]);
 }
 
 test("a bed whose commit message ends, with no line break, in a line that is the site's path stays local", (t) => {
@@ -555,7 +559,7 @@ test('a bed that adds the line here is pushed when the home folder is the relati
   assert.deepEqual([result.notes, bedRef(place.remote)], [[], place.tip]);
 });
 
-test("a sync looks in the checkout for the bed's own commits and for no other name", (t) => {
+test("a sync reads a bed's commits, and what else holds them, without fetching what a partial clone lacks", (t) => {
   const place = tendedWhileLocal(t);
   const site = openSite(place.dir);
   const started = startedGits(t);
@@ -564,26 +568,14 @@ test("a sync looks in the checkout for the bed's own commits and for no other na
 
   assert.deepEqual(
     started()
-      .filter(({ args, cwd }) => cwd === site.checkout && args.includes('cat-file'))
-      .map(({ input }) => input),
-    [`${place.tip}\n`],
-  );
-});
-
-test("a sync reads a bed's commits, and looks for them in the checkout, without fetching what a partial clone lacks", (t) => {
-  const place = tendedWhileLocal(t);
-  const site = openSite(place.dir);
-  const started = startedGits(t);
-
-  sync(site, { attempts: 1 });
-
-  assert.deepEqual(
-    started()
-      .filter(({ args, cwd }) => cwd === site.checkout && (args.includes('log') || args.includes('cat-file')))
-      .map(({ args, env }) => [args.includes('log') ? 'log' : 'cat-file', env?.['GIT_NO_LAZY_FETCH']]),
+      .filter(({ args }) => ['log', 'reflog', 'worktree', 'rev-list'].some((command) => args.includes(command)))
+      .map(({ args, env }) => [args.find((arg) => /^[a-z][a-z-]*$/.test(arg)), env?.['GIT_NO_LAZY_FETCH']]),
     [
       ['log', '1'],
-      ['cat-file', '1'],
+      ['worktree', '1'],
+      ['reflog', '1'],
+      ['log', '1'],
+      ['rev-list', '1'],
     ],
   );
 });
@@ -615,8 +607,8 @@ test('a sync that shares the tended closes of two classes puts both beds on the 
   const place = withBed(t);
   git(place.dir, ['config', 'tometo.share', 'false']);
   const anyType = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  const otherBed = join(place.garden, 'beds', 'other');
-  git(place.garden, ['worktree', 'add', '-q', '-b', 'bed/other', otherBed, 'FETCH_HEAD']);
+  const otherBed = join(place.garden, '.claude', 'worktrees', 'tometo-other');
+  git(place.garden, ['worktree', 'add', '-q', '-b', 'tometo/other', otherBed, 'main']);
   const other = tend({ ...place, bed: otherBed }, { 'checks/other.mjs': 'export {};\n' }, 'src/b.ts:1', 'other');
   git(place.dir, ['config', 'tometo.share', 'true']);
 
@@ -638,7 +630,10 @@ function tendedInFirstClone(
   const claimed = cli(first.dir, ['claim', '--class', 'any-type']);
   const made = site(first.dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.deepEqual([added.status, claimed.status, made.status], [0, 0, 0], made.stderr);
-  const tip = commit(join(first.garden, 'beds', 'any-type'), { 'checks/any-type.mjs': 'export {};\n', ...files });
+  const tip = commit(join(first.garden, '.claude', 'worktrees', 'tometo-any-type'), {
+    'checks/any-type.mjs': 'export {};\n',
+    ...files,
+  });
   const closed = cli(first.dir, [
     'close-class',
     '--class',
@@ -660,7 +655,9 @@ test("a bed continued from origin's bed reads only the commits origin lacks for 
   cli(second.dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
   assert.equal(cli(second.dir, ['claim', '--class', 'any-type']).status, 0);
   assert.equal(site(second.dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
-  const tip = commit(join(second.garden, 'beds', 'any-type'), { 'checks/any-type.mjs': 'export const later = 1;\n' });
+  const tip = commit(join(second.garden, '.claude', 'worktrees', 'tometo-any-type'), {
+    'checks/any-type.mjs': 'export const later = 1;\n',
+  });
 
   const closed = cli(second.dir, [
     'close-class',
@@ -683,7 +680,7 @@ test("a class tended in one clone and claimed in another continues the same bed 
   const made = site(second.dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(made.status, 0, made.stderr);
-  assert.equal(git(join(second.garden, 'beds', 'any-type'), ['rev-parse', 'HEAD']), tip);
+  assert.equal(git(join(second.garden, '.claude', 'worktrees', 'tometo-any-type'), ['rev-parse', 'HEAD']), tip);
 });
 
 test("a regrown weed in a second clone reads not on the base from the first clone's shared bed", (t) => {
@@ -713,6 +710,6 @@ test("a bed that does not descend from the origin's bed is left out and named, a
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ["any-type: bed/any-type does not descend from origin's bed"], shared],
+    ['synced', ["any-type: tometo/any-type does not descend from origin's bed"], shared],
   );
 });

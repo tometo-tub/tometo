@@ -1,6 +1,6 @@
 {
   "exclude": [
-    ".garden",
+    ".tometo",
     ".planning",
     ".project",
     "**/node_modules/**",

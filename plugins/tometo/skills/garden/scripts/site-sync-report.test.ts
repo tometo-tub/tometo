@@ -38,12 +38,12 @@ test('sync says a site census that is not a census stays local, and how to repla
     [synced.status, synced.stderr],
     [
       0,
-      `site: the site's ${censusRef} is not a census, so it stays local; delete it in the site (git update-ref -d ${censusRef}), and the next tick records a new one\n`,
+      `site: the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one\n`,
     ],
   );
 });
 
-test('sync --census says the census stays pending when another sync of the site moved the census first', (t) => {
+test('sync --census says the census stays pending when another sync in this repository moved the census first', (t) => {
   const { dir, garden } = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: garden, checkout: dir }, sha, censusText(sha));
@@ -88,6 +88,6 @@ test("sync names a bed it left out because the bed does not descend from origin'
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, "site: any-type: bed/any-type does not descend from origin's bed\n"],
+    [0, "site: any-type: tometo/any-type does not descend from origin's bed\n"],
   );
 });

@@ -69,6 +69,6 @@ export async function takeAndRecord(dir: string, args: readonly string[] = []): 
 export const todoPatterns = `${JSON.stringify({ patterns: [{ id: 'todo', regex: 'TODO' }] })}\n`;
 
 export function writeSitePatterns(garden: string, text = todoPatterns): void {
-  mkdirSync(join(garden, '.garden'), { recursive: true });
-  writeFileSync(join(garden, '.garden', 'patterns.json'), text);
+  mkdirSync(join(garden, '.tometo'), { recursive: true });
+  writeFileSync(join(garden, '.tometo', 'patterns.json'), text);
 }

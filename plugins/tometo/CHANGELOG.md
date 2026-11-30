@@ -2,20 +2,21 @@
 
 This plugin uses [Semantic Versioning](https://semver.org/). Its public interface is: the plugin name; the skill
 names and their slash commands; the agent name; who may invoke each skill; the arguments each skill takes; the
-garden site layout (the `refs/tometo/log`, `refs/tometo/census`, `refs/tometo-local/pending/<sha>` and
-`refs/tometo-local/unpushed/beds/<class>` refs, the `garden` branch, `.garden/patterns.json`, `bed/<class>` bed
-branches); the `refs/tometo/log`, `refs/tometo/census` and `refs/tometo/beds/<class>` refs the site shares on the
-repository's `origin`, and the `tometo.share`, `tometo.name` and `tometo.email` settings; the formats
-of the event files and `garden.json` in `refs/tometo/log`, of `census.json` and `patterns.json` in
-`refs/tometo/census`, and of `.garden/patterns.json`; and the class ids a queue may hold. A change that makes an
-existing site, queue or census unreadable is a major change.
+garden's layout in the repository (the `refs/tometo-local/pending/<sha>` and
+`refs/tometo-local/unpushed/beds/<class>` refs, `.tometo/patterns.json`, the `tometo/<class>` bed branches and their
+worktrees at `.claude/worktrees/tometo-<class>`); the `refs/tometo/log`, `refs/tometo/census` and
+`refs/tometo/beds/<class>` refs the garden shares on the repository's `origin`, and the `tometo.share`,
+`tometo.name` and `tometo.email` settings; the formats of the event files and `garden.json` in `refs/tometo/log`, of
+`census.json` and `patterns.json` in `refs/tometo/census`, and of `.tometo/patterns.json`; and the class ids a queue
+may hold. A change that makes an existing garden, queue or census unreadable is a major change.
 
 ## 0.1.0 (unreleased)
 
 First release. The scripts use one npm package, Zod, which Claude Code installs with the plugin.
 
 - `garden` skill (`/tometo:garden [--base <branch>]`): one tick over the repository, recorded in
-  a garden site beside it at `../<repo>.garden`.
+  the repository's own garden refs under `refs/tometo/`, which no checkout shows. The repository's branches, index
+  and files stay as they were, and nothing is cloned beside it.
   - Watch: counts the hits of each census pattern on the base branch, reads what landed since the last tick (the
     diffs of the newest 200 commits, chosen smallest first up to 400,000 characters), and queues each weed with its
     evidence. A weed of a class a tend pass closed is queued as `regrown`, naming the bed and the check that should
@@ -43,8 +44,8 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     a line as it is at `<commit>` (a commit or a branch), for `weeds.ts add --source`: git blame of that line, where a
     change to its whitespace or a move within its file plants nothing, so no hit's text goes into a shell command. A
     tick and a tend pass find a weed's planting commit with it.
-  - Census patterns: the bundled patterns, extended or overridden by id in the site's `.garden/patterns.json`,
-    which the census prints as `site pattern <id>: <regex>` lines. A
+  - Census patterns: the bundled patterns, extended or overridden by id in the checkout's `.tometo/patterns.json`,
+    which the census prints as `repository pattern <id>: <regex>` lines. A
     pattern without `paths` searches the JavaScript and TypeScript source files (`.ts`, `.tsx`, `.mts`, `.cts`,
     `.js`, `.jsx`, `.mjs`, `.cjs`).
   - Share: the queue (`refs/tometo/log`) and the census (`refs/tometo/census`) are shared through the repository's
@@ -56,9 +57,9 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `site.ts` command, the first sync of `weeds.ts claim`, and the last sync of `weeds.ts close`, `close-class` and
     `release`.
   - Privacy: events take repository-relative paths only, and an event that holds this machine's paths is refused. A
-    bed that holds them, or that would bring `origin` a commit other than its own, stays in the site, as does a
-    census of a commit no branch on `origin` holds. Each census carries the site's `.garden/patterns.json` as it
-    is. The garden log's and the census's commits are authored as `tometo <>`, or as `tometo.name` and
+    bed that holds them, or that would bring `origin` a commit other than its own, stays local, as does a
+    census of a commit no branch on `origin` holds. Each census carries the checkout's `.tometo/patterns.json` as
+    it is. The garden log's and the census's commits are authored as `tometo <>`, or as `tometo.name` and
     `tometo.email` when both are set, and dated in UTC, so none names the machine's time zone.
   - Permissions: carries its own rules, for reading its own files and running its own scripts and read-only git
     commands. Anything else falls back to your own settings.
@@ -67,8 +68,10 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
   - Claim: claims its class first, so no other clone tends it at the same time. A claim lasts six hours, and the
     earliest live claim on `origin` wins. A claim that would end more than six hours after it was taken, or more
     than seven hours after the reader's clock, holds nothing. A claim names its holder by `tometo.name`, else by
-    `writer` and the first 8 characters of the site's random writer id, never by `user.name`.
-  - Bed: works in a bed, a worktree of the site on branch `bed/<class>`, with the checkout's Node.js dependencies
+    `writer` and the first 8 characters of the clone's random writer id, never by `user.name`.
+  - Bed: works in a bed, a worktree of the repository at `.claude/worktrees/tometo-<class>` on branch
+    `tometo/<class>`, which `site.ts open` hides from `git status` with a line in `.git/info/exclude` unless the
+    repository's ignore rules already do, with the checkout's Node.js dependencies
     linked in or an install command named (npm, pnpm, Yarn 1, Yarn 4 or later). `site.ts bed` also prints `run` and
     `tool`, the forms that run a package script and a tool in the bed from the checkout, and `back`, the call back to
     the checkout. A class
@@ -90,7 +93,7 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     reads the bed's config and a missing tool fails instead of being downloaded. The README lists the permission
     rules a pass needs in a session that cannot ask.
   - Permissions: carries its own rules for reading the `tend` skill and the `garden` references and for running
-    the site and weeds scripts, and asks you to add the site as a working directory.
+    the `site.ts` and `weeds.ts` scripts.
 - `gardener` agent: the fork the `garden` skill runs in. Reads the repository and writes only through the
   garden scripts. Runs on the session's model (`model: inherit`).
 - Git reads: on Windows, where starting a git process is slow, each script command reads git objects through one
