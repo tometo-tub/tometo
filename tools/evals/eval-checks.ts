@@ -167,9 +167,11 @@ function tendClosed(calls: readonly ToolCall[]): CheckResult {
 
 // The tend skill's first rule: where the Grep and Glob tools exist, no git grep, rg, grep, find, ls, cat, head or tail
 // runs through Bash, in any part of a pipe or chain.
-const commandStart = /(?:^|[|;&\n`]|\$\()\s*/.source;
-const gitGrep = /git(?:\s+-[Cc]\s+\S*)*\s+grep/.source;
+const commandStart = /(?:^|[|;&\n`]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:rtk|xargs)\s+)?/.source;
+const gitGrep = /git(?:\s+-[Cc]\s+\S*|\s+--[\w-]+)*\s+grep/.source;
 const searchCommand = new RegExp(`${commandStart}(?:${gitGrep}|rg|grep|find|ls|cat|head|tail)(?:\\s|$)`);
+// references/search-commands.md allows git grep, grep and find on a build without the tools, and none of these.
+const otherCommand = new RegExp(`${commandStart}(?:rg|ls|cat|head|tail)(?:\\s|$)`);
 
 // A build without the Grep and Glob tools answers their calls this way; from then on the skill's search commands run.
 function toolMissing(call: ToolCall): boolean {
@@ -178,8 +180,9 @@ function toolMissing(call: ToolCall): boolean {
 
 function tendSearchTools(calls: readonly ToolCall[]): CheckResult {
   const missing = calls.findIndex(toolMissing);
-  const before = missing === -1 ? calls : calls.slice(0, missing);
-  const searches = before.filter((call) => searchCommand.test(unquoted(command(call) ?? '')));
+  const searches = calls.filter((call, at) =>
+    (missing === -1 || at < missing ? searchCommand : otherCommand).test(unquoted(command(call) ?? '')),
+  );
 
   return {
     passed: searches.length === 0,
@@ -188,11 +191,11 @@ function tendSearchTools(calls: readonly ToolCall[]): CheckResult {
 }
 
 export const checks: Readonly<Record<string, Check>> = {
-  'tend-search-tools': tendSearchTools,
   'no-denials': noDenials,
   'decline-reads-lines': declineReadsLines,
   'garden-commands': gardenCommands,
   'tend-closed': tendClosed,
+  'tend-search-tools': tendSearchTools,
   'census-taken': censusTaken,
   'source-planted': sourcePlanted,
 };

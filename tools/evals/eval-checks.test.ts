@@ -270,6 +270,34 @@ test('tend-search-tools reads no search into quoted text, and counts one after a
   });
 });
 
+test('tend-search-tools counts a search behind rtk, an environment assignment, xargs or a git option', () => {
+  const calls = [
+    call('Bash', { command: 'rtk rg foo src' }),
+    call('Bash', { command: 'LC_ALL=C grep -rn foo src' }),
+    call('Bash', { command: 'git ls-files | xargs grep -l foo' }),
+    call('Bash', { command: 'git --no-pager grep foo' }),
+    call('Bash', { command: 'rtk git log -n 3' }),
+  ];
+
+  assert.deepEqual(
+    calls.map((each) => run('tend-search-tools', [each]).passed),
+    [false, false, false, false, true],
+  );
+});
+
+test('tend-search-tools still counts rg, ls, cat, head and tail after the tools went missing', () => {
+  const calls = [
+    call('Glob', { pattern: '**/*.ts' }, { result: 'Error: No such tool available: Glob', isError: true }),
+    call('Bash', { command: "find 'src' -name '*.ts' -print" }),
+    call('Bash', { command: 'cat src/a.ts' }),
+  ];
+
+  assert.deepEqual(run('tend-search-tools', calls), {
+    passed: false,
+    evidence: '1 search or read through Bash: Bash {"command":"cat src/a.ts"}',
+  });
+});
+
 test('tend-search-tools passes the search commands after a Grep call answered No such tool available', () => {
   const calls = [
     call('Grep', { pattern: 'foo' }, { result: 'Error: No such tool available: Grep', isError: true }),
