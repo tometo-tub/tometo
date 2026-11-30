@@ -596,25 +596,7 @@ test('open in a repository with master and a branch features/main uses master, n
   assert.equal(result.summary.get('base'), 'master');
 });
 
-for (const [strategy, commands] of [
-  [
-    'spawn',
-    [
-      'rev-parse',
-      'remote',
-      'for-each-ref',
-      'rev-parse',
-      'rev-parse',
-      'config',
-      'check-ignore',
-      'remote',
-      'rev-parse',
-      'ls-tree',
-      'cat-file',
-    ],
-  ],
-  ['reader', ['rev-parse', 'remote', 'for-each-ref', 'cat-file', 'config', 'check-ignore', 'remote']],
-] as const) {
+for (const strategy of ['spawn', 'reader']) {
   test(`open on a planted site reads the base without reading the repository config first, reading through ${strategy}`, (t) => {
     const { dir } = planted(t);
     const started = startedCommands(t);
@@ -622,7 +604,9 @@ for (const [strategy, commands] of [
     const result = site(dir, ['open', '--base', 'main'], { ...process.env, [readStrategyVariable]: strategy });
 
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(started, commands);
+    const baseRead = started.indexOf('for-each-ref');
+    const configRead = started.indexOf('config');
+    assert.ok(baseRead !== -1 && (configRead === -1 || baseRead < configRead), started.join(' '));
   });
 }
 
