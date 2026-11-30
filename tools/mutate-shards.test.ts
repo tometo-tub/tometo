@@ -32,6 +32,41 @@ test("a script longer than its group's chunk splits into consecutive line ranges
   );
 });
 
+test('a Stryker disable next-line comment opens no region, so the ranges keep their size', () => {
+  const text = lines(70)
+    .split('\n')
+    .map((line, index) => (index === 29 ? '// Stryker disable next-line StringLiteral: one line' : line))
+    .join('\n');
+  const sources = new Map([[`${scripts}/store-git.ts`, text]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ range }) => range),
+    [`${scripts}/store-git.ts:1-30`, `${scripts}/store-git.ts:31-60`, `${scripts}/store-git.ts:61-70`],
+  );
+});
+
+test('a block comment opens a Stryker disable region; directive text in a string or after two spaces opens none', () => {
+  const text = lines(70)
+    .split('\n')
+    .map((line, index) => {
+      const replaced = new Map([
+        [5, "const text = 'a // Stryker disable all in a string';"],
+        [10, '//  Stryker disable all: two spaces, which Stryker reads as no directive'],
+        [24, '/* Stryker disable all: Windows only */'],
+        [39, '/* Stryker restore all */'],
+      ]);
+
+      return replaced.get(index) ?? line;
+    })
+    .join('\n');
+  const sources = new Map([[`${scripts}/store-git.ts`, text]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ range }) => range),
+    [`${scripts}/store-git.ts:1-40`, `${scripts}/store-git.ts:41-70`],
+  );
+});
+
 test('no range starts inside a Stryker disable region, which Stryker ignores when the comment is outside the range', () => {
   const text = lines(70)
     .split('\n')

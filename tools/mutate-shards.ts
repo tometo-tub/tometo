@@ -134,7 +134,9 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
 }
 
 // The lines a `// Stryker disable` comment (not `next-line`) covers, up to its restore. Stryker ignores such a comment
-// above the range it mutates, so a range that starts among these lines would mutate code the comment disables.
+// above the range it mutates, so a range that starts among these lines would mutate code the comment disables. A
+// directive is a line or block comment that starts its line, as Stryker reads one with at most one space before
+// `Stryker`; any restore ends the region, whatever mutators it names.
 function disabledLines(text: string): ReadonlySet<number> {
   const disabled = new Set<number>();
   let open = false;
@@ -144,9 +146,9 @@ function disabledLines(text: string): ReadonlySet<number> {
       disabled.add(index + 1);
     }
 
-    if (/\/\/\s*Stryker disable(?! next-line)/.test(line)) {
+    if (/^\s*(?:\/\/|\/\*)\s?Stryker disable(?! next-line)/.test(line)) {
       open = true;
-    } else if (/\/\/\s*Stryker restore/.test(line)) {
+    } else if (/^\s*(?:\/\/|\/\*)\s?Stryker restore/.test(line)) {
       open = false;
     }
   }
