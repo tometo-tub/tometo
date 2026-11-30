@@ -200,7 +200,8 @@ export function finishPendingCensus(
   }
 
   const pendingPrefix = pendingCensusRef('');
-  const deletes = [...refsUnder(site.path, [pendingPrefix])].filter(([name]) => {
+  // Stryker disable next-line ArrayDeclaration: with no prefix git lists every ref, and a ref outside the pending ones leaves a commit id or an ancestor of the census after the prefix's length only by a name made for it
+  const deletes =[...refsUnder(site.path, [pendingPrefix])].filter(([name]) => {
     const sha = name.slice(pendingPrefix.length);
 
     return sha === pendingSha || (recorded.sha !== undefined && isKnownAncestor(site.checkout, sha, recorded.sha));

@@ -8,28 +8,25 @@ interface Worktree {
   readonly head: string;
 }
 
-// The lines of one `worktree list --porcelain` entry, by their first word.
-function fields(entry: string): ReadonlyMap<string, string> {
-  return new Map(
-    entry.split('\n').map((line) => {
-      const [key = '', ...value] = line.split(' ');
-
-      return [key, value.join(' ')];
-    }),
-  );
+// The value of a `worktree list --porcelain` entry's line that starts with the key.
+function field(lines: readonly string[], key: string): string | undefined {
+  return lines.find((line) => line.startsWith(`${key} `))?.slice(key.length + 1);
 }
 
 // Each worktree that is not a bed and whose folder is there: --all would read the beds' HEADs too, and
 // --single-worktree reads none but the one it runs in.
 function userWorktrees(repository: string): readonly Worktree[] {
-  const entries = git(repository, ['worktree', 'list', '--porcelain'], { readsOnly: true }).split('\n\n').map(fields);
+  const entries = git(repository, ['worktree', 'list', '--porcelain'], { readsOnly: true })
+    .split('\n\n')
+    .map((entry) => entry.split('\n'));
 
-  return entries.flatMap((entry) => {
-    const path = entry.get('worktree');
-    const head = entry.get('HEAD');
-    const bed = entry.get('branch')?.startsWith('refs/heads/tometo/') === true;
+  return entries.flatMap((lines) => {
+    const path = field(lines, 'worktree');
+    const head = field(lines, 'HEAD');
+    const bed = field(lines, 'branch')?.startsWith('refs/heads/tometo/') === true;
+    const prunable = lines.some((line) => line.startsWith('prunable'));
 
-    return path === undefined || head === undefined || bed || entry.has('prunable') ? [] : [{ path, head }];
+    return path === undefined || head === undefined || bed || prunable ? [] : [{ path, head }];
   });
 }
 
