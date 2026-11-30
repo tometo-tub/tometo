@@ -16,7 +16,8 @@ The scripts write the garden's refs with plumbing only, so the checkout's branch
 - **Bed worktrees under `.tometo/worktrees`.** A repository's ignore rules do not hide that folder, so tools such as
   Prettier read the beds' files as the checkout's own. `.claude/worktrees/` is where Claude Code keeps its own
   worktrees, and repositories usually ignore it already; where they do not, `site.ts open` adds `/.claude/worktrees/`
-  to `.git/info/exclude`.
+  to `.git/info/exclude`. That line hides the beds from git alone: tools that read only `.gitignore`, such as
+  Prettier, still read them, so `open` says to add the folder to `.gitignore` while no `.gitignore` hides it.
 
 ## Consequences
 
@@ -26,5 +27,8 @@ The scripts write the garden's refs with plumbing only, so the checkout's branch
 - A bed may bring `origin` only its own commits (ADR 0004). With one object store, a bed's own commits are the ones
   no ref, reflog or worktree HEAD outside the garden holds. Git has no single `rev-list` form for that, so the
   holders are listed one by one and excluded.
+- A bed's commits carry the repository's own identity, which a shared bed brings to `origin`. `site.ts bed` refuses
+  while `user.name` or `user.email` is not set, as git would otherwise make one up from the machine's login and host
+  name.
 - Fetching the garden writes no `FETCH_HEAD` and no tags (`--no-write-fetch-head --no-tags`), so a sync leaves the
   repository's own fetch state as it was.

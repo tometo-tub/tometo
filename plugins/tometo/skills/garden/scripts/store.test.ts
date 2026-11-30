@@ -561,7 +561,7 @@ test('tometo.name and tometo.email passed in GIT_CONFIG_COUNT sign the commit th
   );
 });
 
-test('a site opened from a linked worktree is the one beside the main checkout', (t) => {
+test('a site opened from a linked worktree is the one the main checkout opens', (t) => {
   const { dir } = planted(t);
   const worktree = join(dirname(dir), 'agent-x');
   git(dir, ['worktree', 'add', '-q', '-b', 'agent-x', worktree]);

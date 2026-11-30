@@ -21,6 +21,10 @@ import { capturingIo, commit, git, init, scriptRun, summaryOf } from './test-rep
 
 export const siteScript = join(import.meta.dirname, 'site.ts');
 
+// What open says in a repository whose .gitignore does not hide the beds, as the test repositories have none.
+export const gitignoreNote =
+  'site: the beds are hidden from git alone; add /.claude/worktrees/ to .gitignore so tools such as Prettier pass over them too\n';
+
 export interface SiteRun {
   readonly status: number | null;
   readonly stderr: string;

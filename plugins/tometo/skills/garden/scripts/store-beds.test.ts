@@ -308,7 +308,7 @@ test('a later sync pushes the bed of a close whose sync process stopped once its
   assert.deepEqual([landed, before, result.state, bedRef(place.remote)], [true, '', 'synced', tip]);
 });
 
-test('a bed made from a commit no branch fetched from origin holds stays local and is named', (t) => {
+test('a bed made from a commit only a local branch holds stays local and is named', (t) => {
   const place = withBed(t);
   const unpushed = commit(place.dir, { 'src/private.ts': 'export const unpushed = 1;\n' });
   git(place.garden, ['fetch', '-q', 'origin', 'main']);
@@ -321,7 +321,13 @@ test('a bed made from a commit no branch fetched from origin holds stays local a
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ['any-type: tometo/any-type stays local: its base is on no branch fetched from origin'], ''],
+    [
+      'synced',
+      [
+        'any-type: tometo/any-type stays local: it would bring origin a commit this repository holds outside the garden',
+      ],
+      '',
+    ],
   );
 });
 
@@ -339,7 +345,13 @@ test('a bed made from a commit only a tag holds stays local and is named', (t) =
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ['any-type: tometo/any-type stays local: its base is on no branch fetched from origin'], ''],
+    [
+      'synced',
+      [
+        'any-type: tometo/any-type stays local: it would bring origin a commit this repository holds outside the garden',
+      ],
+      '',
+    ],
   );
 });
 

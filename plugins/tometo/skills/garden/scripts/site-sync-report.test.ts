@@ -6,6 +6,7 @@ import {
   anotherSyncMovesTheCensusFirst,
   bareRemote,
   censusText,
+  gitignoreNote,
   planted,
   sharedPair,
   site,
@@ -75,7 +76,10 @@ test('open says which claim its sync gave back, and who holds the class', (t) =>
 
   const opened = site(second.dir, ['open', '--base', 'main']);
 
-  assert.deepEqual([opened.status, opened.stderr], [0, `site: gave back the claim of any-type; ${holder} holds it\n`]);
+  assert.deepEqual(
+    [opened.status, opened.stderr],
+    [0, `${gitignoreNote}site: gave back the claim of any-type; ${holder} holds it\n`],
+  );
 });
 
 test("sync names a bed it left out because the bed does not descend from origin's bed", (t) => {

@@ -133,7 +133,8 @@ export function makeBed(top: string, site: string, bedClass: string, base: strin
 
   if (hasBranch) {
     if (entry === undefined) {
-      git(site, ['worktree', 'prune']);
+      // Only the bed's own entry: prune would also drop the user's worktrees whose folders are out of reach.
+      gitSucceeds(site, ['worktree', 'remove', bed]);
       git(site, ['worktree', 'add', '-q', bed, branch]);
     }
 

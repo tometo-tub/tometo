@@ -122,7 +122,8 @@ bed included: it always uses the garden of the main checkout.
 - `site.ts open [--base <branch>]` plants the garden on first use: `refs/tometo/log` holding only `garden.json` (the
   format of its events), and a random writer id in the repository's `tometo.writer` setting. It adds
   `/.claude/worktrees/` to the repository's `info/exclude` unless the repository's ignore rules already hide that
-  folder, so the beds never show in `git status`. On later runs it plants only what is missing and leaves the rest as it
+  folder, so the beds never show in `git status`. While no `.gitignore` of the repository hides the folder, it says on
+  stderr to add `/.claude/worktrees/` to `.gitignore`, as tools such as Prettier read only that file. On later runs it plants only what is missing and leaves the rest as it
   is. Then it syncs the garden log once, with no wait, which also pushes events a run appended but never shared. It
   prints JSON with `site` (the main checkout), `created` (whether this run planted the log), `base`, `seeded` (whether
   the queue holds the event a seed pass records, after the sync) and `shared` (the share state, below), plus `reason`
@@ -202,7 +203,9 @@ paths.
 `site.ts bed --class <class> --base <base>` takes the base by the name `site.ts open` reported (`main`, or `origin/main`
 when only the repository's remote has it). It first syncs the garden log once, as `open` does, and goes on only while
 this clone holds a live claim of the class in the merged log (`weeds.ts claim`; a `local` garden claims locally). It
-exits 1, before it changes anything, when the sync is `offline`, `read-only` or `behind`
+exits 1, before it changes anything, when `user.name` or `user.email` is not set (`site: bed: set user.name and
+user.email ...`: git would make the bed's commits an identity from the machine's login and host name), when the sync
+is `offline`, `read-only` or `behind`
 (`site: bed: cannot check the claim of <class>: <state> (<reason>)`), when this clone holds no claim of the class or its
 claim expired (`site: bed: this clone holds no claim of <class>; run weeds claim --class <class>`), and when another
 writer holds it (`site: bed: <class> is claimed by <holder> until <time>`). It adds the worktree `<bed>` on branch

@@ -8,7 +8,7 @@ import { append, openSite } from './store-log.ts';
 import { sync } from './store-sync.ts';
 import { logFiles } from './test-log.ts';
 import { git, now, scriptProcess } from './test-repo.ts';
-import { planted, sharedPair, site } from './test-site.ts';
+import { gitignoreNote, planted, sharedPair, site } from './test-site.ts';
 import { addWeed, cli, cliWith as claimWith, script } from './test-weeds.ts';
 
 function liveClaimWriters(gitDir: string, reader = now): readonly unknown[] {
@@ -136,7 +136,11 @@ test('a claim appended and never pushed is given back by the next open once anot
 
   assert.deepEqual(
     [opened.status, opened.stderr, liveClaimWriters(remote, new Date())],
-    [0, `site: gave back the claim of any-type; ${holderOf(first.dir)} holds it\n`, [writerOf(first.dir)]],
+    [
+      0,
+      `${gitignoreNote}site: gave back the claim of any-type; ${holderOf(first.dir)} holds it\n`,
+      [writerOf(first.dir)],
+    ],
   );
 });
 
@@ -165,7 +169,7 @@ test('a claim appended and never pushed of a class nobody else claimed is pushed
 
   assert.deepEqual(
     [opened.status, opened.stderr, liveClaimWriters(remote, new Date())],
-    [0, '', [writerOf(first.dir)]],
+    [0, gitignoreNote, [writerOf(first.dir)]],
   );
 });
 

@@ -178,6 +178,21 @@ test('bed on a bed whose folder is gone brings the folder back with the branch w
   assert.equal(existsSync(join(bed, 'src', 'kept.ts')), true);
 });
 
+test("bed that brings a gone bed back keeps the user's own worktree whose folder is gone too", (t) => {
+  const { dir, garden } = claimed(t);
+  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  assert.equal(first.status, 0, first.stderr);
+  const usb = join(dirname(garden), 'on-a-usb-stick');
+  git(garden, ['worktree', 'add', '-q', '-b', 'mine', usb]);
+  rmSync(usb, { recursive: true, force: true });
+  rmSync(join(garden, '.claude', 'worktrees', 'tometo-any-type'), { recursive: true, force: true });
+
+  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(git(garden, ['worktree', 'list', '--porcelain']), /^branch refs\/heads\/mine$/m);
+});
+
 test('bed refuses a folder at the bed path that is no longer the worktree of its branch, and names it', (t) => {
   const { dir, garden } = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -254,6 +269,18 @@ test('bed refuses a class that is not a kebab-case class id and makes no bed', (
   assert.equal(result.status, 2);
   assert.match(result.stderr, /--class/);
   assert.equal(existsSync(join(garden, '.claude', 'worktrees', 'tometo-nested')), false);
+  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+});
+
+test('bed in a repository with no user.name and user.email exits 1, names both, and makes no branch', (t) => {
+  const { dir, garden } = claimed(t);
+  git(dir, ['config', '--unset', 'user.name']);
+  git(dir, ['config', '--unset', 'user.email']);
+
+  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /user\.name and user\.email/);
   assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
 });
 

@@ -147,7 +147,7 @@ startCounts(
 
 startCounts(
   'bed that makes a new bed for a claimed class in a garden with no origin',
-  { spawn: 9, reader: 5 },
+  { spawn: 11, reader: 7 },
   (t, strategy) => {
     const { dir } = planted(t);
     addWeed(dir, 'src/a.ts:1');

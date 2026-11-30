@@ -1,4 +1,5 @@
 // Which of a bed's commits are its own: made in the bed, so that sharing the bed brings origin nothing else.
+import { existsSync } from 'node:fs';
 import { git, noLazyFetch } from './store-git.ts';
 
 const gardenPrefixes = ['refs/heads/tometo/', 'refs/tometo/', 'refs/tometo-local/'];
@@ -31,13 +32,21 @@ function userWorktrees(repository: string): readonly Worktree[] {
 }
 
 // Every commit a reflog outside the garden's namespaces names, as the worktree sees them: its own HEAD's and the
-// shared refs'. --reflog would read the beds' reflogs too.
+// shared refs'. --reflog would read the beds' reflogs too. A locked worktree whose folder is gone has no reflog to read.
 function reflogCommits(worktree: string): readonly string[] {
+  if (!existsSync(worktree)) {
+    return [];
+  }
+
   const reflogs = git(worktree, ['reflog', 'list'], noLazyFetch)
     .split('\n')
     .filter((ref) => ref !== '' && !gardenPrefixes.some((prefix) => ref.startsWith(prefix)));
 
-  return git(worktree, ['log', '-g', '--format=%H', ...reflogs, '--'], noLazyFetch)
+  // On stdin, as many reflogs would pass Windows' limit on a command line's length.
+  return git(worktree, ['log', '-g', '--format=%H', '--stdin', '--'], {
+    ...noLazyFetch,
+    input: reflogs.map((ref) => `${ref}\n`).join(''),
+  })
     .split('\n')
     .filter((line) => line !== '');
 }

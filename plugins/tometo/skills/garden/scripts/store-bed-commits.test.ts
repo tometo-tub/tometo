@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -112,6 +113,25 @@ test("a user's worktree whose folder was deleted without git is passed over, not
   const other = join(dir, '..', 'other');
   git(dir, ['worktree', 'add', '-q', '--detach', other, 'main']);
   rmSync(other, { recursive: true, force: true });
+
+  assert.deepEqual(ownCommits(dir, tip), [tip]);
+});
+
+test("a commit a locked user's worktree whose folder is gone has checked out is not the bed's own", (t) => {
+  const { dir, tip } = bedRepo(t);
+  const other = join(dir, '..', 'on-a-usb-stick');
+  git(dir, ['worktree', 'add', '-q', '--detach', other, tip]);
+  git(dir, ['worktree', 'lock', other]);
+  rmSync(other, { recursive: true, force: true });
+
+  assert.deepEqual(ownCommits(dir, tip), []);
+});
+
+test('a checkout with more reflogs than a command line holds still tells the bed its own commits', (t) => {
+  const { dir, tip } = bedRepo(t);
+  const refs = Array.from({ length: 400 }, (_, index) => `refs/remotes/other/${'b'.repeat(80)}-${String(index)}`);
+  const input = refs.map((ref) => `create ${ref} main\n`).join('');
+  assert.equal(spawnSync('git', ['update-ref', '--stdin'], { cwd: dir, input }).status, 0);
 
   assert.deepEqual(ownCommits(dir, tip), [tip]);
 });

@@ -71,7 +71,9 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `writer` and the first 8 characters of the clone's random writer id, never by `user.name`.
   - Bed: works in a bed, a worktree of the repository at `.claude/worktrees/tometo-<class>` on branch
     `tometo/<class>`, which `site.ts open` hides from `git status` with a line in `.git/info/exclude` unless the
-    repository's ignore rules already do, with the checkout's Node.js dependencies
+    repository's ignore rules already do, and says to add the folder to `.gitignore` while no `.gitignore` hides it.
+    `site.ts bed` exits 1 while `user.name` or `user.email` is not set, so no bed commit carries an identity git
+    made up from the machine's login and host name. The bed comes with the checkout's Node.js dependencies
     linked in or an install command named (npm, pnpm, Yarn 1, Yarn 4 or later). `site.ts bed` also prints `run` and
     `tool`, the forms that run a package script and a tool in the bed from the checkout, and `back`, the call back to
     the checkout. A class

@@ -32,11 +32,12 @@
 //                                           being none, linked (to the checkout's node_modules), installed or
 //                                           install, and with install the command that installs the bed's
 //                                           dependencies
-// Exit 0 on success, 1 when bed cannot check the claim or this clone does not hold it, or when sync --census has no
+// Exit 0 on success, 1 when bed finds user.name or user.email unset, cannot check the claim or this clone does not hold
+// it, or when sync --census has no
 // census of <sha> to record and the garden's census is not of <sha> or a later commit (nothing is synced or seeded
 // then), 2 on a usage error, no garden, a git error or a census it cannot use.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule, printableReason, processIo, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
@@ -87,18 +88,34 @@ export function resolveBase(facts: BaseFacts): string {
 }
 
 // The beds' worktrees sit in the checkout, so git status must not list them: the repository's ignore rules, or else
-// a line this adds to its info/exclude.
-function excludeBeds(top: string): void {
-  if (gitSucceeds(top, ['check-ignore', '-q', '--no-index', `${bedsFolder}/tometo-bed/`], { readsOnly: true })) {
-    return;
+// a line this adds to its info/exclude. Returns a note while no .gitignore of the checkout hides them, as tools that
+// read only .gitignore, such as Prettier, still read the beds.
+function excludeBeds(top: string): string | undefined {
+  const rule = optionalGit(top, ['check-ignore', '-v', '--no-index', `${bedsFolder}/tometo-bed/`], { readsOnly: true });
+  // `<source>:<line>:<pattern>\t<path>`; a .gitignore of the checkout is named by its path relative to the checkout,
+  // and a pattern that starts with ! lets the path back in.
+  const [, source, pattern] = rule?.match(/^(.*?):\d+:(.*)\t/) ?? [];
+  const hidden = pattern !== undefined && !pattern.startsWith('!');
+
+  if (hidden && source !== undefined && !isAbsolute(source) && basename(source) === '.gitignore') {
+    return undefined;
   }
 
-  const exclude = git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'], {
-    readsOnly: true,
-  });
-  const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
-  mkdirSync(dirname(exclude), { recursive: true });
-  appendFileSync(exclude, `${text === '' || text.endsWith('\n') ? '' : '\n'}/${bedsFolder}/\n`);
+  const line = `/${bedsFolder}/`;
+
+  if (!hidden) {
+    const exclude = git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'], {
+      readsOnly: true,
+    });
+    const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+
+    if (!text.split(/\r?\n/).includes(line)) {
+      mkdirSync(dirname(exclude), { recursive: true });
+      appendFileSync(exclude, `${text === '' || text.endsWith('\n') ? '' : '\n'}${line}\n`);
+    }
+  }
+
+  return `the beds are hidden from git alone; add ${line} to .gitignore so tools such as Prettier pass over them too`;
 }
 
 function baseFacts(top: string, site: string, base: string | undefined): BaseFacts {
@@ -169,7 +186,6 @@ function openOrPlant(top: string, site: string, requested: string | undefined): 
   }
 
   plantWriter(site);
-  excludeBeds(top);
 
   return { site, created, base };
 }
@@ -322,6 +338,12 @@ function printSummary(io: Io, summary: OpenSummary | SyncSummary | BedSummary): 
 
 function openCommand(io: Io, located: Located, requested: string | undefined, now: Date): OpenSummary {
   const opened = openOrPlant(located.checkout, located.path, requested);
+  const bedsNote = excludeBeds(located.checkout);
+
+  if (bedsNote !== undefined) {
+    io.err(`site: ${bedsNote}\n`);
+  }
+
   const shared = sync(withWriter(located), { attempts: syncTries.quick }, now);
   reportSync(io, shared);
   const seeded = replay(readLog(located).events, now).seeded;
@@ -347,8 +369,24 @@ function syncCommand(io: Io, located: Located, census: string | undefined, now: 
   };
 }
 
+// Whether git would make up a commit's author or committer from the machine's login and host name.
+function guessesIdentity(top: string): boolean {
+  return !['GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT'].every((ident) =>
+    gitSucceeds(top, ['-c', 'user.useConfigOnly=true', 'var', ident], { readsOnly: true }),
+  );
+}
+
 function bedCommand(io: Io, located: Located, bedClass: string, base: string, now: Date): number {
   checkBed(located.path, bedClass, base);
+
+  if (guessesIdentity(located.checkout)) {
+    io.err(
+      "site: bed: set user.name and user.email first (git config user.email <address>): git would make the bed's commits an identity from this machine's login and host name\n",
+    );
+
+    return 1;
+  }
+
   const refusal = bedRefusal(io, withWriter(located), bedClass, now);
 
   if (refusal !== undefined) {

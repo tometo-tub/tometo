@@ -113,7 +113,7 @@ function bedStaysLocal(site: Site, tip: string, shared: string | undefined): str
   const own = new Set(ownCommits(site.checkout, tip));
 
   if (commits.some((commit) => !own.has(commit))) {
-    return 'stays local: its base is on no branch fetched from origin';
+    return 'stays local: it would bring origin a commit this repository holds outside the garden';
   }
 
   return added.some(machinePathTest(site)) ? 'stays local: it holds a path on this machine' : undefined;
