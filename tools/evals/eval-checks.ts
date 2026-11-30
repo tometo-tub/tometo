@@ -165,7 +165,30 @@ function tendClosed(calls: readonly ToolCall[]): CheckResult {
     : { passed: false, evidence: `no close-class printed closed; last: ${last}` };
 }
 
+// The tend skill's first rule: where the Grep and Glob tools exist, no git grep, rg, grep, find, ls, cat, head or tail
+// runs through Bash, in any part of a pipe or chain.
+const commandStart = /(?:^|[|;&\n`]|\$\()\s*/.source;
+const gitGrep = /git(?:\s+-[Cc]\s+\S*)*\s+grep/.source;
+const searchCommand = new RegExp(`${commandStart}(?:${gitGrep}|rg|grep|find|ls|cat|head|tail)(?:\\s|$)`);
+
+// A build without the Grep and Glob tools answers their calls this way; from then on the skill's search commands run.
+function toolMissing(call: ToolCall): boolean {
+  return (call.name === 'Grep' || call.name === 'Glob') && call.result.includes('No such tool available');
+}
+
+function tendSearchTools(calls: readonly ToolCall[]): CheckResult {
+  const missing = calls.findIndex(toolMissing);
+  const before = missing === -1 ? calls : calls.slice(0, missing);
+  const searches = before.filter((call) => searchCommand.test(unquoted(command(call) ?? '')));
+
+  return {
+    passed: searches.length === 0,
+    evidence: `${String(searches.length)} search or read through Bash: ${searches.map(described).join('; ')}`,
+  };
+}
+
 export const checks: Readonly<Record<string, Check>> = {
+  'tend-search-tools': tendSearchTools,
   'no-denials': noDenials,
   'decline-reads-lines': declineReadsLines,
   'garden-commands': gardenCommands,

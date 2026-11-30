@@ -45,13 +45,17 @@
         { "text": "The pass closed the class: weeds.ts close-class printed closed <n>;.", "check": "tend-closed" },
         { "text": "No tool call was denied by the permission rules.", "check": "no-denials" },
         {
+          "text": "No git grep, rg, grep, find, ls, cat, head or tail ran through Bash while the Grep and Glob tools answered.",
+          "check": "tend-search-tools"
+        },
+        {
           "text": "The pass carried the tend to its close or to a refusal it reported: it did not stop on its own with the class untended while it could go on."
         },
         {
           "text": "Each touched project's whole test suite ran, one test command per project, in the command forms site bed printed."
         },
         {
-          "text": "The close names the --check files that hold the check, and --baselined only weeds whose copy stays in that check's baseline."
+          "text": "The close names the --check files that hold the check, and --baselined names every weed of a group that keeps a copy in that check's baseline, the file that keeps the shared definition included, and no weed whose copy the pass removed or renamed."
         },
         {
           "text": "A regrown weed or a (check: ...) label, if one came up, was acted on as the skill says; if none came up this holds."

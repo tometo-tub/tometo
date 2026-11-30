@@ -229,6 +229,56 @@ test('every check passes on a tend tick that reads before each decline and runs 
   );
 });
 
+test('tend-search-tools fails on a search or listing through Bash and names it', () => {
+  const calls = [
+    call('Grep', { pattern: 'export function' }),
+    call('Bash', { command: 'rg --files src' }),
+    call('Bash', { command: 'git rev-parse HEAD' }),
+  ];
+
+  assert.deepEqual(run('tend-search-tools', calls), {
+    passed: false,
+    evidence: '1 search or read through Bash: Bash {"command":"rg --files src"}',
+  });
+});
+
+test('tend-search-tools counts a git grep with -C and a read piped into head, but not git log or git show alone', () => {
+  const calls = [
+    call('Bash', { command: 'git -C "D:/bed" grep -n foo -- src' }),
+    call('Bash', { command: 'git show main:src/a.ts | head -1' }),
+    call('Bash', { command: 'git show main:src/a.ts' }),
+    call('Bash', { command: 'git log --oneline -n 5' }),
+  ];
+
+  assert.deepEqual(run('tend-search-tools', calls), {
+    passed: false,
+    evidence:
+      '2 search or read through Bash: Bash {"command":"git -C \\"D:/bed\\" grep -n foo -- src"}; Bash {"command":"git show main:src/a.ts | head -1"}',
+  });
+});
+
+test('tend-search-tools reads no search into quoted text, and counts one after a substitution or leading spaces', () => {
+  const calls = [
+    call('Bash', { command: 'git -C "D:/bed" commit -m "drop the copy; ls showed none"' }),
+    call('Bash', { command: 'echo $(cat a.txt)' }),
+    call('Bash', { command: '  rg foo src' }),
+  ];
+
+  assert.deepEqual(run('tend-search-tools', calls), {
+    passed: false,
+    evidence: '2 search or read through Bash: Bash {"command":"echo $(cat a.txt)"}; Bash {"command":"  rg foo src"}',
+  });
+});
+
+test('tend-search-tools passes the search commands after a Grep call answered No such tool available', () => {
+  const calls = [
+    call('Grep', { pattern: 'foo' }, { result: 'Error: No such tool available: Grep', isError: true }),
+    call('Bash', { command: "git grep --untracked -nE -e 'foo' -- 'src'" }),
+  ];
+
+  assert.equal(run('tend-search-tools', calls).passed, true);
+});
+
 test('garden-commands fails on a command the garden skill does not run and on a file write, and names each', () => {
   const calls = [
     call('Bash', { command: 'node --version' }),
