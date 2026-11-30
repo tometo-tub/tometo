@@ -331,6 +331,17 @@ test('a run whose environment sets GIT_EDITOR and GIT_OPTIONAL_LOCKS, as Claude 
   assert.deepEqual(started, ['rev-parse']);
 });
 
+test('a run whose environment points git at a repository lists the variables to drop once, not for each git it starts', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'a.txt': 'a\n' });
+  const env = { ...process.env, GIT_DIR: join(dir, 'none'), [readStrategyVariable]: 'spawn' };
+  const started = startedCommands(t);
+
+  inRun(env, () => [refTip(dir, 'HEAD'), refTip(dir, 'HEAD')]);
+
+  assert.deepEqual(started, ['rev-parse', 'rev-parse', 'rev-parse']);
+});
+
 test('settings in GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT reach git in a run that drops the GIT_DIR beside them', (t) => {
   const dir = repo(t);
   const env = {
