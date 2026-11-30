@@ -13,8 +13,8 @@ import type { Located } from './store-log.ts';
 interface Run {
   readonly env: Readonly<NodeJS.ProcessEnv>;
   readonly gitEnv: Readonly<NodeJS.ProcessEnv> | undefined;
-  // Each folder's settings as the run first read them; undefined outside a run, which reads them every time.
-  readonly configs: ReadonlyMap<string, ReadonlyMap<string, string>> | undefined;
+  // Each folder's settings as the run first read them.
+  readonly configs: ReadonlyMap<string, ReadonlyMap<string, string>>;
   readonly reads: ObjectReads;
 }
 
@@ -38,7 +38,7 @@ const spawnReads: ObjectReads = {
 };
 
 // The run of code called outside inRun, which keeps nothing: it reads the environment and settings every time.
-const outside: Run = { env: process.env, gitEnv: undefined, configs: undefined, reads: spawnReads };
+const outside: Run = { env: process.env, gitEnv: undefined, configs: new Map(), reads: spawnReads };
 let current = outside;
 const settingsInEnvironment = ['GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'];
 const hookOffVariable = '_TOMETO_INTERNAL_HOOK_OFF';
@@ -128,7 +128,7 @@ const writeSettings = [
 ];
 
 function configOf(cwd: string): ReadonlyMap<string, string> {
-  const cached = current.configs?.get(cwd);
+  const cached = current.configs.get(cwd);
 
   if (cached !== undefined) {
     return cached;
@@ -152,7 +152,7 @@ function configOf(cwd: string): ReadonlyMap<string, string> {
       }),
   );
 
-  if (current.configs !== undefined) {
+  if (current !== outside) {
     current = { ...current, configs: new Map(current.configs).set(cwd, config) };
   }
 
@@ -170,7 +170,7 @@ export function configValue(cwd: string, key: string): string | undefined {
 
 /** Reads cwd's git config again on its next use in this run, after a write to it. */
 export function forgetConfig(cwd: string): void {
-  if (current.configs !== undefined) {
+  if (current !== outside) {
     const configs = new Map(current.configs);
     configs.delete(cwd);
     current = { ...current, configs };
