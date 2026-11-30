@@ -9,7 +9,6 @@ import { test } from 'node:test';
 import { isRecord } from './log-guard.ts';
 import {
   catFileBatch,
-  closeReaders,
   configValue,
   forgetConfig,
   gitEnv,
@@ -249,20 +248,6 @@ test("the spawn strategy starts a git for each read, and the reader strategy one
   });
 
   assert.deepEqual(startedBy, [['ls-tree', 'ls-tree'], ['cat-file']]);
-});
-
-test("closing a folder's readers ends its git, so the run's next read in the folder starts a new one", (t) => {
-  const dir = repo(t);
-  const sha = commit(dir, { 'a.txt': 'a\n' });
-  const started = startedCommands(t);
-
-  readThrough('reader', () => {
-    treeAt(dir, sha);
-    closeReaders(dir);
-    treeAt(dir, sha);
-  });
-
-  assert.deepEqual(started, ['cat-file', 'cat-file']);
 });
 
 test("each read strategy reads in the environment a read sets on top of the run's", (t) => {

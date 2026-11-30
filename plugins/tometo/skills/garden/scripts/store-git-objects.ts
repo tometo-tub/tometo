@@ -37,7 +37,7 @@ export interface ObjectReads {
     nameOf: (item: T) => string,
   ) => readonly (readonly [T, ObjectContents])[];
   readonly tree: (at: ReadAt, commit: string) => readonly TreeEntry[];
-  readonly close: (cwd?: string) => void;
+  readonly close: () => void;
 }
 
 export const readStrategies = ['spawn', 'reader'] as const;

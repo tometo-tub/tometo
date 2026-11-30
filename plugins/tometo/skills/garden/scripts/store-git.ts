@@ -72,11 +72,6 @@ export function inRun<T>(env: Readonly<NodeJS.ProcessEnv>, command: () => T): T 
   }
 }
 
-// Ends the run's gits in the folder, which a rename or delete of the folder needs on Windows; a later read starts anew.
-export function closeReaders(cwd: string): void {
-  current.reads.close(cwd);
-}
-
 // Variables that tell git how to deal with a person, never where a repository is; Claude Code sets both for every command.
 const personVariables = ['GIT_EDITOR', 'GIT_OPTIONAL_LOCKS'];
 

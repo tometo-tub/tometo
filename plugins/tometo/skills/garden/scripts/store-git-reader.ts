@@ -153,7 +153,7 @@ export const batchCommandArgs = ['cat-file', '--batch-command', '--buffer', '-Z'
 
 export function readerReads({ startPump, envOf, answerMs, endMs }: ReaderOptions): ObjectReads {
   let pump: Pump | undefined;
-  const readers = new Map<string, { readonly reader: number; readonly cwd: string }>();
+  const readers = new Map<string, { readonly reader: number }>();
   let started = 0;
 
   const forget = (reader: number): void => {
@@ -201,7 +201,7 @@ export function readerReads({ startPump, envOf, answerMs, endMs }: ReaderOptions
       throw new Error(`git could not start: ${start.error ?? `it ended with code ${String(start.code)}`}`);
     }
 
-    readers.set(key, { reader: started, cwd: at.cwd });
+    readers.set(key, { reader: started });
 
     return started;
   };
@@ -297,15 +297,14 @@ export function readerReads({ startPump, envOf, answerMs, endMs }: ReaderOptions
     ids,
     contents,
     tree: (at, commit) => walkTree((names) => contents(at, names, (name) => name), commit),
-    close: (cwd) => {
+    close: () => {
       const from = pump;
 
       if (from === undefined) {
         return;
       }
 
-      const closing = [...readers].filter(([, held]) => cwd === undefined || held.cwd === cwd);
-      const open = new Set(closing.map(([, held]) => held.reader));
+      const open = new Set([...readers.values()].map((held) => held.reader));
       const endAll = (kind: 'end' | 'kill'): void => {
         for (const reader of open) {
           from.post({ kind, reader });
@@ -329,14 +328,9 @@ export function readerReads({ startPump, envOf, answerMs, endMs }: ReaderOptions
       endAll('end');
       endAll('kill');
 
-      for (const [key] of closing) {
-        readers.delete(key);
-      }
-
-      if (cwd === undefined) {
-        from.stop();
-        pump = undefined;
-      }
+      readers.clear();
+      from.stop();
+      pump = undefined;
     },
   };
 }

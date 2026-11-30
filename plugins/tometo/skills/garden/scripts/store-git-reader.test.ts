@@ -333,33 +333,6 @@ test('close returns once every git has ended, so its folder can be renamed', () 
   assert.equal(untaken(), 0);
 });
 
-test('closing one folder ends only its readers; the others keep reading, and it reads again with a new git', () => {
-  const { posted, pump } = scriptedPump(oneCommitGit);
-  const checkout = { cwd: 'D:/checkout', overrides: {} };
-  const reads = readerOf(pump);
-  reads.ids(at, ['HEAD']);
-  reads.ids(checkout, ['HEAD']);
-  reads.close('D:/site');
-  reads.ids(checkout, ['HEAD']);
-  reads.ids(at, ['HEAD']);
-
-  assert.deepEqual(postedLines(posted).slice(4), ['end 1', 'write 2', 'start 3', 'write 3']);
-});
-
-test("a git that ends while another folder's close waits is forgotten, so its next read starts a new one", () => {
-  const { posted, pump } = scriptedPump((message) =>
-    message.kind === 'end' ? [{ kind: 'ended', reader: 2, code: 0 }, ...oneCommitGit(message)] : oneCommitGit(message),
-  );
-  const checkout = { cwd: 'D:/checkout', overrides: {} };
-  const reads = readerOf(pump);
-  reads.ids(at, ['HEAD']);
-  reads.ids(checkout, ['HEAD']);
-  reads.close('D:/site');
-  reads.ids(checkout, ['HEAD']);
-
-  assert.deepEqual(postedLines(posted).slice(4), ['end 1', 'start 3', 'write 3']);
-});
-
 test('a git that ends while another reads is forgotten, so its next read starts a new one', () => {
   let writes = 0;
   const { posted, pump } = scriptedPump((message) => {
@@ -460,18 +433,6 @@ test('close kills a git that does not end when its input ends, and waits for tha
   reads.close();
 
   assert.deepEqual([postedLines(posted).slice(2), untaken()], [['end 1', 'kill 1', 'stop 0'], 0]);
-});
-
-test('a folder closed whose git never says it ended reads again with a new git', () => {
-  const { posted, pump } = scriptedPump((message) =>
-    message.kind === 'end' || message.kind === 'kill' ? [] : oneCommitGit(message),
-  );
-  const reads = readerOf(pump);
-  reads.ids(at, ['HEAD']);
-  reads.close('D:/site');
-  reads.ids(at, ['HEAD']);
-
-  assert.deepEqual(postedLines(posted).slice(2), ['end 1', 'kill 1', 'start 2', 'write 2']);
 });
 
 test("close waits for a git's end until the end's time has passed since it asked", () => {
