@@ -6,9 +6,6 @@ import { censusRef, readableCensus } from './store-census.ts';
 
 export type BaseLabel = 'no label' | 'not on the base' | 'base unknown';
 
-// A commit a partial clone lacks labels the check base unknown, rather than being fetched.
-const reads = noLazyFetch;
-
 interface Landing {
   readonly cwd: string;
   readonly where: string;
@@ -23,19 +20,19 @@ function bedChangeMissingFromBase({ cwd, where, fork, base, tip }: Landing): boo
   // patch-id prints `<patch id> <commit>` for each commit's diff it reads, and nothing for no diff.
   const patchIdsOf = (diffs: string): readonly string[] =>
     // Stryker disable next-line Regex: a line holds two words, so only its first has a space after it, with ^ or without; and with (?! ) every patch id loses its last character alike, which changes no comparison of one with another
-    git(cwd, ['patch-id'], { ...reads, input: diffs }).match(/^\S+(?= )/gm) ?? [];
-  const [bedChange] = patchIdsOf(git(cwd, ['diff-tree', '-p', ...diffOptions, fork, tip, ...checkPath], reads));
+    git(cwd, ['patch-id'], { ...noLazyFetch, input: diffs }).match(/^\S+(?= )/gm) ?? [];
+  const [bedChange] = patchIdsOf(git(cwd, ['diff-tree', '-p', ...diffOptions, fork, tip, ...checkPath], noLazyFetch));
 
   if (bedChange === undefined) {
     return false;
   }
 
   const patchIdsIn = (range: string): readonly string[] => {
-    const commits = git(cwd, ['rev-list', '--no-merges', range, ...checkPath], reads);
+    const commits = git(cwd, ['rev-list', '--no-merges', range, ...checkPath], noLazyFetch);
 
     return patchIdsOf(
       git(cwd, ['diff-tree', '--stdin', '-p', '--root', ...diffOptions, ...checkPath], {
-        ...reads,
+        ...noLazyFetch,
         input: `${commits}\n`,
       }),
     );
@@ -51,7 +48,7 @@ function checkOffBase(cwd: string, base: string | undefined, tended: TendedClose
   }
 
   const tip = bedCommit(tended.by);
-  const fork = optionalGit(cwd, ['merge-base', tip, base], reads);
+  const fork = optionalGit(cwd, ['merge-base', tip, base], noLazyFetch);
 
   if (fork === undefined) {
     return 'base unknown';
@@ -64,7 +61,7 @@ function checkOffBase(cwd: string, base: string | undefined, tended: TendedClose
 
 function checkFileOffBase(landing: Landing): boolean {
   const { cwd, where, fork, base, tip } = landing;
-  const hasCheck = (commit: string): boolean => gitSucceeds(cwd, ['cat-file', '-e', `${commit}:${where}`], reads);
+  const hasCheck = (commit: string): boolean => gitSucceeds(cwd, ['cat-file', '-e', `${commit}:${where}`], noLazyFetch);
 
   if (!hasCheck(tip)) {
     return false;
