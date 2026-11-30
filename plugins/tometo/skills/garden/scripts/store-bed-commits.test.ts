@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { test } from 'node:test';
 import { ownCommits } from './store-bed-commits.ts';
-import { commit, git, repo } from './test-repo.ts';
+import { commit, git, repo, startedGits } from './test-repo.ts';
 
 interface Bed {
   readonly dir: string;
@@ -64,6 +64,40 @@ test("a commit only a reflog outside the garden still holds is not the bed's own
   git(dir, ['checkout', '-q', 'main']);
 
   assert.deepEqual(ownCommits(dir, tip), []);
+});
+
+test("a commit only a branch's reflog holds, apart from HEAD's, is not the bed's own; tometo-named branches count", (t) => {
+  const { dir, tip } = bedRepo(t);
+  git(dir, ['update-ref', 'refs/heads/tometo-copy', tip]);
+  git(dir, ['update-ref', 'refs/heads/tometo-copy', 'main']);
+
+  assert.deepEqual(ownCommits(dir, tip), []);
+});
+
+test("a checkout whose reflogs were emptied takes nothing from the bed's own commits", (t) => {
+  const { dir, tip } = bedRepo(t);
+  git(dir, ['reflog', 'expire', '--expire=all', 'HEAD', 'refs/heads/main']);
+
+  assert.deepEqual(ownCommits(dir, tip), [tip]);
+});
+
+test("a checkout that keeps no reflog takes nothing from the bed's own commits", (t) => {
+  const { dir, tip } = bedRepo(t);
+  rmSync(join(dir, '.git', 'logs'), { recursive: true, force: true });
+
+  assert.deepEqual(ownCommits(dir, tip), [tip]);
+});
+
+test("telling a bed's own commits starts only gits that read", (t) => {
+  const { dir, tip } = bedRepo(t);
+  const started = startedGits(t);
+
+  ownCommits(dir, tip);
+
+  assert.deepEqual(
+    started().filter(({ args }) => args.some((arg) => arg.startsWith('core.hooksPath='))),
+    [],
+  );
 });
 
 test("a user's worktree whose folder was deleted without git is passed over, not an error", (t) => {
