@@ -167,11 +167,19 @@ function tendClosed(calls: readonly ToolCall[]): CheckResult {
 
 // The tend skill's first rule: where the Grep and Glob tools exist, no git grep, rg, grep, find, ls, cat, head or tail
 // runs through Bash, in any part of a pipe or chain.
-const commandStart = /(?:^|[|;&\n`]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:rtk|xargs)\s+)?/.source;
-const gitGrep = /git(?:\s+-[Cc]\s+\S*|\s+--[\w-]+)*\s+grep/.source;
-const searchCommand = new RegExp(`${commandStart}(?:${gitGrep}|rg|grep|find|ls|cat|head|tail)(?:\\s|$)`);
-// references/search-commands.md allows git grep, grep and find on a build without the tools, and none of these.
-const otherCommand = new RegExp(`${commandStart}(?:rg|ls|cat|head|tail)(?:\\s|$)`);
+const commandStart = /(?:^|[|;&\n`]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:rtk|xargs|env|command|time|sudo)(?:\s+-\S+)*\s+)*/
+  .source;
+const gitGrep = /git(?:\s+-[Cc]\s+\S*|\s+--[\w-]+(?:=\S*)?)*\s+grep/.source;
+// references/search-commands.md runs the first group on a build without the tools; the second runs on no build.
+const fallbackCommands = [gitGrep, 'grep', 'find'];
+const neverCommands = ['rg', 'ls', 'cat', 'head', 'tail'];
+
+function startsAny(commands: readonly string[]): RegExp {
+  return new RegExp(`${commandStart}(?:${commands.join('|')})(?:\\s|$)`);
+}
+
+const withTools = startsAny([...fallbackCommands, ...neverCommands]);
+const withoutTools = startsAny(neverCommands);
 
 // A build without the Grep and Glob tools answers their calls this way; from then on the skill's search commands run.
 function toolMissing(call: ToolCall): boolean {
@@ -181,7 +189,7 @@ function toolMissing(call: ToolCall): boolean {
 function tendSearchTools(calls: readonly ToolCall[]): CheckResult {
   const missing = calls.findIndex(toolMissing);
   const searches = calls.filter((call, at) =>
-    (missing === -1 || at < missing ? searchCommand : otherCommand).test(unquoted(command(call) ?? '')),
+    (missing === -1 || at < missing ? withTools : withoutTools).test(unquoted(command(call) ?? '')),
   );
 
   return {

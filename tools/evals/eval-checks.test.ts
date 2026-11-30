@@ -285,6 +285,23 @@ test('tend-search-tools counts a search behind rtk, an environment assignment, x
   );
 });
 
+test('tend-search-tools counts a search behind several prefixes, their options, or a git option with a value', () => {
+  const calls = [
+    call('Bash', { command: 'rtk xargs grep foo' }),
+    call('Bash', { command: 'find src -print0 | xargs -0 grep foo' }),
+    call('Bash', { command: 'env grep foo src' }),
+    call('Bash', { command: 'command cat a.txt' }),
+    call('Bash', { command: 'time rg foo' }),
+    call('Bash', { command: 'git --git-dir=.git grep foo' }),
+    call('Bash', { command: 'env node --version' }),
+  ];
+
+  assert.deepEqual(
+    calls.map((each) => run('tend-search-tools', [each]).passed),
+    [false, false, false, false, false, false, true],
+  );
+});
+
 test('tend-search-tools still counts rg, ls, cat, head and tail after the tools went missing', () => {
   const calls = [
     call('Glob', { pattern: '**/*.ts' }, { result: 'Error: No such tool available: Glob', isError: true }),
