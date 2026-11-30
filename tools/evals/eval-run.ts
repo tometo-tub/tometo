@@ -21,6 +21,7 @@ import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts'
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
 import {
   evalFolder,
+  gardenLayout,
   isAssertion,
   olderGardenClone,
   readIteration,
@@ -177,22 +178,19 @@ export function unscaffolded(all: readonly Sample[]): Sample[] {
 
 export function scaffold(sample: Sample, origin: string, patterns: string): void {
   const [clone, bare] = sampleFolders(sample.sample);
-  const older = olderGardenClone(sample.sample);
   mkdirSync(dirname(bare), { recursive: true });
   runOrThrow('git', ['clone', '-q', '--bare', '--single-branch', '--branch', 'main', origin, bare], dirname(bare));
   runOrThrow('git', ['clone', '-q', bare, clone], dirname(clone));
   runOrThrow(process.execPath, [`${sample.plugin}/skills/garden/scripts/site.ts`, 'open'], clone);
-  const folder = existsSync(older) ? `${older}/.garden` : `${clone}/.tometo`;
+  const folder = gardenLayout(clone).patternsFolder;
   mkdirSync(folder, { recursive: true });
   copyFileSync(patterns, `${folder}/patterns.json`);
 }
 
 export function slimArgs(evalCase: EvalCase, evalsDir: string, run: PlannedRun): string[] {
-  const older = olderGardenClone(run.sample);
-
   return [
     ...['--cwd', run.sample, '--prompt-file', `${evalsDir}/${evalCase.prompt}`],
-    ...(existsSync(older) ? ['--add-dir', older] : []),
+    ...gardenLayout(run.sample).addDirs.flatMap((dir) => ['--add-dir', dir]),
     ...['--out', `${run.runDir}/outputs/result.json`, '--plugin-dir', run.plugin, '--model', run.model],
     ...['--timeout-min', String(evalCase.timeoutMinutes), '--allow', evalCase.allow],
     ...(evalCase.rules === null ? [] : ['--rules', `${evalsDir}/${evalCase.rules}`]),

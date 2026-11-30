@@ -14,7 +14,7 @@ import { basename } from 'node:path';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
 import { judgeFiles } from './eval-grade.ts';
-import { evalFolder, evalFolderOf, gardenFolder, readIteration, readJson } from './eval-layout.ts';
+import { evalFolder, evalFolderOf, gardenLayout, readIteration, readJson } from './eval-layout.ts';
 import { slimOutput } from './slim-output.ts';
 
 function escaped(text: string): string {
@@ -94,7 +94,7 @@ export function blind(iterationDir: string, evalCase: string, judge: number, run
     copyFileSync(`${evalFolderOf(runDir)}/eval_metadata.json`, `${target}/eval_metadata.json`);
     writeFileSync(
       `${target}/run.json`,
-      `${JSON.stringify({ model, checkout: cwd, garden: cwd === null ? null : gardenFolder(cwd) }, null, 2)}\n`,
+      `${JSON.stringify({ model, checkout: cwd, garden: cwd === null ? null : gardenLayout(cwd).garden }, null, 2)}\n`,
     );
   });
   writeFileSync(`${folder}.key.json`, `${JSON.stringify(Object.fromEntries(key), null, 2)}\n`);
