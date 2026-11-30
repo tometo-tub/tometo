@@ -122,22 +122,56 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
       }
 
       const file = posix.basename(path);
-      const length = text.split('\n').length;
-      const chunk = chunkLines[mutate] ?? defaultChunkLines;
 
-      return Array.from({ length: Math.ceil(length / chunk) }, (_, index): Shard => {
-        const from = index * chunk + 1;
-        const to = Math.min(from + chunk - 1, length);
-
-        return {
-          project,
-          mutate,
-          range: `${path}:${String(from)}-${String(to)}`,
-          name: `${file}-${String(index + 1)}`,
-          inputs,
-        };
-      });
+      return ranges(text, chunkLines[mutate] ?? defaultChunkLines).map(([from, to], index): Shard => ({
+        project,
+        mutate,
+        range: `${path}:${String(from)}-${String(to)}`,
+        name: `${file}-${String(index + 1)}`,
+        inputs,
+      }));
     });
+}
+
+// The lines a `// Stryker disable` comment (not `next-line`) covers, up to its restore. Stryker ignores such a comment
+// above the range it mutates, so a range that starts among these lines would mutate code the comment disables.
+function disabledLines(text: string): ReadonlySet<number> {
+  const disabled = new Set<number>();
+  let open = false;
+
+  for (const [index, line] of text.split('\n').entries()) {
+    if (open) {
+      disabled.add(index + 1);
+    }
+
+    if (/\/\/\s*Stryker disable(?! next-line)/.test(line)) {
+      open = true;
+    } else if (/\/\/\s*Stryker restore/.test(line)) {
+      open = false;
+    }
+  }
+
+  return disabled;
+}
+
+// Consecutive ranges of about `chunk` lines each; a range that would end before a disabled line takes it in.
+function ranges(text: string, chunk: number): readonly (readonly [number, number])[] {
+  const length = text.split('\n').length;
+  const disabled = disabledLines(text);
+  const planned: (readonly [number, number])[] = [];
+
+  for (let from = 1; from <= length;) {
+    let to = Math.min(from + chunk - 1, length);
+
+    while (disabled.has(to + 1)) {
+      to += 1;
+    }
+
+    planned.push([from, to]);
+    from = to + 1;
+  }
+
+  return planned;
 }
 
 // Stryker disable all: the command-line section has no unit tests; the workflow's plan job runs it.

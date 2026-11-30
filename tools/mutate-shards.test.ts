@@ -32,6 +32,25 @@ test("a script longer than its group's chunk splits into consecutive line ranges
   );
 });
 
+test('no range starts inside a Stryker disable region, which Stryker ignores when the comment is outside the range', () => {
+  const text = lines(70)
+    .split('\n')
+    .map((line, index) => {
+      if (index === 24) {
+        return '// Stryker disable all: Windows only';
+      }
+
+      return index === 39 ? '// Stryker restore all' : line;
+    })
+    .join('\n');
+  const sources = new Map([[`${scripts}/store-git.ts`, text]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ range }) => range),
+    [`${scripts}/store-git.ts:1-40`, `${scripts}/store-git.ts:41-70`],
+  );
+});
+
 test('an eval tooling module is a tools shard named by its whole module name', () => {
   const sources = new Map([['tools/evals/eval-checks.ts', lines(3)]]);
 
