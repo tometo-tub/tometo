@@ -100,6 +100,13 @@ test("telling a bed's own commits starts only gits that read", (t) => {
   );
 });
 
+test("a commit a user's worktree in a folder whose name holds spaces has checked out is not the bed's own", (t) => {
+  const { dir, tip } = bedRepo(t);
+  git(dir, ['worktree', 'add', '-q', '--detach', join(dir, '..', 'other  dir'), tip]);
+
+  assert.deepEqual(ownCommits(dir, tip), []);
+});
+
 test("a user's worktree whose folder was deleted without git is passed over, not an error", (t) => {
   const { dir, tip } = bedRepo(t);
   const other = join(dir, '..', 'other');
