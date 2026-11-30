@@ -89,6 +89,12 @@ blind only runs that have no `llm-grades-2.json` (judge 2) or `llm-grades-3.json
 26 runs at once, and raising `runs` from three to ten gives 28 new runs per case, so blind one model's runs at a time:
 blind, judge and unblind one model, move its judge files aside as above (with the model in the name), then the next.
 
+Every blinded batch holds runs of both configurations, as even as the runs allow: a judge reads an unclear assertion
+one way within a batch, and a batch of one configuration turns that reading into a gap between the configurations
+(iteration 12: judge 1 failed an assertion in every run of a new_skill batch and passed it in every run of an
+old_skill batch, while judge 2, with both in one batch, scored them 4 of 7 and 5 of 7). Wait for the runs that are
+still going rather than blind one configuration alone.
+
 Done when no `grading.json` holds a `needs_review` entry.
 
 ## 4. Benchmark and analyse
