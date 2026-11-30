@@ -37,7 +37,9 @@ const spawnReads: ObjectReads = {
   close: () => undefined,
 };
 
-let current: Run = { env: process.env, gitEnv: undefined, configs: undefined, reads: spawnReads };
+// The run of code called outside inRun, which keeps nothing: it reads the environment and settings every time.
+const outside: Run = { env: process.env, gitEnv: undefined, configs: undefined, reads: spawnReads };
+let current = outside;
 const settingsInEnvironment = ['GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'];
 const hookOffVariable = '_TOMETO_INTERNAL_HOOK_OFF';
 // How long a reader's git may go quiet in the middle of an answer, and how long it gets to end at the end of a run.
@@ -101,7 +103,10 @@ function cleanedGitEnv(cwd: string): Readonly<NodeJS.ProcessEnv> {
 
 export function gitEnv(cwd: string): Readonly<NodeJS.ProcessEnv> {
   const env = current.gitEnv ?? cleanedGitEnv(cwd);
-  current = { ...current, gitEnv: env };
+
+  if (current !== outside) {
+    current = { ...current, gitEnv: env };
+  }
 
   return env;
 }

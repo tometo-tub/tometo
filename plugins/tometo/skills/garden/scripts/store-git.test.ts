@@ -12,6 +12,7 @@ import {
   closeReaders,
   configValue,
   forgetConfig,
+  gitEnv,
   gitReason,
   gitSucceeds,
   inRun,
@@ -362,6 +363,18 @@ test("outside a run, forgetting a folder's settings starts no cache: a later cha
   git(dir, ['config', 'tometo.share', 'false']);
 
   assert.deepEqual([before, configValue(dir, 'tometo.share')], [undefined, 'false']);
+});
+
+test("outside a run, git gets the process's environment as it is now, not as an earlier git got it", (t) => {
+  const dir = repo(t);
+  const variable = 'TOMETO_TEST_LATER';
+  t.after(() => {
+    Reflect.deleteProperty(process.env, variable);
+  });
+  const before = gitEnv(dir)[variable];
+  process.env[variable] = 'set';
+
+  assert.deepEqual([before, gitEnv(dir)[variable]], [undefined, 'set']);
 });
 
 test('a key with no section and no name reads no setting', (t) => {
