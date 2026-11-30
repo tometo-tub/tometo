@@ -87,6 +87,9 @@ queue and `refs/tometo/census` the census. Everything it adds that you can see i
 
 On `origin`, a tended close also shares its bed as `refs/tometo/beds/<class>`.
 
+Add `/.claude/worktrees/` to your repository's `.gitignore`. Without it, the gardener hides the beds from `git status`
+with a line in `.git/info/exclude`, but tools that read only `.gitignore`, such as Prettier, still read the beds' files.
+
 The queue and the census are shared through the repository's own `origin`, under the same refs: not branches, so
 they never show in `git branch` or a plain clone. Each tick's `site.ts open` and `site.ts sync` fetch them into
 `refs/tometo-local/`, merge the queue with this clone's own events, keep the census of the later base commit, and push

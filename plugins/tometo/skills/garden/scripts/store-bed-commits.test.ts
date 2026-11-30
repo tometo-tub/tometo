@@ -127,6 +127,17 @@ test("a commit a locked user's worktree whose folder is gone has checked out is 
   assert.deepEqual(ownCommits(dir, tip), []);
 });
 
+test("a commit only the HEAD reflog of a locked user's worktree whose folder is gone holds is not the bed's own", (t) => {
+  const { dir, tip } = bedRepo(t);
+  const other = join(dir, '..', 'on-a-usb-stick');
+  git(dir, ['worktree', 'add', '-q', '--detach', other, tip]);
+  git(other, ['checkout', '-q', '--detach', 'main']);
+  git(dir, ['worktree', 'lock', other]);
+  rmSync(other, { recursive: true, force: true });
+
+  assert.deepEqual(ownCommits(dir, tip), []);
+});
+
 test('a checkout with more reflogs than a command line holds still tells the bed its own commits', (t) => {
   const { dir, tip } = bedRepo(t);
   const refs = Array.from({ length: 400 }, (_, index) => `refs/remotes/other/${'b'.repeat(80)}-${String(index)}`);

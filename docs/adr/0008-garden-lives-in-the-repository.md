@@ -17,7 +17,7 @@ The scripts write the garden's refs with plumbing only, so the checkout's branch
   Prettier read the beds' files as the checkout's own. `.claude/worktrees/` is where Claude Code keeps its own
   worktrees, and repositories usually ignore it already; where they do not, `site.ts open` adds `/.claude/worktrees/`
   to `.git/info/exclude`. That line hides the beds from git alone: tools that read only `.gitignore`, such as
-  Prettier, still read them, so `open` says to add the folder to `.gitignore` while no `.gitignore` hides it.
+  Prettier, still read them, so `open` says to add the folder to `.gitignore` while the root `.gitignore` does not hide it.
 
 ## Consequences
 

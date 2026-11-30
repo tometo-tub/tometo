@@ -122,9 +122,10 @@ bed included: it always uses the garden of the main checkout.
 - `site.ts open [--base <branch>]` plants the garden on first use: `refs/tometo/log` holding only `garden.json` (the
   format of its events), and a random writer id in the repository's `tometo.writer` setting. It adds
   `/.claude/worktrees/` to the repository's `info/exclude` unless the repository's ignore rules already hide that
-  folder, so the beds never show in `git status`. While no `.gitignore` of the repository hides the folder, it says on
-  stderr to add `/.claude/worktrees/` to `.gitignore`, as tools such as Prettier read only that file. On later runs it plants only what is missing and leaves the rest as it
-  is. Then it syncs the garden log once, with no wait, which also pushes events a run appended but never shared. It
+  folder, so the beds never show in `git status`. While the repository's root `.gitignore` does not hide the folder,
+  it says on stderr to add `/.claude/worktrees/` there, as tools such as Prettier read only that file, or that a
+  `.gitignore` lets the folder back in. On later runs it plants only what is missing and leaves the rest as it is.
+  Then it syncs the garden log once, with no wait, which also pushes events a run appended but never shared. It
   prints JSON with `site` (the main checkout), `created` (whether this run planted the log), `base`, `seeded` (whether
   the queue holds the event a seed pass records, after the sync) and `shared` (the share state, below), plus `reason`
   (git's message) when there is one.

@@ -33,16 +33,15 @@
 //                                           install, and with install the command that installs the bed's
 //                                           dependencies
 // Exit 0 on success, 1 when bed finds user.name or user.email unset, cannot check the claim or this clone does not hold
-// it, or when sync --census has no
-// census of <sha> to record and the garden's census is not of <sha> or a later commit (nothing is synced or seeded
-// then), 2 on a usage error, no garden, a git error or a census it cannot use.
+// it, or when sync --census has no census of <sha> to record and the garden's census is not of <sha> or a later commit
+// (nothing is synced or seeded then), 2 on a usage error, no garden, a git error or a census it cannot use.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule, printableReason, processIo, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 import { claimRefusalLine } from './weeds-claim.ts';
-import { git, gitSucceeds, optionalGit, refTip } from './store-git.ts';
+import { git, gitReason, gitSucceeds, optionalGit, refTip, runGit } from './store-git.ts';
 import { append, logRef, plantWriter, readLog, requireSite, siteOf, startLog, withWriter } from './store-log.ts';
 import type { Located, Site } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
@@ -87,35 +86,53 @@ export function resolveBase(facts: BaseFacts): string {
   return ref(facts.branches.includes('main') || originOnly('main') ? 'main' : 'master');
 }
 
+const bedsLine = `/${bedsFolder}/`;
+
+/** What open says on stderr about the beds' folder, for each way the repository's ignore rules leave it. */
+export const bedsNotes = {
+  gitOnly: `add ${bedsLine} to .gitignore: the beds are hidden from git alone, and tools such as Prettier read only that file`,
+  letBackIn: `a .gitignore lets ${bedsLine} back in, so git status lists the beds; ignore that folder there`,
+} as const;
+
+// Which ignore rule hides the beds from git: the root .gitignore, which tools such as Prettier also read, another
+// one (info/exclude, a nested or the global file), or none.
+function bedsHiddenBy(top: string): 'root-gitignore' | 'other' | 'none' {
+  // -z keeps a source path unquoted; it needs --stdin.
+  const result = runGit(top, ['check-ignore', '-z', '-v', '--no-index', '--stdin'], {
+    readsOnly: true,
+    input: `${bedsFolder}/tometo-bed/\0`,
+  });
+
+  if (result.status === 1) {
+    return 'none';
+  }
+
+  if (result.status !== 0) {
+    throw new Error(`git check-ignore failed: ${gitReason(result.stderr)}`);
+  }
+
+  return result.stdout.split('\0')[0] === '.gitignore' ? 'root-gitignore' : 'other';
+}
+
 // The beds' worktrees sit in the checkout, so git status must not list them: the repository's ignore rules, or else
-// a line this adds to its info/exclude. Returns a note while no .gitignore of the checkout hides them, as tools that
-// read only .gitignore, such as Prettier, still read the beds.
+// a line this adds to its info/exclude once. Returns the note open prints while the root .gitignore does not hide them.
 function excludeBeds(top: string): string | undefined {
-  const rule = optionalGit(top, ['check-ignore', '-v', '--no-index', `${bedsFolder}/tometo-bed/`], { readsOnly: true });
-  // `<source>:<line>:<pattern>\t<path>`; a .gitignore of the checkout is named by its path relative to the checkout,
-  // and a pattern that starts with ! lets the path back in.
-  const [, source, pattern] = rule?.match(/^(.*?):\d+:(.*)\t/) ?? [];
-  const hidden = pattern !== undefined && !pattern.startsWith('!');
+  const hidden = bedsHiddenBy(top);
 
-  if (hidden && source !== undefined && !isAbsolute(source) && basename(source) === '.gitignore') {
-    return undefined;
+  if (hidden !== 'none') {
+    return hidden === 'root-gitignore' ? undefined : bedsNotes.gitOnly;
   }
 
-  const line = `/${bedsFolder}/`;
+  const exclude = git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'], { readsOnly: true });
+  const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
 
-  if (!hidden) {
-    const exclude = git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'], {
-      readsOnly: true,
-    });
-    const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
-
-    if (!text.split(/\r?\n/).includes(line)) {
-      mkdirSync(dirname(exclude), { recursive: true });
-      appendFileSync(exclude, `${text === '' || text.endsWith('\n') ? '' : '\n'}${line}\n`);
-    }
+  if (!text.split(/\r?\n/).includes(bedsLine)) {
+    mkdirSync(dirname(exclude), { recursive: true });
+    appendFileSync(exclude, `${text === '' || text.endsWith('\n') ? '' : '\n'}${bedsLine}\n`);
   }
 
-  return `the beds are hidden from git alone; add ${line} to .gitignore so tools such as Prettier pass over them too`;
+  // Only a negation in a .gitignore, which outranks info/exclude, can keep the beds listed past that line.
+  return bedsHiddenBy(top) === 'none' ? bedsNotes.letBackIn : bedsNotes.gitOnly;
 }
 
 function baseFacts(top: string, site: string, base: string | undefined): BaseFacts {
@@ -371,8 +388,8 @@ function syncCommand(io: Io, located: Located, census: string | undefined, now: 
 
 // Whether git would make up a commit's author or committer from the machine's login and host name.
 function guessesIdentity(top: string): boolean {
-  return !['GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT'].every((ident) =>
-    gitSucceeds(top, ['-c', 'user.useConfigOnly=true', 'var', ident], { readsOnly: true }),
+  return ['GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT'].some(
+    (ident) => !gitSucceeds(top, ['-c', 'user.useConfigOnly=true', 'var', ident], { readsOnly: true }),
   );
 }
 
@@ -381,7 +398,8 @@ function bedCommand(io: Io, located: Located, bedClass: string, base: string, no
 
   if (guessesIdentity(located.checkout)) {
     io.err(
-      "site: bed: set user.name and user.email first (git config user.email <address>): git would make the bed's commits an identity from this machine's login and host name\n",
+      'site: bed: set user.name and user.email first (git config user.email <address>): ' +
+        "git would make the bed's commits an identity from this machine's login and host name\n",
     );
 
     return 1;

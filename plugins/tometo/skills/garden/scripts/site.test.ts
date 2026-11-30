@@ -1016,9 +1016,12 @@ test("open writes the exclude line once when the repository's .gitignore lets th
   writeFileSync(exclude, '');
 
   site(dir, ['open', '--base', 'main']);
-  site(dir, ['open', '--base', 'main']);
+  const again = site(dir, ['open', '--base', 'main']);
 
-  assert.equal(readFileSync(exclude, 'utf8'), '/.claude/worktrees/\n');
+  assert.deepEqual(
+    [readFileSync(exclude, 'utf8'), /lets \/\.claude\/worktrees\/ back in/.test(again.stderr)],
+    ['/.claude/worktrees/\n', true],
+  );
 });
 
 test('open says to add the beds folder to .gitignore when only info/exclude hides it from git', (t) => {
@@ -1033,11 +1036,20 @@ test('open says to add the beds folder to .gitignore when only info/exclude hide
   );
 });
 
-test("open says nothing of .gitignore when one of the repository's .gitignore files hides the beds", (t) => {
+test("open says nothing of .gitignore when the repository's root .gitignore hides the beds", (t) => {
+  const dir = repo(t);
+  commit(dir, { '.gitignore': '.claude/worktrees\n' });
+
+  const opened = site(dir, ['open', '--base', 'main']);
+
+  assert.doesNotMatch(opened.stderr, /\.gitignore/);
+});
+
+test('open still says to add the beds folder to the root .gitignore when only a nested one hides it', (t) => {
   const dir = repo(t);
   commit(dir, { '.claude/.gitignore': 'worktrees/\n' });
 
   const opened = site(dir, ['open', '--base', 'main']);
 
-  assert.doesNotMatch(opened.stderr, /\.gitignore/);
+  assert.match(opened.stderr, /add \/\.claude\/worktrees\/ to \.gitignore/);
 });

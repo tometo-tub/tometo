@@ -50,7 +50,7 @@ function startCounts(
   }
 }
 
-startCounts('open that plants a new site in a repository with no origin', { spawn: 15, reader: 11 }, (t, strategy) => {
+startCounts('open that plants a new site in a repository with no origin', { spawn: 16, reader: 12 }, (t, strategy) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
@@ -181,7 +181,7 @@ startCounts('claim of a class with an origin and no race', { spawn: 24, reader: 
   return gitStarts(t, (env) => cliProcess(dir, ['claim', '--class', 'any-type'], env).status, strategy);
 });
 
-startCounts('close-class --tended with an origin and no shared bed', { spawn: 35, reader: 21 }, (t, strategy) => {
+startCounts('close-class --tended with an origin and no shared bed', { spawn: 37, reader: 23 }, (t, strategy) => {
   const { dir, garden } = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');

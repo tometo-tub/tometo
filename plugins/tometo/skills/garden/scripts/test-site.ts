@@ -15,15 +15,14 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { run } from './site.ts';
+import { bedsNotes, run } from './site.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { capturingIo, commit, git, init, scriptRun, summaryOf } from './test-repo.ts';
 
 export const siteScript = join(import.meta.dirname, 'site.ts');
 
 // What open says in a repository whose .gitignore does not hide the beds, as the test repositories have none.
-export const gitignoreNote =
-  'site: the beds are hidden from git alone; add /.claude/worktrees/ to .gitignore so tools such as Prettier pass over them too\n';
+export const gitignoreNote = `site: ${bedsNotes.gitOnly}\n`;
 
 export interface SiteRun {
   readonly status: number | null;

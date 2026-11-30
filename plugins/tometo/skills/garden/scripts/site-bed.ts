@@ -133,7 +133,8 @@ export function makeBed(top: string, site: string, bedClass: string, base: strin
 
   if (hasBranch) {
     if (entry === undefined) {
-      // Only the bed's own entry: prune would also drop the user's worktrees whose folders are out of reach.
+      // Only the bed's own entry: prune would also drop the user's worktrees whose folders are out of reach. It fails
+      // when no entry is left, which needs nothing, or when the entry is locked, which add then names.
       gitSucceeds(site, ['worktree', 'remove', bed]);
       git(site, ['worktree', 'add', '-q', bed, branch]);
     }
