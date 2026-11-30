@@ -51,7 +51,7 @@ test('a pending census is a commit named garden: census', (t) => {
 test('a pending census written while another run holds its ref lock waits for the lock and lands', async (t) => {
   const { dir, garden } = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
-  const lock = join(garden, '.git', 'refs', 'garden', 'pending', `${sha}.lock`);
+  const lock = join(garden, '.git', 'refs', 'tometo-local', 'pending', `${sha}.lock`);
   mkdirSync(dirname(lock), { recursive: true });
   writeFileSync(lock, '');
   const holder = spawn(
@@ -134,7 +134,7 @@ test('a census whose sha is a revision expression rather than a commit id reads 
 });
 
 function censusRefs(garden: string): string {
-  return git(garden, ['for-each-ref', '--format=%(refname) %(objectname)', censusRef, 'refs/garden/pending']);
+  return git(garden, ['for-each-ref', '--format=%(refname) %(objectname)', censusRef, 'refs/tometo-local/pending']);
 }
 
 test('a sync of a garden with no origin records the pending census as its census', (t) => {
@@ -197,7 +197,7 @@ test('a sync --census keeps a pending census of a base that descends from the ce
 
   const recorded = record(place, older);
 
-  assert.equal(censusRefs(place.garden), `${censusRef} ${recorded}\n${pendingCensusRef(newer)} ${pending}`);
+  assert.equal(censusRefs(place.garden), `${pendingCensusRef(newer)} ${pending}\n${censusRef} ${recorded}`);
 });
 
 test('a sync --census keeps a pending census of a commit the checkout lacks', (t) => {
@@ -208,7 +208,7 @@ test('a sync --census keeps a pending census of a commit the checkout lacks', (t
 
   const recorded = record(place, git(place.dir, ['rev-parse', 'HEAD']));
 
-  assert.equal(censusRefs(place.garden), `${censusRef} ${recorded}\n${pendingCensusRef(missing)} ${pending}`);
+  assert.equal(censusRefs(place.garden), `${pendingCensusRef(missing)} ${pending}\n${censusRef} ${recorded}`);
 });
 
 test('a sync --census of a commit the checkout lacks records the census and drops the pending one', (t) => {
@@ -469,7 +469,7 @@ test('a census push whose lease another clone took first is decided again agains
     census: sha,
     wait: (ms) => {
       waits.push(ms);
-      git(remote, ['push', '-q', staleMirror, 'refs/garden/*:refs/garden/*']);
+      git(remote, ['push', '-q', staleMirror, 'refs/tometo/*:refs/tometo/*']);
     },
   });
 
@@ -552,7 +552,7 @@ test('a sync --census whose census another sync of the site recorded first count
   assert.deepEqual(
     [
       synced.stderr,
-      git(place.garden, ['for-each-ref', '--format=%(refname) %(objectname)', censusRef, 'refs/garden/pending']),
+      git(place.garden, ['for-each-ref', '--format=%(refname) %(objectname)', censusRef, 'refs/tometo-local/pending']),
     ],
     ['', `${censusRef} ${pending}`],
   );
@@ -562,12 +562,12 @@ test('a census move that fails while the census is as it was stops the sync with
   const place = planted(t);
   const sha = git(place.dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: place.garden, checkout: place.dir }, sha, censusText(sha));
-  mkdirSync(join(place.garden, '.git', 'refs', 'garden'), { recursive: true });
-  writeFileSync(join(place.garden, '.git', 'refs', 'garden', 'census.lock'), '');
+  mkdirSync(join(place.garden, '.git', 'refs', 'tometo'), { recursive: true });
+  writeFileSync(join(place.garden, '.git', 'refs', 'tometo', 'census.lock'), '');
 
   assert.throws(
     () => sync(openSite(place.dir), { attempts: 1, census: sha }),
-    /cannot lock ref 'refs\/garden\/census'/,
+    /cannot lock ref 'refs\/tometo\/census'/,
   );
 });
 

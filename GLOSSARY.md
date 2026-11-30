@@ -189,7 +189,7 @@ The site's branch, which holds only the ignore rule for the beds, never the repo
 and the census are not on it: each is a ref of its own.
 
 **Garden log**:
-The site's ref `refs/garden/log`, which holds the garden's events, a set that only grows. It is a ref, not a branch
+The site's ref `refs/tometo/log`, which holds the garden's events, a set that only grows. It is a ref, not a branch
 or a folder, so nothing checks it out.
 _Avoid_: weeds file, queue branch
 

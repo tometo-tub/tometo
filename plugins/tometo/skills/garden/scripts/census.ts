@@ -4,13 +4,13 @@
 // Usage, from the repository's checkout once site.ts open has planted the garden site:
 //   node census.ts --rev <rev> [--seed]
 //     Prints `site pattern <id>: <regex>[ in <path>, ...]` per pattern the site adds or overrides, then a table of
-//     counts with the change since the site's census (refs/garden/census), then the new hits, then
+//     counts with the change since the site's census (refs/tometo/census), then the new hits, then
 //     `+ duplicate <name>: new <path>, ...[; already <path>, ...]` per name newly defined in another file, then, with
 //     --seed, the seed list (`= ` lines) and `census: <id> <count>, ...` (or `census: none`), then one JSON summary
 //     line: sha, previousSha (null when there is no census or this checkout lacks its commit), behind (the census's
 //     commit descends from sha), commits (non-merge commits from previousSha to sha, or null), grew, newHits and
 //     newDuplicates. When the new census differs from the site's in more than the time taken, it is written to
-//     refs/garden/pending/<sha>, named by the commit rev-parse gives, with the site's extra patterns; site.ts sync
+//     refs/tometo-local/pending/<sha>, named by the commit rev-parse gives, with the site's extra patterns; site.ts sync
 //     --census <sha> records it. A patterns change that changes no count or hit
 //     writes nothing: the next census at a new commit carries it.
 //     Exit 0 on success, 2 on a usage or git error, no garden site, or a site census that is not a census.

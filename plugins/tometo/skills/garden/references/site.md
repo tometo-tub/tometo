@@ -9,14 +9,14 @@ checkout, write into a **site** instead: a local clone beside the repository.
 ```text
 <parent>/<repo>/                 the repository (read only; the clone's `origin`)
 <parent>/<repo>.garden/          the site: a clone with branch `garden` checked out
-  refs/garden/log                (git ref, not a folder) the weeds queue (scripts/weeds.ts): its commits hold
+  refs/tometo/log                (git ref, not a folder) the weeds queue (scripts/weeds.ts): its commits hold
                                  garden.json and one file per event
-  refs/garden/census             (git ref) the garden's census (scripts/census.ts): one commit holding census.json,
+  refs/tometo/census             (git ref) the garden's census (scripts/census.ts): one commit holding census.json,
                                  and patterns.json when the census used extra patterns
-  refs/garden/pending/<sha>      (git ref) a census taken at <sha> and not yet recorded
-  refs/garden-shared/            (git refs) what the last sync fetched of origin's refs/garden/: log, census and
+  refs/tometo-local/pending/<sha>      (git ref) a census taken at <sha> and not yet recorded
+  refs/tometo-local/shared/            (git refs) what the last sync fetched of origin's refs/tometo/: log, census and
                                  beds/<class>, the beds other clones closed
-  refs/garden-unpushed/beds/<class>  (git ref) a bed a sync set out to push and did not see land, which the next
+  refs/tometo-local/unpushed/beds/<class>  (git ref) a bed a sync set out to push and did not see land, which the next
                                      sync pushes again
   .garden/patterns.json          optional, not committed on `garden`: this repository's own census patterns; each
                                  census the site records holds a copy, pushed to `origin` as it is
@@ -25,19 +25,19 @@ checkout, write into a **site** instead: a local clone beside the repository.
 ```
 
 `garden` is an orphan branch: it holds only `.gitignore`, never the repository's code. The census is not on it: each
-census is its own commit with no parent, written to `refs/garden/census`. Bed branches (`bed/<class>`, since git cannot
+census is its own commit with no parent, written to `refs/tometo/census`. Bed branches (`bed/<class>`, since git cannot
 hold a `garden/<class>` branch beside `garden`) start from the base branch and carry one proposed bed change each. A
-tended close shares its bed on `origin` as `refs/garden/beds/<class>`. A human lands a bed by fetching it into the
-repository with `git fetch origin refs/garden/beds/<class>` (or `git fetch ../<repo>.garden bed/<class>` when the bed
+tended close shares its bed on `origin` as `refs/tometo/beds/<class>`. A human lands a bed by fetching it into the
+repository with `git fetch origin refs/tometo/beds/<class>` (or `git fetch ../<repo>.garden bed/<class>` when the bed
 was not shared: its close did not end `synced`, or the sync named the bed on stderr) and merging it the way the
 repository lands work.
 
 The site shares two refs, the garden log and the census: `site.ts open` and `site.ts sync` fetch the repository's
-`origin` `refs/garden/log` and `refs/garden/census` into the site's `refs/garden-shared/`, merge the log with the site's
+`origin` `refs/tometo/log` and `refs/tometo/census` into the site's `refs/tometo-local/shared/`, merge the log with the site's
 own log, settle the census (below), and push both back to `origin` in one atomic push. They read the URLs from the
 checkout on every run (`git remote -v`: `origin`'s fetch and push URLs, as `git remote get-url origin` and its
 `--push` give them), so the checkout itself fetches nothing and gains no refs, and they push no ref outside
-`refs/garden/`. An `origin` kept only in the legacy `.git/remotes` or `.git/branches` files, or with no
+`refs/tometo/`. An `origin` kept only in the legacy `.git/remotes` or `.git/branches` files, or with no
 `remote.origin.url`, reads as no `origin`. Under `transfer.credentialsInUrl=die` an `origin` whose URL holds a
 password keeps the garden local, as does any `origin` under a value git does not know, as `git remote get-url` refuses
 them. `git config tometo.share false` in the checkout keeps the garden local. Events are never edited or deleted,
@@ -50,7 +50,7 @@ site holds the whole log, a site made again, or one whose remote ref was deleted
 
 After the log lands, a sync pushes beds in a push of their own, one ref per bed, so a bed `origin` refuses holds back
 neither the log nor another bed. For each class, the latest tended close in the merged log names the bed: the sync
-pushes the site's `bed/<class>` as `refs/garden/beds/<class>` when that branch's commit is the close's, and either
+pushes the site's `bed/<class>` as `refs/tometo/beds/<class>` when that branch's commit is the close's, and either
 `origin`'s bed is an ancestor of it or `origin` has no bed of the class and either the close is shared by this very sync
 or an earlier sync set out to push that commit and did not see it land. The sync picks the beds before it pushes the
 log and marks each one it will push until it sees that bed land, in its own push's result or in a later sync's fetch
@@ -66,7 +66,7 @@ deleted on `origin` after a sync saw it there (in its push report or a later fet
 
 A census is shared only while a branch the checkout fetched from `origin` (`refs/remotes/origin/*`) holds its base
 commit. Otherwise it stays in the site, and `site.ts` says so on stderr; a later sync, once that commit is pushed and
-fetched, shares it. A site's `refs/garden/census` that is not a census is never shared: it stays in the site, and
+fetched, shares it. A site's `refs/tometo/census` that is not a census is never shared: it stays in the site, and
 `site.ts` says so on stderr with the command that deletes it, after which the next tick records a new census.
 
 The garden log's and the census's commits are authored and committed as `tometo <>`, with no one's name or
@@ -122,8 +122,8 @@ repository, it uses the one site beside the main checkout:
 
 - `site.ts open [--base <branch>]` creates the site on first use: a clone with no checkout, the repository's `user.name`
   and `user.email` copied in, and the orphan `garden` branch with one first commit holding `.gitignore`, the queue's
-  `refs/garden/log` holding only `garden.json` (the format of its events), and a random writer id in the site's
-  `tometo.writer` setting. On later runs it plants only what the site lacks of `refs/garden/log` and the writer id,
+  `refs/tometo/log` holding only `garden.json` (the format of its events), and a random writer id in the site's
+  `tometo.writer` setting. On later runs it plants only what the site lacks of `refs/tometo/log` and the writer id,
   and leaves the rest as it is. Then it syncs the garden log once, with no wait, which also pushes events a run appended
   but never shared. It prints JSON with `site`, `created`, `base`, `seeded` (whether the queue holds the event a seed
   pass records, after the sync) and `shared` (the share state, below), plus `reason` (git's message) when there is
@@ -154,7 +154,7 @@ The share states:
 - `behind`: every try lost the race to another push, or to another sync of the same site. The site's events stay in the
   site and the next run pushes them. `reason` says what the last try lost: `<ref>: <git's summary>` for a ref another
   push moved first, `another sync of the site moved the census first`, or git's message when it could not lock a ref
-  the fetch writes; a lock a killed run left in the site's `.git/refs/garden-shared/` reads that way on every run until
+  the fetch writes; a lock a killed run left in the site's `.git/refs/tometo-local/shared/` reads that way on every run until
   it is deleted.
 
 Fetch and push never ask for a password or wait for input: a URL that needs credentials git cannot find is `offline`.
@@ -169,11 +169,11 @@ nothing: the site holds only the garden's own records, and a hook or a signing p
 unattended.
 
 `census.ts --rev <base>`, run from the repository's checkout, reads the site's census and writes the census it takes to
-`refs/garden/pending/<sha>` when it differs from the site's census in more than the time it was taken;
+`refs/tometo-local/pending/<sha>` when it differs from the site's census in more than the time it was taken;
 `sync --census <sha>` records it. A change to `.garden/patterns.json` that leaves the census as it was is shared with
-the next census at a new commit, which carries the new patterns. A `refs/garden/census` that is not a census stops it
+the next census at a new commit, which carries the new patterns. A `refs/tometo/census` that is not a census stops it
 with exit 2, naming the command that deletes it. A run that exits 2 writes no pending census. `weeds.ts`, run from
-the repository's checkout, finds the site beside it and appends events to `refs/garden/log` with git plumbing only:
+the repository's checkout, finds the site beside it and appends events to `refs/tometo/log` with git plumbing only:
 a commit per command, moved onto the ref only if no other run moved it first, so two runs on one machine both land.
 An entry in the log it cannot read (an event file that is not JSON, an event the scripts would not write, an object
 the site lacks, a submodule entry) is skipped and named on stderr with the reason. Among the events the scripts would
@@ -218,7 +218,7 @@ exits 1, before it fetches or changes anything, when the sync is `offline`, `rea
 claim expired (`site: bed: this site holds no claim of <class>; run weeds claim --class <class>`), and when another
 writer holds it (`site: bed: <class> is claimed by <holder> until <time>`). It fetches the base into the site and adds
 the worktree `<bed>` on branch `bed/<class>`: at `origin`'s bed of the class when another clone shared one
-(`refs/garden-shared/beds/<class>`), with the fetched base merged into it, else at the commit it fetched. Run again on a
+(`refs/tometo-local/shared/beds/<class>`), with the fetched base merged into it, else at the commit it fetched. Run again on a
 bed that exists, it keeps the bed's work, merges `origin`'s bed of the class in first when there is one, then the
 fetched base, so weeds that landed on the base since the bed was made are in the bed too; when the bed's folder is gone
 but its branch is not, it adds the folder again from the branch, with the work committed there, before the merge. The
@@ -272,7 +272,7 @@ unlink `node_modules` first (`rm "<bed>/node_modules"`, no `-r`; on Windows `cmd
 `git -C "<site>" worktree remove "<bed>"`, then `git -C "<site>" branch -D bed/<class>` only once the change has landed:
 after `git -C "<site>" fetch -q origin <base>`, `git -C "<site>" merge-base --is-ancestor bed/<class> FETCH_HEAD` exits
 0, or the base holds a commit that carries the same change. Once it has landed, delete its shared copy on `origin` too:
-`git push origin --delete refs/garden/beds/<class>`; no sync pushes it back. Deleting the whole site loses the queue
+`git push origin --delete refs/tometo/beds/<class>`; no sync pushes it back. Deleting the whole site loses the queue
 events it never shared (a `local` garden shares none of them); the next `site.ts open` brings back the rest from
 `origin`.
 

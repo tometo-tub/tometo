@@ -118,7 +118,7 @@ test('close-class --tended by the holder shares the close and the release, then 
   const closed = tendedClose(dir, tip);
 
   assert.deepEqual(
-    [closed.stdout, ownerOn(remote), git(remote, ['rev-parse', 'refs/garden/beds/any-type'])],
+    [closed.stdout, ownerOn(remote), git(remote, ['rev-parse', 'refs/tometo/beds/any-type'])],
     ['closed 1; synced\n', undefined, tip],
   );
 });
@@ -207,7 +207,7 @@ test('a tended close made with sharing off exits 0, and the next open pushes the
       closed.status,
       closed.stdout,
       opened.summary.get('shared'),
-      git(remote, ['rev-parse', 'refs/garden/beds/any-type']),
+      git(remote, ['rev-parse', 'refs/tometo/beds/any-type']),
     ],
     [0, 'closed 1; local\n', 'synced', tip],
   );

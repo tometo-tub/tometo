@@ -10,7 +10,7 @@ rejects. Describe an idea in its own words instead of pointing at another tool. 
 
 ## Public repositories
 
-The plugin must be safe in open-source repositories. Everything the garden shares (`refs/garden/*` on `origin`) is
+The plugin must be safe in open-source repositories. Everything the garden shares (`refs/tometo/*` on `origin`) is
 readable by anyone who can read the repository, and its events are never removed: put no hostname, local path, user
 name or email, or other machine or personal data into an event, a census, a garden commit or a shared bed, unless the
 user configured it (`tometo.name` and `tometo.email` name the garden's commits).

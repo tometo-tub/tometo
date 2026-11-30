@@ -1,4 +1,4 @@
-// The shared beds: which bed branches a sync pushes to origin as refs/garden/beds/<class>, which stay local and why.
+// The shared beds: which bed branches a sync pushes to origin as refs/tometo/beds/<class>, which stay local and why.
 import { join } from 'node:path';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
 import {
@@ -17,17 +17,17 @@ import type { Site } from './store-log.ts';
 
 const bedBranches = 'refs/heads/bed/';
 
-const fetchedBeds = 'refs/garden-shared/beds/';
+const fetchedBeds = 'refs/tometo-local/shared/beds/';
 
 export function fetchedBedRef(weedClass: string): string {
   return `${fetchedBeds}${weedClass}`;
 }
 
 function sharedBedRef(weedClass: string): string {
-  return `refs/garden/beds/${weedClass}`;
+  return `refs/tometo/beds/${weedClass}`;
 }
 
-const unpushedBeds = 'refs/garden-unpushed/beds/';
+const unpushedBeds = 'refs/tometo-local/unpushed/beds/';
 
 function unpushedBedRef(weedClass: string): string {
   return `${unpushedBeds}${weedClass}`;

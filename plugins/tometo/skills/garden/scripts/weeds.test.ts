@@ -1188,14 +1188,14 @@ test('a skipped event file whose path breaks or reorders a line is named with th
 test('a command that fails after reading the log still names the event files it skipped', (t) => {
   const { dir, garden } = planted(t);
   writeToLogByHand(garden, 'events/ab/abc.json', 'not json');
-  writeFileSync(join(garden, '.git', 'refs', 'garden', 'log.lock'), '');
+  writeFileSync(join(garden, '.git', 'refs', 'tometo', 'log.lock'), '');
 
   const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
 
   assert.equal(added.status, 2);
   assert.match(
     added.stderr,
-    /^weeds: skipped events\/ab\/abc\.json: not JSON\nweeds: git fast-import refs\/garden\/log: .*cannot lock ref/s,
+    /^weeds: skipped events\/ab\/abc\.json: not JSON\nweeds: git fast-import refs\/tometo\/log: .*cannot lock ref/s,
   );
 });
 
@@ -1207,7 +1207,7 @@ test('a log in a newer format is refused with exit 2, and nothing is added to it
 
   assert.deepEqual(
     [added.status, added.stderr, logFiles(garden).size],
-    [2, 'weeds: refs/garden/log is in format 2, which this version cannot read; update tometo\n', 0],
+    [2, 'weeds: refs/tometo/log is in format 2, which this version cannot read; update tometo\n', 0],
   );
 });
 

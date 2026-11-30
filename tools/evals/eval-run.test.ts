@@ -396,7 +396,7 @@ test('scaffold clones main alone into a bare origin and a sample, opens its gard
       existsSync(`${root}/sample.garden`),
       readFileSync(`${root}/sample.garden/.garden/patterns.json`, 'utf8'),
     ],
-    ['refs/garden/log\nrefs/heads/main', head, true, '{"patterns":[]}\n'],
+    ['refs/heads/main\nrefs/tometo/log', head, true, '{"patterns":[]}\n'],
   );
 });
 

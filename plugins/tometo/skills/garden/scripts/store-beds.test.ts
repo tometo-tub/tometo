@@ -20,7 +20,7 @@ interface Tended extends Planted {
 }
 
 function bedRef(remote: string, weedClass = 'any-type'): string {
-  return git(remote, ['for-each-ref', '--format=%(objectname)', `refs/garden/beds/${weedClass}`]);
+  return git(remote, ['for-each-ref', '--format=%(objectname)', `refs/tometo/beds/${weedClass}`]);
 }
 
 function withBed(t: TestContext): Tended {
@@ -68,7 +68,7 @@ function tendedWhileLocal(
   return { ...place, tip };
 }
 
-test("a sync that shares a tended close puts its bed commit on the origin's refs/garden/beds/<class>", (t) => {
+test("a sync that shares a tended close puts its bed commit on the origin's refs/tometo/beds/<class>", (t) => {
   const place = withBed(t);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
 
@@ -105,7 +105,7 @@ test("a tended close made in another clone is not pushed from this site's own be
 test('a bed branch moved past the commit its close names pushes nothing', (t) => {
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.remote, ['update-ref', '-d', 'refs/garden/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export const again = 1;\n' }, 'src/b.ts:1');
   commit(place.bed, { 'src/later.ts': 'export const later = 1;\n' });
@@ -120,7 +120,7 @@ test('a bed ref deleted on the origin after its close was shared is not pushed b
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openSite(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/garden/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
 
   const result = sync(openSite(place.dir), { attempts: 1 });
 
@@ -131,7 +131,7 @@ test('a bed whose ref on origin is not a commit stays local and is named, and th
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openSite(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', 'refs/garden/beds/any-type', `${logRef}^{tree}`]);
+  git(place.remote, ['update-ref', 'refs/tometo/beds/any-type', `${logRef}^{tree}`]);
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export const later = 1;\n' }, 'src/b.ts:1');
   git(place.dir, ['config', 'tometo.share', 'true']);
@@ -142,7 +142,7 @@ test('a bed whose ref on origin is not a commit stays local and is named, and th
     [result.state, result.notes, git(place.remote, ['rev-parse', logRef])],
     [
       'synced',
-      ["any-type: bed/any-type stays local: origin's refs/garden/beds/any-type is not a commit"],
+      ["any-type: bed/any-type stays local: origin's refs/tometo/beds/any-type is not a commit"],
       git(place.garden, ['rev-parse', logRef]),
     ],
   );
@@ -167,7 +167,7 @@ test("a bed the origin refuses leaves the log synced and is named with git's rea
   remoteHook(
     place.remote,
     'pre-receive',
-    'while read old new ref; do\n  case "$ref" in refs/garden/beds/*) echo "no beds here"; exit 1;; esac\ndone',
+    'while read old new ref; do\n  case "$ref" in refs/tometo/beds/*) echo "no beds here"; exit 1;; esac\ndone',
   );
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
@@ -230,7 +230,7 @@ test('a bed a later sync pushed is not pushed back once origin deletes it', (t) 
   sync(openSite(place.dir), { attempts: 1 });
   originBack(place);
   sync(openSite(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/garden/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
 
   const result = sync(openSite(place.dir), { attempts: 1 });
 
@@ -241,9 +241,9 @@ test('a bed that landed unseen is not pushed back once origin deletes it', (t) =
   const place = withBed(t);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openSite(place.dir), { attempts: 1 });
-  git(place.garden, ['update-ref', 'refs/garden-unpushed/beds/any-type', tip]);
+  git(place.garden, ['update-ref', 'refs/tometo-local/unpushed/beds/any-type', tip]);
   sync(openSite(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/garden/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
 
   sync(openSite(place.dir), { attempts: 1 });
 
@@ -258,13 +258,16 @@ test('a bed that lands keeps a mark another sync moved to another commit while i
   remoteHook(
     place.remote,
     'post-receive',
-    `unset GIT_DIR GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES\ngit -C '${place.garden}' update-ref refs/garden-unpushed/beds/any-type ${moved}`,
+    `unset GIT_DIR GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES\ngit -C '${place.garden}' update-ref refs/tometo-local/unpushed/beds/any-type ${moved}`,
   );
 
   sync(openSite(place.dir), { attempts: 1 });
 
   assert.deepEqual(
-    [bedRef(place.remote), git(place.garden, ['for-each-ref', '--format=%(objectname)', 'refs/garden-unpushed/'])],
+    [
+      bedRef(place.remote),
+      git(place.garden, ['for-each-ref', '--format=%(objectname)', 'refs/tometo-local/unpushed/']),
+    ],
     [place.tip, moved],
   );
 });

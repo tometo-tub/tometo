@@ -328,7 +328,7 @@ test('an append whose log moves after each of its tries gives up after that many
         now,
         3,
       ),
-    { message: 'refs/garden/log kept moving; 3 tries to append failed' },
+    { message: 'refs/tometo/log kept moving; 3 tries to append failed' },
   );
   assert.equal(plans, 3);
 });
@@ -354,7 +354,7 @@ test('an append given fewer than one try still gives up after its first plan whe
         now,
         0,
       ),
-    { message: 'refs/garden/log kept moving; 0 tries to append failed' },
+    { message: 'refs/tometo/log kept moving; 0 tries to append failed' },
   );
   assert.equal(plans, 1);
 });
@@ -362,7 +362,7 @@ test('an append given fewer than one try still gives up after its first plan whe
 test('an append whose ref stays locked while the log has not moved throws git message after one plan', (t) => {
   const { dir, garden } = planted(t);
   const site = openSite(dir);
-  writeFileSync(join(garden, '.git', 'refs', 'garden', 'log.lock'), '');
+  writeFileSync(join(garden, '.git', 'refs', 'tometo', 'log.lock'), '');
   let plans = 0;
 
   assert.throws(
@@ -376,7 +376,7 @@ test('an append whose ref stays locked while the log has not moved throws git me
         },
         now,
       ),
-    { message: /^git fast-import refs\/garden\/log: .*cannot lock ref 'refs\/garden\/log'[\s\S]*\S$/ },
+    { message: /^git fast-import refs\/tometo\/log: .*cannot lock ref 'refs\/tometo\/log'[\s\S]*\S$/ },
   );
   assert.equal(plans, 1);
 });
@@ -405,7 +405,7 @@ test('an event file that does not parse is skipped with its reason, and the even
 test('an append waits for a ref lock another writer releases within a second, and lands', async (t) => {
   const { dir, garden } = planted(t);
   const site = openSite(dir);
-  const lock = join(garden, '.git', 'refs', 'garden', 'log.lock');
+  const lock = join(garden, '.git', 'refs', 'tometo', 'log.lock');
   const holdMs = 1000;
   let released: Promise<unknown> = Promise.resolve();
   let plannedAt = 0;
@@ -446,14 +446,14 @@ test('a log whose garden.json is not JSON is refused, naming the file', (t) => {
   const { dir, garden } = planted(t);
   writeToLogByHand(garden, 'garden.json', '{"format":');
 
-  assert.throws(() => readLog(openSite(dir)), { message: 'refs/garden/log:garden.json is not JSON' });
+  assert.throws(() => readLog(openSite(dir)), { message: 'refs/tometo/log:garden.json is not JSON' });
 });
 
 test('a log without its garden.json is refused, saying the file is missing', (t) => {
   const { dir, garden } = planted(t);
   writeEntriesToLogByHand(garden, [`0 ${'0'.repeat(40)}\tgarden.json`]);
 
-  assert.throws(() => readLog(openSite(dir)), { message: 'refs/garden/log has no garden.json' });
+  assert.throws(() => readLog(openSite(dir)), { message: 'refs/tometo/log has no garden.json' });
 });
 
 test('a log whose garden.json names no format from 1 up is refused as damaged, not as too new', (t) => {
@@ -474,10 +474,10 @@ test('a log whose garden.json names no format from 1 up is refused as damaged, n
   assert.deepEqual(
     [refusal('{}'), refusal('{"format":0}'), refusal('{"format":"1"}'), refusal('{"format":1.5}')],
     [
-      'refs/garden/log:garden.json names no log format',
-      'refs/garden/log:garden.json names no log format',
-      'refs/garden/log:garden.json names no log format',
-      'refs/garden/log:garden.json names no log format',
+      'refs/tometo/log:garden.json names no log format',
+      'refs/tometo/log:garden.json names no log format',
+      'refs/tometo/log:garden.json names no log format',
+      'refs/tometo/log:garden.json names no log format',
     ],
   );
 });
@@ -540,7 +540,7 @@ test('an add run with GIT_DIR naming another repository lands in the garden log 
   });
 
   assert.deepEqual(
-    [added.status, readLog(openSite(dir)).events.length, git(other, ['for-each-ref', 'refs/garden'])],
+    [added.status, readLog(openSite(dir)).events.length, git(other, ['for-each-ref', 'refs/tometo'])],
     [0, 1, ''],
   );
   assert.equal(git(garden, ['rev-parse', '--verify', logRef]).length, 40);
@@ -856,13 +856,13 @@ test('a start of the log that another writer beat keeps the log that writer star
 test("a start of the log that fails while there is still no log throws git's message", (t) => {
   const { dir, garden } = planted(t);
   git(garden, ['update-ref', '-d', logRef]);
-  writeFileSync(join(garden, '.git', 'refs', 'garden', 'log.lock'), '');
+  writeFileSync(join(garden, '.git', 'refs', 'tometo', 'log.lock'), '');
 
   assert.throws(
     () => {
       startLog({ path: garden, checkout: dir });
     },
-    { message: /^git fast-import refs\/garden\/log: .*cannot lock ref 'refs\/garden\/log'/s },
+    { message: /^git fast-import refs\/tometo\/log: .*cannot lock ref 'refs\/tometo\/log'/s },
   );
 });
 
@@ -880,7 +880,7 @@ test('a log in a newer format than this version reads is refused, saying to upda
   writeToLogByHand(garden, 'garden.json', '{"format":2}');
 
   assert.throws(() => readLog(openSite(dir)), {
-    message: 'refs/garden/log is in format 2, which this version cannot read; update tometo',
+    message: 'refs/tometo/log is in format 2, which this version cannot read; update tometo',
   });
 });
 

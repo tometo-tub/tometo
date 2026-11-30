@@ -7,7 +7,7 @@ on:
   #   - cron: '17 6 * * 1-5'
 
 permissions:
-  # The garden scripts push refs/garden/log, refs/garden/census and refs/garden/beds/* with this job's token.
+  # The garden scripts push refs/tometo/log, refs/tometo/census and refs/tometo/beds/* with this job's token.
   contents: write
 
 jobs:

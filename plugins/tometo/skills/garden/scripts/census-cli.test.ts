@@ -20,7 +20,7 @@ test('the CLI writes its census to the pending ref of the commit the rev names, 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
     [
-      git(garden, ['for-each-ref', '--format=%(refname)', 'refs/garden/pending']),
+      git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
       parseCensus(JSON.parse(git(garden, ['show', `${pendingCensusRef(sha)}:census.json`])))?.sha,
     ],
     [pendingCensusRef(sha), sha],
@@ -35,7 +35,7 @@ test('the CLI run with GIT_DIR naming another repository takes the census of the
   const result = censusCli(dir, ['--rev', 'main'], { ...process.env, GIT_DIR: join(other, '.git') });
 
   assert.deepEqual(
-    [result.status, git(garden, ['for-each-ref', '--format=%(refname)', 'refs/garden/pending'])],
+    [result.status, git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
     [0, pendingCensusRef(sha)],
     result.stderr,
   );
@@ -277,7 +277,7 @@ test('a census that differs from the recorded one in nothing but the time taken 
   const again = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(again.status, 0, again.stderr);
-  assert.equal(git(garden, ['for-each-ref', 'refs/garden/pending']), '');
+  assert.equal(git(garden, ['for-each-ref', 'refs/tometo-local/pending']), '');
 });
 
 test('a first census is not behind the garden', async (t) => {
@@ -324,7 +324,7 @@ test('malformed patterns carried by the recorded census are refused, naming the 
     [result.status, result.stderr],
     [
       2,
-      'census: refs/garden/census:patterns.json (a .garden/patterns.json written in the site is read instead):' +
+      'census: refs/tometo/census:patterns.json (a .garden/patterns.json written in the site is read instead):' +
         ' "patterns" must be an array\n',
     ],
   );
@@ -343,7 +343,7 @@ test('a pattern carried by the recorded census that git grep refuses is named wi
     [result.status, result.stderr.split(': fatal: ')[0]],
     [
       2,
-      'census: git grep for bad from refs/garden/census:patterns.json' +
+      'census: git grep for bad from refs/tometo/census:patterns.json' +
         ' (a .garden/patterns.json written in the site is read instead)',
     ],
     result.stderr,
@@ -378,7 +378,7 @@ test('a recorded census that is not a census is refused by name and left as it w
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.deepEqual(
-    [result.status, /refs\/garden\/census in .* is not a census; delete it/.test(result.stderr)],
+    [result.status, /refs\/tometo\/census in .* is not a census; delete it/.test(result.stderr)],
     [2, true],
   );
   assert.equal(git(garden, ['rev-parse', censusRef]), recorded);
@@ -600,7 +600,7 @@ test('a first census is written, with nothing grown, no new duplicate and no pre
   const summary = summaryOf(result.stdout);
   assert.deepEqual(
     [
-      git(garden, ['for-each-ref', '--format=%(refname)', 'refs/garden/pending']),
+      git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
       summary.get('grew'),
       summary.get('newDuplicates'),
       summary.get('previousSha'),
@@ -628,7 +628,10 @@ test('a census that differs from the recorded one is left pending for its commit
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(garden, ['for-each-ref', '--format=%(refname)', 'refs/garden/pending']), pendingCensusRef(later));
+  assert.equal(
+    git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
+    pendingCensusRef(later),
+  );
 });
 
 test('a census whose summary git cannot work out exits 2 and leaves nothing pending', async (t) => {
@@ -641,7 +644,7 @@ test('a census whose summary git cannot work out exits 2 and leaves nothing pend
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.deepEqual(
-    [result.status, git(garden, ['for-each-ref', '--format=%(refname)', 'refs/garden/pending'])],
+    [result.status, git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
     [2, ''],
     result.stderr,
   );

@@ -239,8 +239,8 @@ test("a ref's tip is the id git answers for it, and a ref git does not have has 
   const reads = readerOf(pump);
 
   assert.deepEqual(
-    [reads.tip(at, 'refs/garden/log'), reads.tip(at, 'refs/gone'), posted.at(1)],
-    [oid, undefined, { kind: 'write', reader: 1, bytes: 'info refs/garden/log\0flush\0' }],
+    [reads.tip(at, 'refs/tometo/log'), reads.tip(at, 'refs/gone'), posted.at(1)],
+    [oid, undefined, { kind: 'write', reader: 1, bytes: 'info refs/tometo/log\0flush\0' }],
   );
 });
 

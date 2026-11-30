@@ -37,11 +37,11 @@ function racedPair(t: TestContext) {
   sync(openSite(second.dir), { attempts: 1 });
   const staleMirror = join(dirname(second.dir), 'mirror.git');
   git(dirname(second.dir), ['init', '-q', '--bare', staleMirror]);
-  git(remote, ['push', '-q', staleMirror, 'refs/garden/*:refs/garden/*']);
+  git(remote, ['push', '-q', staleMirror, 'refs/tometo/*:refs/tometo/*']);
   git(second.dir, ['remote', 'set-url', 'origin', staleMirror]);
   git(second.dir, ['remote', 'set-url', '--push', 'origin', remote]);
   const catchUp = (): void => {
-    git(remote, ['push', '-q', '--force', staleMirror, 'refs/garden/*:refs/garden/*']);
+    git(remote, ['push', '-q', '--force', staleMirror, 'refs/tometo/*:refs/tometo/*']);
   };
 
   return { ...pair, catchUp };

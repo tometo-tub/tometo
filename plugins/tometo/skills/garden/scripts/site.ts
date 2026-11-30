@@ -1,6 +1,6 @@
-// The garden site: a clone beside the repository. Its refs/garden/log holds the queue and its refs/garden/census the
+// The garden site: a clone beside the repository. Its refs/tometo/log holds the queue and its refs/tometo/census the
 // census (see store-log.ts and store-census.ts), both shared with the checkout's origin under the same refs, as are
-// the beds of tended closes under refs/garden/beds/<class>; its `garden` branch holds only the .gitignore for the beds.
+// the beds of tended closes under refs/tometo/beds/<class>; its `garden` branch holds only the .gitignore for the beds.
 // Usage, from the repository:
 //   node site.ts open [--base <branch>]     create the site if missing, plant the garden log and the writer id if
 //                                           missing, sync once, and resolve the base: --base, else the base of the

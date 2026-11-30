@@ -34,9 +34,9 @@ import type { Located, LostToAnotherWriter, Site } from './store-log.ts';
 
 const shareKey = 'tometo.share';
 
-const sharedLogRef = 'refs/garden-shared/log';
+const sharedLogRef = 'refs/tometo-local/shared/log';
 
-const sharedCensusRef = 'refs/garden-shared/census';
+const sharedCensusRef = 'refs/tometo-local/shared/census';
 
 // git knows the empty tree of either object format without holding it.
 function emptyTreeLike(oid: string): string {
@@ -245,7 +245,7 @@ function declined(porcelain: string): boolean {
 }
 
 // A fetch lost to another sync of this site, which held or moved the shared ref first.
-const lostSharedRefLock = /cannot lock ref 'refs\/garden-shared\//;
+const lostSharedRefLock = /cannot lock ref 'refs\/tometo-local\/shared\//;
 
 // How many tries a command's sync spends: one for a quick look at origin, before planning or after a share already
 // failed, and more, each after a longer wait, to share what the command wrote.
@@ -408,7 +408,7 @@ function syncOnce(site: Site, attempt: Attempt): Tried {
   const { fetchUrl, pushUrl, timeoutMs, pendingSha } = attempt;
   const fetched = networkGit(
     site,
-    ['fetch', '--prune', '--no-tags', '--end-of-options', fetchUrl, '+refs/garden/*:refs/garden-shared/*'],
+    ['fetch', '--prune', '--no-tags', '--end-of-options', fetchUrl, '+refs/tometo/*:refs/tometo-local/shared/*'],
     timeoutMs,
   );
 

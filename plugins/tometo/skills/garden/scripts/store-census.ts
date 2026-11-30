@@ -1,5 +1,5 @@
-// The census refs: the census a site holds (refs/garden/census), the census a run took and left pending
-// (refs/garden/pending/<sha>), and which of them, or of origin's, the site keeps.
+// The census refs: the census a site holds (refs/tometo/census), the census a run took and left pending
+// (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the site keeps.
 import { z } from 'zod';
 import { isStampedTime, objectIdPattern } from './log-fields.ts';
 import { isRecord } from './log-guard.ts';
@@ -16,14 +16,14 @@ import {
 import { commitStream, lostToAnotherWriter } from './store-log.ts';
 import type { Located, LostToAnotherWriter, Site } from './store-log.ts';
 
-export const censusRef = 'refs/garden/census';
+export const censusRef = 'refs/tometo/census';
 
 export function leaseOnFetchedCensus(fetched: string | undefined): string {
   return `--force-with-lease=${censusRef}:${fetched ?? ''}`;
 }
 
 export function pendingCensusRef(sha: string): string {
-  return `refs/garden/pending/${sha}`;
+  return `refs/tometo-local/pending/${sha}`;
 }
 
 export interface Census {

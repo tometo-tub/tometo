@@ -438,11 +438,11 @@ test("a fetch or push runs in the C locale, with git's prompt and the credential
 });
 
 test('a push report holds the refs whose lines give a summary, and no line of fewer fields', () => {
-  const porcelain = 'To origin\n!\trefs/garden/log:refs/garden/log\t[rejected] (fetch first)\n=\tmain:main\nDone\n';
+  const porcelain = 'To origin\n!\trefs/tometo/log:refs/tometo/log\t[rejected] (fetch first)\n=\tmain:main\nDone\n';
 
   assert.deepEqual(
     pushReport(porcelain),
-    new Map([['refs/garden/log', { flag: '!', summary: '[rejected] (fetch first)' }]]),
+    new Map([['refs/tometo/log', { flag: '!', summary: '[rejected] (fetch first)' }]]),
   );
 });
 
@@ -457,7 +457,7 @@ test('a prefix with no ref under it reads as no refs', (t) => {
   const dir = repo(t);
   commit(dir, { 'a.txt': 'a\n' });
 
-  assert.deepEqual(refsUnder(dir, ['refs/garden']), new Map());
+  assert.deepEqual(refsUnder(dir, ['refs/tometo']), new Map());
 });
 
 test('a spawn batch read whose output ends after its first answer names the second object alone as the one it ends before', (t) => {

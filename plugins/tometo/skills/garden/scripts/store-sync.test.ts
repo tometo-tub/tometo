@@ -38,7 +38,7 @@ test('a site whose checkout has no origin stays local and keeps its log as it wa
   assert.deepEqual([result.state, git(garden, ['rev-parse', logRef])], ['local', tip]);
 });
 
-test("a site whose checkout has an origin pushes its log to the origin's refs/garden/log", (t) => {
+test("a site whose checkout has an origin pushes its log to the origin's refs/tometo/log", (t) => {
   const { dir, garden } = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
@@ -55,7 +55,7 @@ test('a checkout that sets tometo.share to false keeps the garden local and push
 
   const result = sync(openSite(dir), { attempts: 1 });
 
-  assert.deepEqual([result.state, git(remote, ['for-each-ref', 'refs/garden'])], ['local', '']);
+  assert.deepEqual([result.state, git(remote, ['for-each-ref', 'refs/tometo'])], ['local', '']);
 });
 
 test('a new site whose origin holds a shared log takes that log as its own', (t) => {
@@ -216,12 +216,12 @@ test('a site whose garden log is gone is refused by a sync, naming the site and 
 test('an origin whose hook declines the push leaves the site read-only, with what the hook said', (t) => {
   const { dir } = planted(t);
   const remote = bareRemote(dir);
-  remoteHook(remote, 'pre-receive', 'echo "refs/garden is closed here"\nexit 1');
+  remoteHook(remote, 'pre-receive', 'echo "refs/tometo is closed here"\nexit 1');
   addWeed(dir, 'src/a.ts:1');
 
   const result = sync(openSite(dir), { attempts: 1 });
 
-  assert.deepEqual([result.state, result.reason], ['read-only', 'remote: refs/garden is closed here']);
+  assert.deepEqual([result.state, result.reason], ['read-only', 'remote: refs/tometo is closed here']);
 });
 
 test('a sync whose push the origin declines names no bed as left out', (t) => {
@@ -481,9 +481,9 @@ function moveWhileMarked(remote: string, marker: string, once: boolean): void {
       'unset GIT_QUARANTINE_PATH',
       `if [ -f ${marker} ]; then`,
       ...(once ? [`  rm ${marker}`] : []),
-      '  t=$(git rev-parse refs/garden/log)',
+      '  t=$(git rev-parse refs/tometo/log)',
       '  export GIT_AUTHOR_NAME=x GIT_AUTHOR_EMAIL=x@example.com GIT_COMMITTER_NAME=x GIT_COMMITTER_EMAIL=x@example.com',
-      '  git update-ref refs/garden/log "$(git commit-tree "$t^{tree}" -p "$t" -m moved)"',
+      '  git update-ref refs/tometo/log "$(git commit-tree "$t^{tree}" -p "$t" -m moved)"',
       'fi',
     ].join('\n'),
   );
@@ -513,7 +513,7 @@ test("a push lost to another push ends behind with the lost ref and origin's sum
 
   const result = sync(openSite(dir), { attempts: 1 });
 
-  assert.match(result.reason ?? '', /^refs\/garden\/log: \[remote rejected\] \(.+\)$/);
+  assert.match(result.reason ?? '', /^refs\/tometo\/log: \[remote rejected\] \(.+\)$/);
 });
 
 function conflictedSiteFacingARace(t: TestContext): {
@@ -645,7 +645,7 @@ test('a merge whose log another writer moves under each of its tries gives up af
   addWeed(first.dir, 'src/a.ts:1');
   sync(openSite(first.dir), { attempts: 1 });
   addWeed(second.dir, 'src/b.ts:1');
-  git(second.garden, ['fetch', '-q', remote, '+refs/garden/*:refs/garden-shared/*']);
+  git(second.garden, ['fetch', '-q', remote, '+refs/tometo/*:refs/tometo-local/shared/*']);
   const { spawnSync } = childProcess;
   let imports = 0;
   const spawned = t.mock.method(childProcess, 'spawnSync', (...args: readonly unknown[]): unknown => {
@@ -670,7 +670,7 @@ test('a merge whose log another writer moves under each of its tries gives up af
   });
 
   assert.throws(() => mergeShared(openSite(second.dir), 3), {
-    message: 'refs/garden/log kept moving; 3 tries to merge the shared log failed',
+    message: 'refs/tometo/log kept moving; 3 tries to merge the shared log failed',
   });
   assert.equal(imports, 3);
 });
@@ -679,11 +679,11 @@ test("a move of the log to origin's that fails while the log has not moved stops
   const { first, second } = sharedPair(t);
   addWeed(first.dir, 'src/a.ts:1');
   sync(openSite(first.dir), { attempts: 1 });
-  mkdirSync(join(second.garden, '.git', 'refs', 'garden'), { recursive: true });
-  writeFileSync(join(second.garden, '.git', 'refs', 'garden', 'log.lock'), '');
+  mkdirSync(join(second.garden, '.git', 'refs', 'tometo'), { recursive: true });
+  writeFileSync(join(second.garden, '.git', 'refs', 'tometo', 'log.lock'), '');
 
   assert.throws(() => sync(openSite(second.dir), { attempts: 1 }), {
-    message: /^git update-ref refs\/garden\/log \S+ \S+: .*cannot lock ref 'refs\/garden\/log'/s,
+    message: /^git update-ref refs\/tometo\/log \S+ \S+: .*cannot lock ref 'refs\/tometo\/log'/s,
   });
 });
 
@@ -729,7 +729,7 @@ test('a fetch that finds the shared log locked by another sync of the site waits
   const { first, second } = sharedPair(t);
   addWeed(first.dir, 'src/a.ts:1');
   sync(openSite(first.dir), { attempts: 1 });
-  const lock = join(second.garden, '.git', 'refs', 'garden-shared', 'log.lock');
+  const lock = join(second.garden, '.git', 'refs', 'tometo-local', 'shared', 'log.lock');
   mkdirSync(dirname(lock), { recursive: true });
   writeFileSync(lock, '');
 
@@ -834,13 +834,13 @@ test('a shared log in another format stops the sync with an error naming both fo
   const tip = git(second.garden, ['rev-parse', logRef]);
 
   assert.throws(() => sync(openSite(second.dir), { attempts: 1 }), {
-    message: 'the shared refs/garden/log is in format 2 and this version reads format 1; update tometo',
+    message: 'the shared refs/tometo/log is in format 2 and this version reads format 1; update tometo',
   });
   assert.equal(git(second.garden, ['rev-parse', logRef]), tip);
 });
 
 const notAGardenLog =
-  'the shared refs/garden/log on origin is not a garden log (a commit holding garden.json); delete or fix it on origin';
+  'the shared refs/tometo/log on origin is not a garden log (a commit holding garden.json); delete or fix it on origin';
 
 test('a shared log that names no commit stops the sync with an error saying it is not a garden log', (t) => {
   const { first, second, remote } = sharedPair(t);
@@ -937,7 +937,7 @@ test('every push a sync starts names only the garden log, the census or a bed, a
 
   assert.deepEqual(
     pushes.map((args) => args.slice(args.indexOf('--end-of-options') + 2).map((refspec) => refspec.split(':')[1])),
-    [[logRef], [logRef, censusRef], ['refs/garden/beds/any-type']],
+    [[logRef], [logRef, censusRef], ['refs/tometo/beds/any-type']],
   );
 });
 
@@ -1145,7 +1145,7 @@ test('syncs of one site at once that each record the same pending census all exi
   const { dir, garden } = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: garden, checkout: dir }, sha, censusText(sha));
-  const pending = git(garden, ['rev-parse', `refs/garden/pending/${sha}`]);
+  const pending = git(garden, ['rev-parse', `refs/tometo-local/pending/${sha}`]);
 
   const runs = await Promise.all(Array.from({ length: 4 }, () => syncProcess(dir, ['--census', sha])));
 
@@ -1153,7 +1153,7 @@ test('syncs of one site at once that each record the same pending census all exi
     [
       runs.map(({ status }) => status),
       git(garden, ['rev-parse', censusRef]),
-      git(garden, ['for-each-ref', 'refs/garden/pending']),
+      git(garden, ['for-each-ref', 'refs/tometo-local/pending']),
     ],
     [[0, 0, 0, 0], pending, ''],
   );
@@ -1164,13 +1164,13 @@ test("a sync whose fetch finds a fetched ref's lock left behind ends behind with
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   sync(openSite(dir), { attempts: 1 });
-  mkdirSync(join(garden, '.git', 'refs', 'garden-shared'), { recursive: true });
-  writeFileSync(join(garden, '.git', 'refs', 'garden-shared', 'log.lock'), '');
+  mkdirSync(join(garden, '.git', 'refs', 'tometo-local', 'shared'), { recursive: true });
+  writeFileSync(join(garden, '.git', 'refs', 'tometo-local', 'shared', 'log.lock'), '');
 
   const result = sync(openSite(dir), { attempts: 1 });
 
   assert.deepEqual(
-    [result.state, result.reason?.includes("cannot lock ref 'refs/garden-shared/log'")],
+    [result.state, result.reason?.includes("cannot lock ref 'refs/tometo-local/shared/log'")],
     ['behind', true],
   );
 });
@@ -1178,10 +1178,10 @@ test("a sync whose fetch finds a fetched ref's lock left behind ends behind with
 test('a push origin refused for a reason that only mentions a lock lost no race; one git could not lock a ref for did', () => {
   assert.deepEqual(
     [
-      lostRaceOf('!\trefs/garden/log:refs/garden/log\t[remote rejected] (repository is locked for maintenance)'),
-      lostRaceOf("!\trefs/garden/log:refs/garden/log\t[remote rejected] (cannot lock ref 'refs/garden/log': x)"),
+      lostRaceOf('!\trefs/tometo/log:refs/tometo/log\t[remote rejected] (repository is locked for maintenance)'),
+      lostRaceOf("!\trefs/tometo/log:refs/tometo/log\t[remote rejected] (cannot lock ref 'refs/tometo/log': x)"),
     ],
-    [undefined, "refs/garden/log: [remote rejected] (cannot lock ref 'refs/garden/log': x)"],
+    [undefined, "refs/tometo/log: [remote rejected] (cannot lock ref 'refs/tometo/log': x)"],
   );
 });
 

@@ -2,12 +2,12 @@
 
 This plugin uses [Semantic Versioning](https://semver.org/). Its public interface is: the plugin name; the skill
 names and their slash commands; the agent name; who may invoke each skill; the arguments each skill takes; the
-garden site layout (the `refs/garden/log`, `refs/garden/census`, `refs/garden/pending/<sha>` and
-`refs/garden-unpushed/beds/<class>` refs, the `garden` branch, `.garden/patterns.json`, `bed/<class>` bed
-branches); the `refs/garden/log`, `refs/garden/census` and `refs/garden/beds/<class>` refs the site shares on the
+garden site layout (the `refs/tometo/log`, `refs/tometo/census`, `refs/tometo-local/pending/<sha>` and
+`refs/tometo-local/unpushed/beds/<class>` refs, the `garden` branch, `.garden/patterns.json`, `bed/<class>` bed
+branches); the `refs/tometo/log`, `refs/tometo/census` and `refs/tometo/beds/<class>` refs the site shares on the
 repository's `origin`, and the `tometo.share`, `tometo.name` and `tometo.email` settings; the formats
-of the event files and `garden.json` in `refs/garden/log`, of `census.json` and `patterns.json` in
-`refs/garden/census`, and of `.garden/patterns.json`; and the class ids a queue may hold. A change that makes an
+of the event files and `garden.json` in `refs/tometo/log`, of `census.json` and `patterns.json` in
+`refs/tometo/census`, and of `.garden/patterns.json`; and the class ids a queue may hold. A change that makes an
 existing site, queue or census unreadable is a major change.
 
 ## 0.1.0 (unreleased)
@@ -47,8 +47,8 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     which the census prints as `site pattern <id>: <regex>` lines. A
     pattern without `paths` searches the JavaScript and TypeScript source files (`.ts`, `.tsx`, `.mts`, `.cts`,
     `.js`, `.jsx`, `.mjs`, `.cjs`).
-  - Share: the queue (`refs/garden/log`) and the census (`refs/garden/census`) are shared through the repository's
-    `origin`. No ref outside `refs/garden/` is pushed. `git config tometo.share false` keeps the garden local.
+  - Share: the queue (`refs/tometo/log`) and the census (`refs/tometo/census`) are shared through the repository's
+    `origin`. No ref outside `refs/tometo/` is pushed. `git config tometo.share false` keeps the garden local.
     An event in the queue that the scripts would not write, such as an add whose id does not match its class,
     `where` (line included) and source, is skipped and named on stderr, and a close ends only the weeds of its own
     class. A sync names on stderr what it left out, kept local or gave back (a shared census that is not one, a
@@ -76,7 +76,7 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
   - Close: closes the class as tended, one-off or kept. A tended close names the bed and where each of its checks
     lives (`--check` once per check file, each a file the tended bed commit holds, `./a` and `a` recorded once as
     `a`; the event's `check` field joins them with `, `), and shares the bed on `origin` as
-    `refs/garden/beds/<class>` for a human to fetch and land; a bed a sync did not see land (a failed or timed-out
+    `refs/tometo/beds/<class>` for a human to fetch and land; a bed a sync did not see land (a failed or timed-out
     push, or a sync stopped once its log landed) is pushed again by the next sync. Bed commits carry the identity of
     whoever commits them.
   - Proof: the check is proved on a queued weed in the untouched bed before any fix, and on paved-road code, and a

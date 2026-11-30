@@ -226,7 +226,7 @@ test('open refuses a repository at the site path that has no garden branch, and 
   assert.deepEqual(
     [
       result.status,
-      git(garden, ['for-each-ref', 'refs/garden']),
+      git(garden, ['for-each-ref', 'refs/tometo']),
       git(garden, ['config', '--local', '--list']).includes('tometo.writer'),
     ],
     [2, '', false],
@@ -447,7 +447,7 @@ test('sync --census records the census taken of that commit as the garden census
   const result = site(dir, ['sync', '--census', sha]);
 
   assert.deepEqual(
-    [result.status, git(garden, ['for-each-ref', '--format=%(objectname)', censusRef, 'refs/garden/pending'])],
+    [result.status, git(garden, ['for-each-ref', '--format=%(objectname)', censusRef, 'refs/tometo-local/pending'])],
     [0, pending],
   );
 });
@@ -471,7 +471,7 @@ test('open names a shared census that is not a census, leaves it out, and still 
 
   const result = site(dir, ['open', '--base', 'main']);
 
-  assert.deepEqual([result.status, /refs\/garden\/census on origin is not a census/.test(result.stderr)], [0, true]);
+  assert.deepEqual([result.status, /refs\/tometo\/census on origin is not a census/.test(result.stderr)], [0, true]);
 });
 
 test('commit is no longer a command: sync --census records the census', (t) => {
@@ -974,7 +974,7 @@ test('open plants a site that keeps the garden log its clone copied from the che
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
   git(dir, ['fetch', '-q', garden, `${logRef}:${logRef}`]);
   rmSync(garden, { recursive: true, force: true });
-  const env = configEnv([['remote.origin.fetch', '+refs/garden/*:refs/garden/*']]);
+  const env = configEnv([['remote.origin.fetch', '+refs/tometo/*:refs/tometo/*']]);
 
   const result = site(dir, ['open', '--base', 'main'], { ...env, [readStrategyVariable]: 'reader' });
 

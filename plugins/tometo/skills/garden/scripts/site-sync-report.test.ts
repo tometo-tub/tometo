@@ -82,7 +82,7 @@ test("sync names a bed it left out because the bed does not descend from origin'
   const { dir } = tendedBed(t, { 'checks/any-type.mjs': 'export {};\n' });
   const remote = bareRemote(dir);
   // The base moved on after the bed was made, so the bed does not descend from it.
-  git(dir, ['push', '-q', remote, 'main:refs/garden/beds/any-type']);
+  git(dir, ['push', '-q', remote, 'main:refs/tometo/beds/any-type']);
 
   const synced = site(dir, ['sync']);
 

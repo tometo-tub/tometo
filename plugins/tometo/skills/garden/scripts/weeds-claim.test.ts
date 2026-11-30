@@ -126,7 +126,7 @@ function waitFor(file: string): void {
 
 test('claim --class whose origin declines the push says it cannot claim, read-only, with the reason, and releases', (t) => {
   const { dir, garden } = planted(t);
-  remoteHook(bareRemote(dir), 'pre-receive', 'echo "refs/garden is closed here"\nexit 1');
+  remoteHook(bareRemote(dir), 'pre-receive', 'echo "refs/tometo is closed here"\nexit 1');
   addWeed(dir, 'src/a.ts:1');
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
@@ -135,7 +135,7 @@ test('claim --class whose origin declines the push says it cannot claim, read-on
     [claimed.status, claimed.stdout, releasedClaims(garden)],
     [
       1,
-      'cannot claim any-type: read-only (remote: refs/garden is closed here); release pending\n',
+      'cannot claim any-type: read-only (remote: refs/tometo is closed here); release pending\n',
       [['any-type', true]],
     ],
   );
@@ -328,7 +328,7 @@ test('release --class by a site holding no claim of the class says so, exits 1 a
   const released = cli(dir, ['release', '--class', 'any-type'], process.env, now);
 
   assert.deepEqual(
-    [released.status, released.stdout, git(remote, ['for-each-ref', 'refs/garden'])],
+    [released.status, released.stdout, git(remote, ['for-each-ref', 'refs/tometo'])],
     [1, 'no claim of any-type held here\n', ''],
   );
 });

@@ -45,7 +45,7 @@ test('bed names what its sync left out, as open and sync do', (t) => {
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
-  assert.deepEqual([result.status, /refs\/garden\/census on origin is not a census/.test(result.stderr)], [0, true]);
+  assert.deepEqual([result.status, /refs\/tometo\/census on origin is not a census/.test(result.stderr)], [0, true]);
 });
 
 test('bed makes a worktree on bed/<class> from the base as the repository has it now', (t) => {
@@ -335,7 +335,7 @@ function sharedBed(
   git(first.dir, ['switch', '-q', '-c', 'tended']);
   const share = (more: Readonly<Record<string, string>>): string => {
     const shared = commit(first.dir, more);
-    git(first.dir, ['push', '-q', '--force', remote, `${shared}:refs/garden/beds/any-type`]);
+    git(first.dir, ['push', '-q', '--force', remote, `${shared}:refs/tometo/beds/any-type`]);
 
     return shared;
   };

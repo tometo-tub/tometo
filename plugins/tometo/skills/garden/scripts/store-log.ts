@@ -1,4 +1,4 @@
-// The garden site and its log: where the site is, and how events are read from and appended to refs/garden/log.
+// The garden site and its log: where the site is, and how events are read from and appended to refs/tometo/log.
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -8,7 +8,7 @@ import { eventPath, maxClockOf, parseEvent, stamp } from './log.ts';
 import type { EventDraft, GardenEvent } from './log.ts';
 import { catFileBatch, configValue, forgetConfig, git, mainCheckout, refTip, runGit, treeAt } from './store-git.ts';
 
-export const logRef = 'refs/garden/log';
+export const logRef = 'refs/tometo/log';
 
 export const logFormat = 1;
 

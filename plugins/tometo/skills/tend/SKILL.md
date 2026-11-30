@@ -17,9 +17,9 @@ Tend one class of weeds from the garden queue. Arguments: $ARGUMENTS
 Every weed pulled becomes a rule, so it cannot grow back. A tend pass writes the rule first, proves it rejects the
 weed, then clears the bed. It works in a bed: a worktree of the garden site on branch `bed/<class>`. It never
 writes to the repository's checkout (tool caches in a linked `node_modules` aside), never pushes with git itself and
-never merges; a human lands the bed. The scripts push to the repository's `origin`, under `refs/garden/` only: the
-queue's `refs/garden/log` with the claim, the release and the close, and the closed bed's
-`refs/garden/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
+never merges; a human lands the bed. The scripts push to the repository's `origin`, under `refs/tometo/` only: the
+queue's `refs/tometo/log` with the claim, the release and the close, and the closed bed's
+`refs/tometo/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
 output and stop.
 
 Two rules hold for the whole pass:
@@ -344,7 +344,7 @@ the bed stays for the next pass. Done when `close-class` prints `closed <n>; <st
 - The lint, type-check and test commands run in the bed, with their summary lines from step 4's starting results
   and from after the change.
 - A layer 3 proposal, if one would help, described but not built.
-- How to land it, from the repository: `git fetch origin refs/garden/beds/<class>` when the bed was shared, or
+- How to land it, from the repository: `git fetch origin refs/tometo/beds/<class>` when the bed was shared, or
   `git fetch ../<repo>.garden bed/<class>` when it was not (the close did not end `synced`, or a line on stderr named
   the bed); say which applies. Then review and merge the fetched commit the way the repository lands work, and
-  delete `refs/garden/beds/<class>` on `origin` once it has landed.
+  delete `refs/tometo/beds/<class>` on `origin` once it has landed.
