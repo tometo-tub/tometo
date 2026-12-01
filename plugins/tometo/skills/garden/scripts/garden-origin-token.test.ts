@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { run } from './site.ts';
+import { run } from './garden.ts';
 import { logRef } from './store-log.ts';
 import { httpRemote } from './test-http-remote.ts';
 import { capturingIo, git, summaryOf } from './test-repo.ts';
-import { planted } from './test-site.ts';
+import { planted } from './test-garden.ts';
 import { cli } from './test-weeds.ts';
 
 function filesHolding(folder: string, needles: readonly string[]): string[] {

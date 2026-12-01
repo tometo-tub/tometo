@@ -19,8 +19,8 @@ export interface Shard {
 }
 
 // Lines per shard, sized for a slowest job of about ten minutes against the 15-minute limit. Measured worst cases in
-// CI, seconds per line: store 16, site 7, weeds 3.4, the rest 2.4, census 1.8.
-const chunkLines: Readonly<Record<string, number>> = { store: 30, site: 80, census: 300, weeds: 150 };
+// CI, seconds per line: store 16, garden 7, weeds 3.4, the rest 2.4, census 1.8.
+const chunkLines: Readonly<Record<string, number>> = { store: 30, garden: 80, census: 300, weeds: 150 };
 const defaultChunkLines = 200;
 
 function mutated(path: string): boolean {
@@ -48,7 +48,7 @@ function runsSpec(project: Shard['project'], mutate: string, path: string): bool
 }
 
 // A file depends on every known file it names in a quoted relative path or bare file name: what it imports, and the
-// scripts and data its tests start or read by name, as `join(import.meta.dirname, 'site.ts')`.
+// scripts and data its tests start or read by name, as `join(import.meta.dirname, 'garden.ts')`.
 function dependenciesOf(sources: ReadonlyMap<string, string>, path: string): readonly string[] {
   return [...(sources.get(path) ?? '').matchAll(/'((?:\.\.?\/)*[\w.-]+(?:\/[\w.-]+)*\.\w+)'/g)]
     .map(([, name = '']) => posix.join(posix.dirname(path), name))

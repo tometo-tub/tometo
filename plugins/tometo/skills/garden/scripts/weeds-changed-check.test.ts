@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { commit, git, repo } from './test-repo.ts';
-import { configEnv, site, writeCensus } from './test-site.ts';
+import { configEnv, runGarden, writeCensus } from './test-garden.ts';
 import { cli, eslintConfig, tendedBed } from './test-weeds.ts';
 import { weedId } from './log.ts';
 
@@ -236,7 +236,7 @@ test('a checkout cloned without every object never fetches for the label', (t) =
     const ran = cli(dir, args);
     assert.equal(ran.status, 0, `${args[0] ?? ''}: ${ran.stderr}`);
   });
-  const opened = site(partial, ['open', '--base', 'main']);
+  const opened = runGarden(partial, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
 
   const added = cli(partial, [

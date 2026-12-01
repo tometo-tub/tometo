@@ -35,9 +35,9 @@ import {
   treeEntries,
 } from './store-git.ts';
 import { readStrategyVariable } from './store-git-objects.ts';
-import { append, logRef, machinePathTest, openSite, plantWriter, readLog, startLog } from './store-log.ts';
+import { append, logRef, machinePathTest, openRepository, plantWriter, readLog, startLog } from './store-log.ts';
 import { commit, git, now, repo, scriptProcess, startedCommands } from './test-repo.ts';
-import { configEnv, planted } from './test-site.ts';
+import { configEnv, planted } from './test-garden.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
 import { cli, cliProcess, homeAt, script } from './test-weeds.ts';
 
@@ -84,11 +84,11 @@ test('weeds added by several processes at once all land in the log', async (t) =
 
 test('a log holding more than 1 MiB of events still reads', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const note = 'x'.repeat(200 * 1024);
-  append(site, () => ({ drafts: Array.from({ length: 6 }, (_, index) => addDraft(index, note)) }), now);
+  append(repository, () => ({ drafts: Array.from({ length: 6 }, (_, index) => addDraft(index, note)) }), now);
 
-  assert.equal(readLog(site).events.length, 6);
+  assert.equal(readLog(repository).events.length, 6);
 });
 
 test("an async git read gives git's trimmed output and exit code, fails with the command and git's reason, and fails in a missing folder", async (t) => {
@@ -110,10 +110,10 @@ test("an async git read gives git's trimmed output and exit code, fails with the
 
 test('a submodule entry in the log is skipped and named, and the events beside it still read', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
-  append(site, () => ({ drafts: [addDraft(1)] }), now);
+  const repository = openRepository(dir);
+  append(repository, () => ({ drafts: [addDraft(1)] }), now);
   writeEntriesToLogByHand(dir, [`160000 ${'1'.repeat(40)}\tevents/50/sub`]);
-  const replica = readLog(site);
+  const replica = readLog(repository);
 
   assert.deepEqual(
     [replica.events.length, replica.skipped],
@@ -121,12 +121,12 @@ test('a submodule entry in the log is skipped and named, and the events beside i
   );
 });
 
-test('an event file whose object the site does not hold is skipped and named, and the events beside it still read', (t) => {
+test('an event file whose object the repository does not hold is skipped and named, and the events beside it still read', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
-  append(site, () => ({ drafts: [addDraft(1)] }), now);
+  const repository = openRepository(dir);
+  append(repository, () => ({ drafts: [addDraft(1)] }), now);
   writeEntriesToLogByHand(dir, [`100644 ${'1'.repeat(40)}\tevents/50/absent.json`]);
-  const replica = readLog(site);
+  const replica = readLog(repository);
 
   assert.deepEqual(
     [replica.events.length, replica.skipped],
@@ -134,13 +134,13 @@ test('an event file whose object the site does not hold is skipped and named, an
   );
 });
 
-test('an append to a log naming an event file the site does not hold lands, and keeps naming that file', (t) => {
+test('an append to a log naming an event file the repository does not hold lands, and keeps naming that file', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   writeEntriesToLogByHand(dir, [`100644 ${'1'.repeat(40)}\tevents/50/absent.json`]);
 
-  append(site, () => ({ drafts: [addDraft(1)] }), now);
-  const replica = readLog(site);
+  append(repository, () => ({ drafts: [addDraft(1)] }), now);
+  const replica = readLog(repository);
 
   assert.deepEqual(
     [replica.events.length, replica.skipped],
@@ -159,18 +159,18 @@ test('an event file git cannot read stops the read with the error git gives', (t
   chmodSync(object, 0o644);
   writeFileSync(object, deflateSync(`bogus ${String(text.length)}\0${text}`));
 
-  assert.throws(() => readLog(openSite(dir)), { message: /^git cat-file --batch: fatal: invalid object type$/ });
+  assert.throws(() => readLog(openRepository(dir)), { message: /^git cat-file --batch: fatal: invalid object type$/ });
 });
 
 test('an append on a log holding the largest clock a whole number allows is refused, and writes nothing', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const top = { ...addDraft(1), uuid, clock: Number.MAX_SAFE_INTEGER, at: now.toISOString() };
   writeToLogByHand(dir, eventPath(uuid), JSON.stringify(top));
   const tip = git(dir, ['rev-parse', logRef]);
 
-  assert.throws(() => append(site, () => ({ drafts: [addDraft(2)] }), now), {
+  assert.throws(() => append(repository, () => ({ drafts: [addDraft(2)] }), now), {
     message: `${logRef} holds clock 9007199254740991; the next clock would pass the largest whole number`,
   });
   assert.equal(git(dir, ['rev-parse', logRef]), tip);
@@ -178,10 +178,10 @@ test('an append on a log holding the largest clock a whole number allows is refu
 
 test('an append of an event its own reader would skip is refused with the reason, and writes nothing', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const tip = git(dir, ['rev-parse', logRef]);
 
-  assert.throws(() => append(site, () => ({ drafts: [{ ...addDraft(1), layer: 7 }] }), now), {
+  assert.throws(() => append(repository, () => ({ drafts: [{ ...addDraft(1), layer: 7 }] }), now), {
     message: 'an event to append would be skipped by every reader: layer is not a whole number from 1 to 6',
   });
   assert.equal(git(dir, ['rev-parse', logRef]), tip);
@@ -189,10 +189,10 @@ test('an append of an event its own reader would skip is refused with the reason
 
 test("an append of an event whose note holds the checkout's path is refused, naming the note, and writes nothing", (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const tip = git(dir, ['rev-parse', logRef]);
 
-  assert.throws(() => append(site, () => ({ drafts: [addDraft(1, `copied from ${site.path}`)] }), now), {
+  assert.throws(() => append(repository, () => ({ drafts: [addDraft(1, `copied from ${repository.path}`)] }), now), {
     message:
       'the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative',
   });
@@ -283,12 +283,12 @@ function moveLog(dir: string): string {
 
 test('an append whose log another writer moves after the read plans again on the moved log', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const plannedOn: string[] = [];
   let moved = '';
 
   append(
-    site,
+    repository,
     (replica) => {
       plannedOn.push(replica.tip);
 
@@ -302,20 +302,20 @@ test('an append whose log another writer moves after the read plans again on the
   );
 
   assert.deepEqual(
-    [plannedOn.length, plannedOn[1], git(dir, ['rev-parse', `${logRef}^`]), readLog(site).events.length],
+    [plannedOn.length, plannedOn[1], git(dir, ['rev-parse', `${logRef}^`]), readLog(repository).events.length],
     [2, moved, moved, 1],
   );
 });
 
 test('an append whose log moves after each of its tries gives up after that many plans and says the log kept moving', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   let plans = 0;
 
   assert.throws(
     () =>
       append(
-        site,
+        repository,
         () => {
           plans += 1;
 
@@ -335,13 +335,13 @@ test('an append whose log moves after each of its tries gives up after that many
 
 test('an append given fewer than one try still gives up after its first plan when the log moves', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   let plans = 0;
 
   assert.throws(
     () =>
       append(
-        site,
+        repository,
         () => {
           plans += 1;
 
@@ -361,14 +361,14 @@ test('an append given fewer than one try still gives up after its first plan whe
 
 test('an append whose ref stays locked while the log has not moved throws git message after one plan', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   writeFileSync(join(dir, '.git', 'refs', 'tometo', 'log.lock'), '');
   let plans = 0;
 
   assert.throws(
     () =>
       append(
-        site,
+        repository,
         () => {
           plans += 1;
 
@@ -383,35 +383,35 @@ test('an append whose ref stays locked while the log has not moved throws git me
 
 test('an append whose plan adds no events returns that plan and leaves the log where it was', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const tip = git(dir, ['rev-parse', logRef]);
 
   assert.deepEqual(
-    [append(site, () => ({ drafts: [], said: 'kept' }), now), git(dir, ['rev-parse', logRef])],
+    [append(repository, () => ({ drafts: [], said: 'kept' }), now), git(dir, ['rev-parse', logRef])],
     [{ drafts: [], said: 'kept' }, tip],
   );
 });
 
 test('an event file that does not parse is skipped with its reason, and the events beside it still read', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
-  append(site, () => ({ drafts: [addDraft(1)] }), now);
+  const repository = openRepository(dir);
+  append(repository, () => ({ drafts: [addDraft(1)] }), now);
   writeToLogByHand(dir, 'events/50/broken.json', '{"uuid":');
-  const replica = readLog(site);
+  const replica = readLog(repository);
 
   assert.deepEqual([replica.events.length, replica.skipped], [1, [{ path: 'events/50/broken.json', why: 'not JSON' }]]);
 });
 
 test('an append waits for a ref lock another writer releases within a second, and lands', async (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const lock = join(dir, '.git', 'refs', 'tometo', 'log.lock');
   const holdMs = 1000;
   let released: Promise<unknown> = Promise.resolve();
   let plannedAt = 0;
 
   append(
-    site,
+    repository,
     () => {
       writeFileSync(lock, '');
       plannedAt = Date.now();
@@ -429,38 +429,41 @@ test('an append waits for a ref lock another writer releases within a second, an
   const waited = Date.now() - plannedAt;
   await released;
 
-  assert.deepEqual([waited >= holdMs, readLog(site).events.length], [true, 1]);
+  assert.deepEqual([waited >= holdMs, readLog(repository).events.length], [true, 1]);
 });
 
 test('a repository without a writer id is refused with a message that names what is missing and the fix', (t) => {
   const dir = planted(t);
   git(dir, ['config', '--unset', 'tometo.writer']);
 
-  assert.throws(() => openSite(dir), /^Error: no writer id \(tometo\.writer\) at .+repo; run site\.ts open first$/);
+  assert.throws(
+    () => openRepository(dir),
+    /^Error: no writer id \(tometo\.writer\) at .+repo; run garden\.ts open first$/,
+  );
 });
 
 test('a log whose garden.json is not JSON is refused, naming the file', (t) => {
   const dir = planted(t);
   writeToLogByHand(dir, 'garden.json', '{"format":');
 
-  assert.throws(() => readLog(openSite(dir)), { message: 'refs/tometo/log:garden.json is not JSON' });
+  assert.throws(() => readLog(openRepository(dir)), { message: 'refs/tometo/log:garden.json is not JSON' });
 });
 
 test('a log without its garden.json is refused, saying the file is missing', (t) => {
   const dir = planted(t);
   writeEntriesToLogByHand(dir, [`0 ${'0'.repeat(40)}\tgarden.json`]);
 
-  assert.throws(() => readLog(openSite(dir)), { message: 'refs/tometo/log has no garden.json' });
+  assert.throws(() => readLog(openRepository(dir)), { message: 'refs/tometo/log has no garden.json' });
 });
 
 test('a log whose garden.json names no format from 1 up is refused as damaged, not as too new', (t) => {
   const dir = planted(t);
-  const site = openSite(dir);
+  const repository = openRepository(dir);
   const refusal = (text: string): unknown => {
     writeToLogByHand(dir, 'garden.json', text);
 
     try {
-      readLog(site);
+      readLog(repository);
     } catch (error: unknown) {
       return error instanceof Error ? error.message : error;
     }
@@ -524,7 +527,7 @@ test('a repository whose config git cannot read is refused with the error git gi
   const dir = planted(t);
   appendFileSync(join(dir, '.git', 'config'), '[core\n');
 
-  assert.throws(() => openSite(dir), { message: /^git rev-parse .*: fatal: bad config line \d+ in file .*$/ });
+  assert.throws(() => openRepository(dir), { message: /^git rev-parse .*: fatal: bad config line \d+ in file .*$/ });
 });
 
 test('an add run with GIT_DIR naming another repository lands in the garden log and leaves that repository alone', (t) => {
@@ -537,7 +540,7 @@ test('an add run with GIT_DIR naming another repository lands in the garden log 
   });
 
   assert.deepEqual(
-    [added.status, readLog(openSite(dir)).events.length, git(other, ['for-each-ref', 'refs/tometo'])],
+    [added.status, readLog(openRepository(dir)).events.length, git(other, ['for-each-ref', 'refs/tometo'])],
     [0, 1, ''],
   );
   assert.equal(git(dir, ['rev-parse', '--verify', logRef]).length, 40);
@@ -561,39 +564,39 @@ test('tometo.name and tometo.email passed in GIT_CONFIG_COUNT sign the commit th
   );
 });
 
-test('a site opened from a linked worktree is the one the main checkout opens', (t) => {
+test('a repository opened from a linked worktree is the one the main checkout opens', (t) => {
   const dir = planted(t);
   const worktree = join(dirname(dir), 'agent-x');
   git(dir, ['worktree', 'add', '-q', '-b', 'agent-x', worktree]);
 
-  assert.deepEqual(openSite(worktree), openSite(dir));
+  assert.deepEqual(openRepository(worktree), openRepository(dir));
 });
 
-test("a site's writer is the id its config holds, with nothing around it", (t) => {
+test("a repository's writer is the id its config holds, with nothing around it", (t) => {
   const dir = planted(t);
 
-  assert.match(openSite(dir).writer, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.match(openRepository(dir).writer, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 });
 
-test('a site opened outside a repository is refused with the git command and what git said', (t) => {
+test('a repository opened outside a repository is refused with the git command and what git said', (t) => {
   const outside = mkdtempSync(join(tmpdir(), 'garden-outside-'));
   t.after(() => {
     rmSync(outside, { recursive: true, force: true });
   });
 
-  assert.throws(() => openSite(outside), {
+  assert.throws(() => openRepository(outside), {
     message:
       /^git rev-parse --path-format=absolute --absolute-git-dir --git-common-dir --show-toplevel: fatal: not a git repository .*\.git$/,
   });
 });
 
-test('a site opened from a folder that does not exist is refused, saying git could not start', (t) => {
+test('a repository opened from a folder that does not exist is refused, saying git could not start', (t) => {
   const dir = planted(t);
 
-  assert.throws(() => openSite(join(dir, 'missing')), { message: /^git could not start: spawnSync git ENOENT$/ });
+  assert.throws(() => openRepository(join(dir, 'missing')), { message: /^git could not start: spawnSync git ENOENT$/ });
 });
 
-test('planting a writer id on a site that has one keeps its writer id', (t) => {
+test('planting a writer id on a repository that has one keeps its writer id', (t) => {
   const dir = planted(t);
   const before = git(dir, ['config', 'tometo.writer']);
 
@@ -773,7 +776,7 @@ test('an append commits as tometo with no address, whatever user.name and user.e
 
 function appendIn(dir: string, env: NodeJS.ProcessEnv): void {
   inRun({ ...process.env, ...env }, () => {
-    append(openSite(dir), () => ({ drafts: [addDraft(1)] }), now);
+    append(openRepository(dir), () => ({ drafts: [addDraft(1)] }), now);
   });
 }
 
@@ -816,9 +819,9 @@ test('an append starts git only to read the log and to write it, as the open rea
   const dir = planted(t);
   // A run reads the settings once, as the scripts' runs do; spawned reads are counted on every platform.
   const started = inRun({ ...process.env, [readStrategyVariable]: 'spawn' }, () => {
-    const site = openSite(dir);
+    const repository = openRepository(dir);
     const counted = startedCommands(t);
-    append(site, () => ({ drafts: [addDraft(1)] }), now);
+    append(repository, () => ({ drafts: [addDraft(1)] }), now);
 
     return counted;
   });
@@ -852,14 +855,16 @@ test('a repository whose garden log is gone is refused, naming the repository an
   const dir = planted(t);
   git(dir, ['update-ref', '-d', logRef]);
 
-  assert.throws(() => readLog(openSite(dir)), { message: /^no garden in .*repo; run site\.ts open first$/ });
+  assert.throws(() => readLog(openRepository(dir)), {
+    message: /^no garden in .*repo; run garden\.ts open first$/,
+  });
 });
 
 test('a log in a newer format than this version reads is refused, saying to update tometo', (t) => {
   const dir = planted(t);
   writeToLogByHand(dir, 'garden.json', '{"format":2}');
 
-  assert.throws(() => readLog(openSite(dir)), {
+  assert.throws(() => readLog(openRepository(dir)), {
     message: 'refs/tometo/log is in format 2, which this version cannot read; update tometo',
   });
 });
@@ -941,7 +946,7 @@ test('an event file whose object is not a file is refused, naming the type git r
   const tree = git(dir, ['rev-parse', `${logRef}^{tree}`]);
   writeEntriesToLogByHand(dir, [`100644 ${tree}\tevents/50/tree.json`]);
 
-  assert.throws(() => readLog(openSite(dir)), {
+  assert.throws(() => readLog(openRepository(dir)), {
     message: `the log's events/50/tree.json names ${tree}, a tree, not a file`,
   });
 });

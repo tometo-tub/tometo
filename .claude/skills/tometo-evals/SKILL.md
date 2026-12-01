@@ -38,13 +38,13 @@ of the sample repository), `LZ_EVAL_RUN_SLIM` (the path of the slim runner, `run
 3. `node tools/evals/eval-run.ts scaffold <iteration dir>`. It keeps every sample that exists and makes the missing
    ones, so after raising `runs` it scaffolds only the new runs' samples.
 
-Done when every configuration, model and run has a sample whose garden `site.ts open` started: in the sample's own
+Done when every configuration, model and run has a sample whose garden `garden.ts open` started: in the sample's own
 refs, or, for a plugin text from before the garden moved into the repository, in a `.garden` clone beside it.
 
 ## 2. Run the cases
 
 `node tools/evals/eval-run.ts run <iteration dir> garden-seed`, then, once every seed run exited 0 (itself or through
-a resume), the same with `tend`, which runs on the garden sites the seed pass filled. Each prints one
+a resume), the same with `tend`, which runs on the gardens the seed pass filled. Each prints one
 `<run dir> exit <status>` line per run and exits 1 when any run failed. `run` starts only the runs that have no result
 yet. A seed pass takes up to 14 minutes and a tend pass up to 40; run them in the background.
 

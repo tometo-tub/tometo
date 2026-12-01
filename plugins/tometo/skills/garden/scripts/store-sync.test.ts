@@ -9,7 +9,7 @@ import { eventPath } from './log.ts';
 import { isRecord } from './log-guard.ts';
 import { inRun, mayPointAtARepository } from './store-git.ts';
 import { readStrategies, readStrategyVariable } from './store-git-objects.ts';
-import { logRef, openSite } from './store-log.ts';
+import { logRef, openRepository } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { isShared, lostRaceOf, mergeShared, sleep, sync } from './store-sync.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
@@ -22,27 +22,27 @@ import {
   planted,
   remoteHook,
   sharedPair,
-  site,
-  siteScript,
+  runGarden,
+  gardenScript,
   writeCensus,
-} from './test-site.ts';
+} from './test-garden.ts';
 import { addWeed, bedFromMain, cli, tendedBed } from './test-weeds.ts';
 
-test('a site whose checkout has no origin stays local and keeps its log as it was', (t) => {
+test('a repository whose checkout has no origin stays local and keeps its log as it was', (t) => {
   const dir = planted(t);
   const tip = git(dir, ['rev-parse', logRef]);
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, git(dir, ['rev-parse', logRef])], ['local', tip]);
 });
 
-test("a site whose checkout has an origin pushes its log to the origin's refs/tometo/log", (t) => {
+test("a repository whose checkout has an origin pushes its log to the origin's refs/tometo/log", (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, git(remote, ['rev-parse', logRef])], ['synced', git(dir, ['rev-parse', logRef])]);
 });
@@ -52,30 +52,30 @@ test('a checkout that sets tometo.share to false keeps the garden local and push
   const remote = bareRemote(dir);
   git(dir, ['config', 'tometo.share', 'false']);
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, git(remote, ['for-each-ref', 'refs/tometo'])], ['local', '']);
 });
 
-test('a new site whose origin holds a shared log takes that log as its own', (t) => {
+test('a new repository whose origin holds a shared log takes that log as its own', (t) => {
   const first = planted(t);
   const remote = bareRemote(first);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   const second = planted(t);
   git(second, ['remote', 'add', 'origin', remote]);
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.state, git(second, ['rev-parse', logRef])], ['synced', git(remote, ['rev-parse', logRef])]);
 });
 
-test('a site that takes the shared log as its own counts no event as pushed', (t) => {
+test('a repository that takes the shared log as its own counts no event as pushed', (t) => {
   const { first, second } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
 
-  assert.equal(sync(openSite(second), { attempts: 1 }).pushedEvents, 0);
+  assert.equal(sync(openRepository(second), { attempts: 1 }).pushedEvents, 0);
 });
 
 test('the first sync to an origin with no shared log counts every event it pushed', (t) => {
@@ -84,16 +84,16 @@ test('the first sync to an origin with no shared log counts every event it pushe
   addWeed(dir, 'src/a.ts:1');
   addWeed(dir, 'src/b.ts:1');
 
-  assert.equal(sync(openSite(dir), { attempts: 1 }).pushedEvents, 2);
+  assert.equal(sync(openRepository(dir), { attempts: 1 }).pushedEvents, 2);
 });
 
 test('a sync whose origin already holds the local log counts no event as pushed', (t) => {
   const dir = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  sync(openSite(dir), { attempts: 1 });
+  sync(openRepository(dir), { attempts: 1 });
 
-  assert.equal(sync(openSite(dir), { attempts: 1 }).pushedEvents, 0);
+  assert.equal(sync(openRepository(dir), { attempts: 1 }).pushedEvents, 0);
 });
 
 test('a garden in a repository of SHA-256 objects counts the events its first sync pushed', (t) => {
@@ -103,24 +103,24 @@ test('a garden in a repository of SHA-256 objects counts the events its first sy
   git(checkout, ['config', 'user.name', 'test']);
   git(checkout, ['config', 'user.email', 'test@example.com']);
   commit(checkout, { 'src/a.ts': 'export const a = 1;\n' });
-  const opened = site(checkout, ['open', '--base', 'main']);
+  const opened = runGarden(checkout, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
   git(dirname(dir), ['init', '-q', '--bare', '--object-format=sha256', 'remote.git']);
   git(checkout, ['remote', 'add', 'origin', join(dirname(dir), 'remote.git')]);
   addWeed(checkout, 'src/a.ts:1');
 
-  assert.equal(sync(openSite(checkout), { attempts: 1 }).pushedEvents, 1);
+  assert.equal(sync(openRepository(checkout), { attempts: 1 }).pushedEvents, 1);
 });
 
-test('a site whose log already holds the shared log pushes its own log as it is, without a merge', (t) => {
+test('a repository whose log already holds the shared log pushes its own log as it is, without a merge', (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  sync(openSite(dir), { attempts: 1 });
+  sync(openRepository(dir), { attempts: 1 });
   addWeed(dir, 'src/b.ts:1');
   const tip = git(dir, ['rev-parse', logRef]);
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, git(dir, ['rev-parse', logRef]), git(remote, ['rev-parse', logRef])],
@@ -128,23 +128,23 @@ test('a site whose log already holds the shared log pushes its own log as it is,
   );
 });
 
-test('a sync that merges a shared log holding a weed the site lacks counts only its own weed as pushed, and lists no conflict', (t) => {
+test('a sync that merges a shared log holding a weed the repository lacks counts only its own weed as pushed, and lists no conflict', (t) => {
   const { first, second } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   addWeed(second, 'src/b.ts:1');
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.state, result.pushedEvents, result.conflicts], ['synced', 1, []]);
 });
 
-test("a site takes a shared log whose garden.json holds this version's format in other bytes", (t) => {
+test("a repository takes a shared log whose garden.json holds this version's format in other bytes", (t) => {
   const { first, second, remote } = sharedPair(t);
   writeToLogByHand(first, 'garden.json', '{ "format": 1 }');
   git(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.skipped, git(second, ['rev-parse', logRef])],
@@ -157,9 +157,9 @@ test('a file the shared log and the local log hold with different content keeps 
   const path = eventPath('0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6');
   writeToLogByHand(first, path, '{"from":"first"}');
   writeToLogByHand(second, path, '{"from":"second"}');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.conflicts, git(second, ['show', `${logRef}:${path}`])], [[path], '{"from":"first"}']);
 });
@@ -168,30 +168,30 @@ test('a file in the shared log that is not an event file is named and not copied
   const { first, second } = sharedPair(t);
   const stray = 'events/0f/not-an-event.json';
   writeToLogByHand(first, stray, '{}');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.skipped, git(second, ['ls-tree', '-r', '--name-only', logRef])], [[stray], 'garden.json']);
 });
 
-test('an origin that cannot be reached leaves the site offline, with what git said', (t) => {
+test('an origin that cannot be reached leaves the repository offline, with what git said', (t) => {
   const dir = planted(t);
   git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
   const tip = git(dir, ['rev-parse', logRef]);
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.equal(result.state, 'offline');
   assert.match(result.reason, /^fatal: '.*missing\.git' does not appear to be a git repository$/);
   assert.equal(git(dir, ['rev-parse', logRef]), tip);
 });
 
-test('a sync that left the site offline has not shared what the site holds', (t) => {
+test('a sync that left the repository offline has not shared what the repository holds', (t) => {
   const dir = planted(t);
   git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, isShared(result)], ['offline', false]);
 });
@@ -201,18 +201,18 @@ test('a repository whose garden log is gone is refused by a sync, naming the rep
   bareRemote(dir);
   git(dir, ['update-ref', '-d', logRef]);
 
-  assert.throws(() => sync(openSite(dir), { attempts: 1 }), {
-    message: /^no garden in .*repo; run site\.ts open first$/,
+  assert.throws(() => sync(openRepository(dir), { attempts: 1 }), {
+    message: /^no garden in .*repo; run garden\.ts open first$/,
   });
 });
 
-test('an origin whose hook declines the push leaves the site read-only, with what the hook said', (t) => {
+test('an origin whose hook declines the push leaves the repository read-only, with what the hook said', (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
   remoteHook(remote, 'pre-receive', 'echo "refs/tometo is closed here"\nexit 1');
   addWeed(dir, 'src/a.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.reason], ['read-only', 'remote: refs/tometo is closed here']);
 });
@@ -222,7 +222,7 @@ test('a sync whose push the origin declines names no bed as left out', (t) => {
   remoteHook(bareRemote(dir), 'pre-receive', 'exit 1');
   addWeed(dir, 'src/a.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes], ['read-only', []]);
 });
@@ -243,7 +243,7 @@ test('a sync notes the shared census it left out, then the census it kept local,
   writePendingCensus({ path: dir }, unpushed, censusText(unpushed));
   remoteHook(remote, 'post-receive', 'rm HEAD');
 
-  const result = sync(openSite(dir), { attempts: 1, census: unpushed });
+  const result = sync(openRepository(dir), { attempts: 1, census: unpushed });
 
   assert.deepEqual(
     [result.state, result.notes],
@@ -258,13 +258,13 @@ test('a sync notes the shared census it left out, then the census it kept local,
   );
 });
 
-test('a site set to sign every push still shares its log, unsigned', (t) => {
+test('a repository set to sign every push still shares its log, unsigned', (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
   git(dir, ['config', 'push.gpgSign', 'true']);
   addWeed(dir, 'src/a.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.reason, git(remote, ['for-each-ref', '--format=%(objectname)', logRef])],
@@ -275,13 +275,13 @@ test('a site set to sign every push still shares its log, unsigned', (t) => {
 test('an origin with a push URL of its own is fetched from its URL and pushed to its push URL', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   const pushRemote = join(dirname(second), 'push.git');
   git(dirname(second), ['init', '-q', '--bare', pushRemote]);
   git(second, ['remote', 'set-url', '--push', 'origin', pushRemote]);
   addWeed(second, 'src/b.ts:1');
 
-  sync(openSite(second), { attempts: 1 });
+  sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual(
     [wheres(second), git(pushRemote, ['rev-parse', logRef]), git(remote, ['rev-parse', logRef])],
@@ -292,12 +292,12 @@ test('an origin with a push URL of its own is fetched from its URL and pushed to
 test('an origin with two push URLs is pushed to at the first, as git remote get-url --push gives it', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   git(second, ['remote', 'set-url', '--push', 'origin', remote]);
   git(second, ['remote', 'set-url', '--push', '--add', 'origin', join(dirname(second), 'missing.git')]);
   addWeed(second, 'src/b.ts:1');
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.state, git(remote, ['rev-parse', logRef])], ['synced', git(second, ['rev-parse', logRef])]);
 });
@@ -305,12 +305,12 @@ test('an origin with two push URLs is pushed to at the first, as git remote get-
 test('an origin URL that a url.<base>.insteadOf rewrites is fetched from and pushed to at the rewritten URL', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   git(second, ['config', `url.${remote}.insteadOf`, 'garden-alias:origin']);
   git(second, ['remote', 'set-url', 'origin', 'garden-alias:origin']);
   addWeed(second, 'src/b.ts:1');
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, wheres(second), git(remote, ['rev-parse', logRef])],
@@ -321,13 +321,13 @@ test('an origin URL that a url.<base>.insteadOf rewrites is fetched from and pus
 test('an origin URL that a url.<base>.pushInsteadOf rewrites is fetched from as it is and pushed to rewritten', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   const pushRemote = join(dirname(second), 'push.git');
   git(dirname(second), ['init', '-q', '--bare', pushRemote]);
   git(second, ['config', `url.${pushRemote}.pushInsteadOf`, remote]);
   addWeed(second, 'src/b.ts:1');
 
-  sync(openSite(second), { attempts: 1 });
+  sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual(
     [wheres(second), git(pushRemote, ['rev-parse', logRef]), git(remote, ['rev-parse', logRef])],
@@ -338,11 +338,11 @@ test('an origin URL that a url.<base>.pushInsteadOf rewrites is fetched from as 
 test('an origin with a partial clone filter is synced at its URL, which git lists with the filter beside it', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   git(second, ['config', 'remote.origin.partialclonefilter', 'blob:none']);
   addWeed(second, 'src/b.ts:1');
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, wheres(second), git(remote, ['rev-parse', logRef])],
@@ -356,7 +356,7 @@ test('an origin whose URL holds a password stays local when the checkout sets tr
   git(dir, ['remote', 'set-url', 'origin', 'https://user:password@127.0.0.1:1/r.git']);
   git(dir, ['config', 'transfer.credentialsInUrl', 'die']);
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.equal(result.state, 'local');
 });
@@ -367,7 +367,7 @@ test('an origin whose URL holds no password syncs when the checkout sets transfe
   git(dir, ['config', 'transfer.credentialsInUrl', 'die']);
   addWeed(dir, 'src/a.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.equal(result.state, 'synced');
 });
@@ -378,7 +378,7 @@ test('a checkout with no origin stays local when another remote URL holds lines 
   git(dir, ['remote', 'remove', 'origin']);
   git(dir, ['config', 'remote.aaa.url', `x\norigin\t${remote} (fetch)\norigin\t${remote}`]);
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.equal(result.state, 'local');
 });
@@ -386,11 +386,11 @@ test('a checkout with no origin stays local when another remote URL holds lines 
 test('a checkout with another remote that git lists before origin syncs with origin', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   git(second, ['remote', 'add', 'a-mirror', join(dirname(second), 'missing.git')]);
   addWeed(second, 'src/b.ts:1');
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, wheres(second), git(remote, ['rev-parse', logRef])],
@@ -413,7 +413,7 @@ for (const [value, state] of [
     bareRemote(dir);
     git(dir, ['config', 'tometo.share', value]);
 
-    const result = sync(openSite(dir), { attempts: 1 });
+    const result = sync(openRepository(dir), { attempts: 1 });
 
     assert.equal(result.state, state);
   });
@@ -424,7 +424,7 @@ test('a checkout that names tometo.share with no value shares the garden', (t) =
   bareRemote(dir);
   appendFileSync(join(dir, '.git', 'config'), '[tometo]\n\tshare\n');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.equal(result.state, 'synced');
 });
@@ -434,13 +434,16 @@ test("a checkout whose tometo.share is not a boolean fails the sync with git's r
   bareRemote(dir);
   git(dir, ['config', 'tometo.share', 'maybe']);
 
-  assert.throws(() => sync(openSite(dir), { attempts: 1 }), /bad boolean config value 'maybe' for 'tometo\.share'/);
+  assert.throws(
+    () => sync(openRepository(dir), { attempts: 1 }),
+    /bad boolean config value 'maybe' for 'tometo\.share'/,
+  );
 });
 
 test('a push the origin rejects as not a fast-forward waits, fetches again, and lands on the next attempt', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   const staleMirror = join(dirname(second), 'mirror.git');
   git(dirname(second), ['init', '-q', '--bare', staleMirror]);
   git(second, ['remote', 'set-url', 'origin', staleMirror]);
@@ -448,7 +451,7 @@ test('a push the origin rejects as not a fast-forward waits, fetches again, and 
   addWeed(second, 'src/b.ts:1');
   const waits: number[] = [];
 
-  const result = sync(openSite(second), {
+  const result = sync(openRepository(second), {
     attempts: 2,
     wait: (ms) => {
       waits.push(ms);
@@ -484,11 +487,11 @@ test('a push the origin refuses because another push moved the log first is trie
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  sync(openSite(dir), { attempts: 1 });
+  sync(openRepository(dir), { attempts: 1 });
   moveWhileMarked(remote, 'moving', true);
   addWeed(dir, 'src/b.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 2, wait: () => undefined });
+  const result = sync(openRepository(dir), { attempts: 2, wait: () => undefined });
 
   assert.deepEqual([result.state, git(remote, ['rev-parse', logRef])], ['synced', git(dir, ['rev-parse', logRef])]);
 });
@@ -497,16 +500,16 @@ test("a push lost to another push ends behind with the lost ref and origin's sum
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  sync(openSite(dir), { attempts: 1 });
+  sync(openRepository(dir), { attempts: 1 });
   moveWhileMarked(remote, 'moving', true);
   addWeed(dir, 'src/b.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.match(result.reason ?? '', /^refs\/tometo\/log: \[remote rejected\] \(.+\)$/);
 });
 
-function conflictedSiteFacingARace(t: TestContext): {
+function conflictedCloneFacingARace(t: TestContext): {
   readonly second: string;
   readonly remote: string;
   readonly path: string;
@@ -519,7 +522,7 @@ function conflictedSiteFacingARace(t: TestContext): {
   writeToLogByHand(first, stray, '{}');
   writeToLogByHand(second, path, '{"from":"second"}');
   writeCensus(first, git(first, ['rev-parse', 'main']));
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   addWeed(second, 'src/b.ts:1');
   moveWhileMarked(remote, 'moving', true);
 
@@ -527,17 +530,17 @@ function conflictedSiteFacingARace(t: TestContext): {
 }
 
 test('a try that ends behind still reports the file it skipped', (t) => {
-  const { second, stray } = conflictedSiteFacingARace(t);
+  const { second, stray } = conflictedCloneFacingARace(t);
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.state, result.skipped], ['behind', [stray]]);
 });
 
 test('a file skipped on a try that ended behind is reported when the next try cannot reach origin', (t) => {
-  const { second, remote, stray } = conflictedSiteFacingARace(t);
+  const { second, remote, stray } = conflictedCloneFacingARace(t);
 
-  const result = sync(openSite(second), {
+  const result = sync(openRepository(second), {
     attempts: 2,
     wait: () => {
       renameSync(remote, `${remote}.away`);
@@ -548,19 +551,19 @@ test('a file skipped on a try that ended behind is reported when the next try ca
 });
 
 test('a file skipped on a try that ended behind and again on the try that lands is reported once', (t) => {
-  const { second, stray } = conflictedSiteFacingARace(t);
+  const { second, stray } = conflictedCloneFacingARace(t);
 
-  const result = sync(openSite(second), { attempts: 2, wait: () => undefined });
+  const result = sync(openRepository(second), { attempts: 2, wait: () => undefined });
 
   assert.deepEqual([result.state, result.skipped], ['synced', [stray]]);
 });
 
 test('a try whose push takes longer than the time allowed still reports what its merge found', async (t) => {
-  const { second, path, stray } = conflictedSiteFacingARace(t);
+  const { second, path, stray } = conflictedCloneFacingARace(t);
   const port = await serve(t, silentServer);
   git(second, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
 
-  const result = sync(openSite(second), { attempts: 1, timeoutMs: silentPushAllowedMs });
+  const result = sync(openRepository(second), { attempts: 1, timeoutMs: silentPushAllowedMs });
 
   assert.deepEqual(
     [result.state, result.reason, result.conflicts, result.skipped],
@@ -569,60 +572,60 @@ test('a try whose push takes longer than the time allowed still reports what its
 });
 
 test('a try whose census another sync in this repository moved first still reports what its merge found', (t) => {
-  const { second, path, stray } = conflictedSiteFacingARace(t);
+  const { second, path, stray } = conflictedCloneFacingARace(t);
   anotherSyncMovesTheCensusFirst(t, second, git(second, ['rev-parse', `${logRef}^{commit}`]));
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.state, result.conflicts, result.skipped], ['behind', [path], [stray]]);
 });
 
 test('a try whose push fails before it reaches origin still reports what its merge found', (t) => {
-  const { second, path, stray } = conflictedSiteFacingARace(t);
+  const { second, path, stray } = conflictedCloneFacingARace(t);
   git(second, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
 
-  const result = sync(openSite(second), { attempts: 1, timeoutMs: 10_000 });
+  const result = sync(openRepository(second), { attempts: 1, timeoutMs: 10_000 });
 
   assert.deepEqual([result.state, result.conflicts, result.skipped], ['offline', [path], [stray]]);
 });
 
 test('a try that ends behind still reports the conflict its merge found', (t) => {
-  const { second, path } = conflictedSiteFacingARace(t);
+  const { second, path } = conflictedCloneFacingARace(t);
 
-  const result = sync(openSite(second), { attempts: 1 });
+  const result = sync(openRepository(second), { attempts: 1 });
 
   assert.deepEqual([result.state, result.conflicts], ['behind', [path]]);
 });
 
 test('a conflict found on a try that ended behind is reported by the try that lands', (t) => {
-  const { second, path } = conflictedSiteFacingARace(t);
+  const { second, path } = conflictedCloneFacingARace(t);
 
-  const result = sync(openSite(second), { attempts: 2, wait: () => undefined });
+  const result = sync(openRepository(second), { attempts: 2, wait: () => undefined });
 
   assert.deepEqual([result.state, result.conflicts], ['synced', [path]]);
 });
 
-test('a site whose origin keeps moving is behind after its attempts, and one sync after the race holds every event', (t) => {
+test('a repository whose origin keeps moving is behind after its attempts, and one sync after the race holds every event', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   moveWhileMarked(remote, 'moving', false);
   addWeed(first, 'src/b.ts:1');
   const raced: string[] = [];
 
-  const result = sync(openSite(first), {
+  const result = sync(openRepository(first), {
     attempts: 3,
     wait: () => {
       const where = `src/raced-${String(raced.length)}.ts:1`;
       raced.push(where);
       rmSync(join(remote, 'moving'));
       addWeed(second, where);
-      assert.equal(sync(openSite(second), { attempts: 1 }).state, 'synced');
+      assert.equal(sync(openRepository(second), { attempts: 1 }).state, 'synced');
       writeFileSync(join(remote, 'moving'), '');
     },
   });
   rmSync(join(remote, 'moving'));
-  const after = sync(openSite(first), { attempts: 1 });
+  const after = sync(openRepository(first), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, raced.length, after.state, wheres(first), git(remote, ['rev-parse', logRef])],
@@ -633,7 +636,7 @@ test('a site whose origin keeps moving is behind after its attempts, and one syn
 test('a merge whose log another writer moves under each of its tries gives up after that many and says the log kept moving', (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   addWeed(second, 'src/b.ts:1');
   git(second, ['fetch', '-q', remote, '+refs/tometo/*:refs/tometo-local/shared/*']);
   const { spawnSync } = childProcess;
@@ -655,7 +658,7 @@ test('a merge whose log another writer moves under each of its tries gives up af
     syncBuiltinESMExports();
   });
 
-  assert.throws(() => mergeShared(openSite(second), 3), {
+  assert.throws(() => mergeShared(openRepository(second), 3), {
     message: 'refs/tometo/log kept moving; 3 tries to merge the shared log failed',
   });
   assert.equal(imports, 3);
@@ -664,11 +667,11 @@ test('a merge whose log another writer moves under each of its tries gives up af
 test("a move of the log to origin's that fails while the log has not moved stops the sync with what git said", (t) => {
   const { first, second } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   mkdirSync(join(second, '.git', 'refs', 'tometo'), { recursive: true });
   writeFileSync(join(second, '.git', 'refs', 'tometo', 'log.lock'), '');
 
-  assert.throws(() => sync(openSite(second), { attempts: 1 }), {
+  assert.throws(() => sync(openRepository(second), { attempts: 1 }), {
     message: /^git update-ref refs\/tometo\/log \S+ \S+: .*cannot lock ref 'refs\/tometo\/log'/s,
   });
 });
@@ -677,13 +680,13 @@ function waitsOfThreeLostTries(t: TestContext, random: number): readonly number[
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  sync(openSite(dir), { attempts: 1 });
+  sync(openRepository(dir), { attempts: 1 });
   moveWhileMarked(remote, 'moving', false);
   addWeed(dir, 'src/b.ts:1');
   const waits: number[] = [];
   t.mock.method(Math, 'random', () => random);
 
-  sync(openSite(dir), { attempts: 3, wait: (ms) => waits.push(ms) });
+  sync(openRepository(dir), { attempts: 3, wait: (ms) => waits.push(ms) });
 
   return waits;
 }
@@ -714,12 +717,12 @@ test('a sleep holds the thread for the time given', () => {
 test('a fetch that finds the shared log locked by another sync in this repository waits, tries again, and lands', (t) => {
   const { first, second } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   const lock = join(second, '.git', 'refs', 'tometo-local', 'shared', 'log.lock');
   mkdirSync(dirname(lock), { recursive: true });
   writeFileSync(lock, '');
 
-  const result = sync(openSite(second), {
+  const result = sync(openRepository(second), {
     attempts: 2,
     wait: () => {
       rmSync(lock);
@@ -734,21 +737,21 @@ test('a push the origin declines counts no event as pushed', (t) => {
   remoteHook(bareRemote(dir), 'pre-receive', 'exit 1');
   addWeed(dir, 'src/a.ts:1');
 
-  assert.equal(sync(openSite(dir), { attempts: 1 }).pushedEvents, 0);
+  assert.equal(sync(openRepository(dir), { attempts: 1 }).pushedEvents, 0);
 });
 
-test('an origin that takes the connection and never answers leaves the site offline once the time is up', async (t) => {
+test('an origin that takes the connection and never answers leaves the repository offline once the time is up', async (t) => {
   const dir = planted(t);
   const port = await serve(t, silentServer);
   git(dir, ['remote', 'add', 'origin', `git://127.0.0.1:${port}/repo.git`]);
   const started = Date.now();
 
-  const result = sync(openSite(dir), { attempts: 1, timeoutMs: 1000 });
+  const result = sync(openRepository(dir), { attempts: 1, timeoutMs: 1000 });
 
   assert.deepEqual([result.state, result.reason, Date.now() - started < 10_000], ['offline', 'timed out', true]);
 });
 
-test('a push URL that takes the connection and never answers leaves the site offline once the time is up', async (t) => {
+test('a push URL that takes the connection and never answers leaves the repository offline once the time is up', async (t) => {
   const dir = planted(t);
   bareRemote(dir);
   const port = await serve(t, silentServer);
@@ -756,18 +759,18 @@ test('a push URL that takes the connection and never answers leaves the site off
   addWeed(dir, 'src/a.ts:1');
   const started = Date.now();
 
-  const result = sync(openSite(dir), { attempts: 1, timeoutMs: 1000 });
+  const result = sync(openRepository(dir), { attempts: 1, timeoutMs: 1000 });
 
   assert.deepEqual([result.state, result.reason, Date.now() - started < 10_000], ['offline', 'timed out', true]);
 });
 
-test('a push URL nobody listens on leaves the site offline with what git said, not read-only', (t) => {
+test('a push URL nobody listens on leaves the repository offline with what git said, not read-only', (t) => {
   const dir = planted(t);
   bareRemote(dir);
   git(dir, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
   addWeed(dir, 'src/a.ts:1');
 
-  const result = sync(openSite(dir), { attempts: 1, timeoutMs: 10_000 });
+  const result = sync(openRepository(dir), { attempts: 1, timeoutMs: 10_000 });
 
   assert.deepEqual(
     [result.state, result.reason?.startsWith("fatal: unable to access 'http://127.0.0.1:9/repo.git/': ")],
@@ -775,7 +778,7 @@ test('a push URL nobody listens on leaves the site offline with what git said, n
   );
 });
 
-test('a push that fails though the origin took every ref leaves the site offline with what git said, not read-only', (t) => {
+test('a push that fails though the origin took every ref leaves the repository offline with what git said, not read-only', (t) => {
   const dir = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
@@ -794,12 +797,12 @@ test('a push that fails though the origin took every ref leaves the site offline
     syncBuiltinESMExports();
   });
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.reason], ['offline', 'fatal: the remote end hung up unexpectedly']);
 });
 
-test('an origin that asks for credentials leaves the site offline with what git said, without waiting for input', async (t) => {
+test('an origin that asks for credentials leaves the repository offline with what git said, without waiting for input', async (t) => {
   const dir = planted(t);
   const port = await serve(
     t,
@@ -807,7 +810,7 @@ test('an origin that asks for credentials leaves the site offline with what git 
   );
   git(dir, ['remote', 'add', 'origin', `http://127.0.0.1:${port}/repo.git`]);
 
-  const result = sync(openSite(dir), { attempts: 1, timeoutMs: 10_000 });
+  const result = sync(openRepository(dir), { attempts: 1, timeoutMs: 10_000 });
 
   assert.deepEqual([result.state, result.reason], ['offline', 'fatal: unable to get password from user']);
 });
@@ -819,7 +822,7 @@ test('a shared log in another format stops the sync with an error naming both fo
   addWeed(second, 'src/a.ts:1');
   const tip = git(second, ['rev-parse', logRef]);
 
-  assert.throws(() => sync(openSite(second), { attempts: 1 }), {
+  assert.throws(() => sync(openRepository(second), { attempts: 1 }), {
     message: 'the shared refs/tometo/log is in format 2 and this version reads format 1; update tometo',
   });
   assert.equal(git(second, ['rev-parse', logRef]), tip);
@@ -833,7 +836,7 @@ test('a shared log that names no commit stops the sync with an error saying it i
   git(first, ['push', '-q', remote, `${logRef}^{tree}:${logRef}`]);
   addWeed(second, 'src/a.ts:1');
 
-  assert.throws(() => sync(openSite(second), { attempts: 1 }), { message: notAGardenLog });
+  assert.throws(() => sync(openRepository(second), { attempts: 1 }), { message: notAGardenLog });
 });
 
 test('a shared log whose commit holds no garden.json stops the sync with an error saying it is not a garden log', (t) => {
@@ -842,10 +845,10 @@ test('a shared log whose commit holds no garden.json stops the sync with an erro
   git(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
   addWeed(second, 'src/a.ts:1');
 
-  assert.throws(() => sync(openSite(second), { attempts: 1 }), { message: notAGardenLog });
+  assert.throws(() => sync(openRepository(second), { attempts: 1 }), { message: notAGardenLog });
 });
 
-// Two sites with a weed each to share; the second also holds a tended close with its bed and a pending census.
+// Two clones with a weed each to share; the second also holds a tended close with its bed and a pending census.
 function withALogACensusAndABedToShare(t: TestContext): {
   readonly first: string;
   readonly second: string;
@@ -877,13 +880,13 @@ function withALogACensusAndABedToShare(t: TestContext): {
 test('a sync turns the hooks and signing off for the gits that write, and for none of those that only read', (t) => {
   const { first, second, base } = withALogACensusAndABedToShare(t);
   writeToLogByHand(first, 'garden.json', '{ "format": 1 }');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   // With the key set, the sync also asks git remote get-url.
   git(second, ['config', 'transfer.credentialsInUrl', 'die']);
   const started = startedGits(t);
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-  inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openSite(second), { attempts: 1, census: base }));
+  inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openRepository(second), { attempts: 1, census: base }));
 
   assert.ok(started().some(({ args }) => args.includes('get-url')));
   const turnsHooksOff = (args: readonly string[]): boolean => args.some((arg) => arg.startsWith('core.hooksPath='));
@@ -917,9 +920,9 @@ test('every push a sync starts names only the garden log, the census or a bed, a
     syncBuiltinESMExports();
   });
 
-  sync(openSite(first), { attempts: 1 });
-  sync(openSite(second), { attempts: 1, census: base });
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
+  sync(openRepository(second), { attempts: 1, census: base });
+  sync(openRepository(first), { attempts: 1 });
   const pushes = spawned.mock.calls
     .map(({ arguments: [, args] }) => (Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : []))
     .filter((args) => args.includes('push'));
@@ -934,11 +937,13 @@ for (const strategy of readStrategies) {
   test(`a sync whose origin already holds the local log fetches, lists the beds and stops, with no merge and no push, reading through ${strategy}`, (t) => {
     const dir = planted(t);
     bareRemote(dir);
-    sync(openSite(dir), { attempts: 1 });
+    sync(openRepository(dir), { attempts: 1 });
     const started = startedCommands(t);
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-    const result = inRun({ ...env, [readStrategyVariable]: strategy }, () => sync(openSite(dir), { attempts: 1 }));
+    const result = inRun({ ...env, [readStrategyVariable]: strategy }, () =>
+      sync(openRepository(dir), { attempts: 1 }),
+    );
 
     assert.deepEqual(
       [result.state, started],
@@ -957,7 +962,7 @@ test('a sync of a checkout with no origin lists its remotes and stops, with no f
   const started = startedCommands(t);
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-  const result = inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openSite(dir), { attempts: 1 }));
+  const result = inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openRepository(dir), { attempts: 1 }));
 
   assert.deepEqual([result.state, started], ['local', ['rev-parse', 'rev-parse', 'config', 'remote']]);
 });
@@ -965,12 +970,12 @@ test('a sync of a checkout with no origin lists its remotes and stops, with no f
 test('a sync that pushes a weed and gives back no claim fetches, compares the logs, reads the weed, lists the beds and pushes, and never reads the whole log', (t) => {
   const dir = planted(t);
   bareRemote(dir);
-  sync(openSite(dir), { attempts: 1 });
+  sync(openRepository(dir), { attempts: 1 });
   addWeed(dir, 'src/a.ts:1');
   const started = startedCommands(t);
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-  const result = inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openSite(dir), { attempts: 1 }));
+  const result = inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openRepository(dir), { attempts: 1 }));
 
   assert.deepEqual(
     [result.state, started],
@@ -1001,7 +1006,7 @@ function fetchArgs(t: TestContext, dir: string, env: NodeJS.ProcessEnv): readonl
     syncBuiltinESMExports();
   });
 
-  inRun(env, () => sync(openSite(dir), { attempts: 1 }));
+  inRun(env, () => sync(openRepository(dir), { attempts: 1 }));
 
   const fetch = spawned.mock.calls
     .map(({ arguments: [, args] }) => (Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : []))
@@ -1075,19 +1080,19 @@ function syncProcess(
   dir: string,
   args: readonly string[] = [],
 ): Promise<{ readonly status: number | null; readonly stdout: string }> {
-  return scriptProcess(siteScript, dir, ['sync', ...args]);
+  return scriptProcess(gardenScript, dir, ['sync', ...args]);
 }
 
-test('two syncs of one site at once both end synced or behind, and no event is lost', async (t) => {
+test('two syncs of one repository at once both end synced or behind, and no event is lost', async (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
   addWeed(second, 'src/b.ts:1');
   addWeed(second, 'src/c.ts:1');
 
   const runs = await Promise.all([syncProcess(second), syncProcess(second)]);
-  sync(openSite(second), { attempts: 1 });
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(second), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
 
   assert.deepEqual(
     [
@@ -1109,10 +1114,10 @@ test('two syncs of one site at once both end synced or behind, and no event is l
   );
 });
 
-test('syncs of one site at once that each move its log to the shared log all exit 0', async (t) => {
+test('syncs of one repository at once that each move its log to the shared log all exit 0', async (t) => {
   const { first, second } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
 
   const runs = await Promise.all(Array.from({ length: 4 }, () => syncProcess(second)));
 
@@ -1122,10 +1127,10 @@ test('syncs of one site at once that each move its log to the shared log all exi
   );
 });
 
-test('syncs of one site at once that each adopt the shared census all exit 0', async (t) => {
+test('syncs of one repository at once that each adopt the shared census all exit 0', async (t) => {
   const { first, second } = sharedPair(t);
   writeCensus(first, git(first, ['rev-parse', 'main']));
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
 
   const runs = await Promise.all(Array.from({ length: 4 }, () => syncProcess(second)));
 
@@ -1135,7 +1140,7 @@ test('syncs of one site at once that each adopt the shared census all exit 0', a
   );
 });
 
-test('syncs of one site at once that each record the same pending census all exit 0', async (t) => {
+test('syncs of one repository at once that each record the same pending census all exit 0', async (t) => {
   const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: dir }, sha, censusText(sha));
@@ -1157,11 +1162,11 @@ test("a sync whose fetch finds a fetched ref's lock left behind ends behind with
   const dir = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  sync(openSite(dir), { attempts: 1 });
+  sync(openRepository(dir), { attempts: 1 });
   mkdirSync(join(dir, '.git', 'refs', 'tometo-local', 'shared'), { recursive: true });
   writeFileSync(join(dir, '.git', 'refs', 'tometo-local', 'shared', 'log.lock'), '');
 
-  const result = sync(openSite(dir), { attempts: 1 });
+  const result = sync(openRepository(dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.reason?.includes("cannot lock ref 'refs/tometo-local/shared/log'")],
@@ -1187,7 +1192,7 @@ function wheres(dir: string): readonly string[] {
     .sort();
 }
 
-test('two sites that each added a weed both hold both weeds once each has synced after the other', (t) => {
+test('two clones that each added a weed both hold both weeds once each has synced after the other', (t) => {
   const first = planted(t);
   const remote = bareRemote(first);
   const second = planted(t);
@@ -1195,9 +1200,9 @@ test('two sites that each added a weed both hold both weeds once each has synced
   addWeed(first, 'src/a.ts:1');
   addWeed(second, 'src/b.ts:1');
 
-  sync(openSite(first), { attempts: 1 });
-  sync(openSite(second), { attempts: 1 });
-  sync(openSite(first), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
+  sync(openRepository(second), { attempts: 1 });
+  sync(openRepository(first), { attempts: 1 });
 
   assert.deepEqual(
     [wheres(first), wheres(second), git(remote, ['rev-parse', logRef])],

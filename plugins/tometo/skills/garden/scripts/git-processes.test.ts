@@ -9,7 +9,7 @@ import { readStrategies, readStrategyVariable } from './store-git-objects.ts';
 import type { ReadStrategy } from './store-git-objects.ts';
 import { writePendingCensus } from './store-census.ts';
 import { commit, git, repo } from './test-repo.ts';
-import { bareRemote, censusText, planted, sharedPair, siteProcess } from './test-site.ts';
+import { bareRemote, censusText, planted, sharedPair, runGardenProcess } from './test-garden.ts';
 import { addWeed, cliProcess } from './test-weeds.ts';
 
 const startsModule = new URL('test-git-starts.ts', import.meta.url).href;
@@ -50,45 +50,49 @@ function startCounts(
   }
 }
 
-startCounts('open that plants a new site in a repository with no origin', { spawn: 16, reader: 12 }, (t, strategy) => {
-  const dir = repo(t);
-  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
+startCounts(
+  'open that plants a new repository in a repository with no origin',
+  { spawn: 16, reader: 12 },
+  (t, strategy) => {
+    const dir = repo(t);
+    commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
-  return gitStarts(t, (env) => siteProcess(dir, ['open', '--base', 'main'], env).status, strategy);
-});
+    return gitStarts(t, (env) => runGardenProcess(dir, ['open', '--base', 'main'], env).status, strategy);
+  },
+);
 
-startCounts('open on a planted site in a repository with no origin', { spawn: 11, reader: 7 }, (t, strategy) => {
+startCounts('open on a planted repository in a repository with no origin', { spawn: 11, reader: 7 }, (t, strategy) => {
   const dir = planted(t);
 
-  return gitStarts(t, (env) => siteProcess(dir, ['open', '--base', 'main'], env).status, strategy);
+  return gitStarts(t, (env) => runGardenProcess(dir, ['open', '--base', 'main'], env).status, strategy);
 });
 
 startCounts(
-  'open on a planted site whose origin holds its log, pushing nothing,',
+  'open on a planted repository whose origin holds its log, pushing nothing,',
   { spawn: 14, reader: 9 },
   (t, strategy) => {
     const dir = planted(t);
     bareRemote(dir);
-    assert.equal(siteProcess(dir, ['sync']).summary.get('shared'), 'synced');
+    assert.equal(runGardenProcess(dir, ['sync']).summary.get('shared'), 'synced');
 
-    return gitStarts(t, (env) => siteProcess(dir, ['open', '--base', 'main'], env).status, strategy);
+    return gitStarts(t, (env) => runGardenProcess(dir, ['open', '--base', 'main'], env).status, strategy);
   },
 );
 
-startCounts('sync of a site with an event the origin lacks', { spawn: 11, reader: 9 }, (t, strategy) => {
+startCounts('sync of a repository with an event the origin lacks', { spawn: 11, reader: 9 }, (t, strategy) => {
   const dir = planted(t);
   bareRemote(dir);
-  assert.equal(siteProcess(dir, ['sync']).summary.get('shared'), 'synced');
+  assert.equal(runGardenProcess(dir, ['sync']).summary.get('shared'), 'synced');
   assert.equal(
     cliProcess(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']).status,
     0,
   );
 
-  return gitStarts(t, (env) => siteProcess(dir, ['sync'], env).status, strategy);
+  return gitStarts(t, (env) => runGardenProcess(dir, ['sync'], env).status, strategy);
 });
 
 startCounts(
-  'sync of a site whose events the origin lacks while the origin holds events it lacks',
+  'sync of a repository whose events the origin lacks while the origin holds events it lacks',
   { spawn: 12, reader: 10 },
   (t, strategy) => {
     const { first, second } = sharedPair(t);
@@ -96,13 +100,13 @@ startCounts(
       cliProcess(first, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']).status,
       0,
     );
-    assert.equal(siteProcess(first, ['sync']).summary.get('shared'), 'synced');
+    assert.equal(runGardenProcess(first, ['sync']).summary.get('shared'), 'synced');
     assert.equal(
       cliProcess(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:x']).status,
       0,
     );
 
-    return gitStarts(t, (env) => siteProcess(second, ['sync'], env).status, strategy);
+    return gitStarts(t, (env) => runGardenProcess(second, ['sync'], env).status, strategy);
   },
 );
 
@@ -114,7 +118,7 @@ startCounts(
     const sha = git(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
 
-    return gitStarts(t, (env) => siteProcess(dir, ['sync', '--census', sha, '--seeded'], env).status, strategy);
+    return gitStarts(t, (env) => runGardenProcess(dir, ['sync', '--census', sha, '--seeded'], env).status, strategy);
   },
 );
 
@@ -124,11 +128,11 @@ startCounts(
   (t, strategy) => {
     const dir = planted(t);
     bareRemote(dir);
-    assert.equal(siteProcess(dir, ['sync']).summary.get('shared'), 'synced');
+    assert.equal(runGardenProcess(dir, ['sync']).summary.get('shared'), 'synced');
     const sha = git(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
 
-    return gitStarts(t, (env) => siteProcess(dir, ['sync', '--census', sha], env).status, strategy);
+    return gitStarts(t, (env) => runGardenProcess(dir, ['sync', '--census', sha], env).status, strategy);
   },
 );
 
@@ -139,9 +143,9 @@ startCounts(
     const dir = planted(t);
     const sha = git(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
-    assert.equal(siteProcess(dir, ['sync', '--census', sha, '--seeded']).status, 0);
+    assert.equal(runGardenProcess(dir, ['sync', '--census', sha, '--seeded']).status, 0);
 
-    return gitStarts(t, (env) => siteProcess(dir, ['sync', '--census', sha, '--seeded'], env).status, strategy);
+    return gitStarts(t, (env) => runGardenProcess(dir, ['sync', '--census', sha, '--seeded'], env).status, strategy);
   },
 );
 
@@ -155,7 +159,7 @@ startCounts(
 
     return gitStarts(
       t,
-      (env) => siteProcess(dir, ['bed', '--class', 'any-type', '--base', 'main'], env).status,
+      (env) => runGardenProcess(dir, ['bed', '--class', 'any-type', '--base', 'main'], env).status,
       strategy,
     );
   },
@@ -176,7 +180,7 @@ startCounts('claim of a class with an origin and no race', { spawn: 24, reader: 
   const dir = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  assert.equal(siteProcess(dir, ['sync']).summary.get('shared'), 'synced');
+  assert.equal(runGardenProcess(dir, ['sync']).summary.get('shared'), 'synced');
 
   return gitStarts(t, (env) => cliProcess(dir, ['claim', '--class', 'any-type'], env).status, strategy);
 });
@@ -186,7 +190,7 @@ startCounts('close-class --tended with an origin and no shared bed', { spawn: 37
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cliProcess(dir, ['claim', '--class', 'any-type']).status, 0);
-  assert.equal(siteProcess(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  assert.equal(runGardenProcess(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   const tip = commit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), {
     'checks/any-type.mjs': 'export {};\n',
   });
@@ -209,14 +213,14 @@ startCounts(
   (t, strategy) => {
     const dir = planted(t);
     bareRemote(dir);
-    assert.equal(siteProcess(dir, ['sync']).summary.get('shared'), 'synced');
+    assert.equal(runGardenProcess(dir, ['sync']).summary.get('shared'), 'synced');
     const older = git(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, older, censusText(older));
     const sha = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
     git(dir, ['push', '-q', 'origin', 'main']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
 
-    return gitStarts(t, (env) => siteProcess(dir, ['sync', '--census', sha], env).status, strategy);
+    return gitStarts(t, (env) => runGardenProcess(dir, ['sync', '--census', sha], env).status, strategy);
   },
 );
 

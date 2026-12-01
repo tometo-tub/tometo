@@ -15,7 +15,7 @@ import {
   timedOut,
 } from './store-git.ts';
 import { logRef, machinePathTest, readReplica } from './store-log.ts';
-import type { Site } from './store-log.ts';
+import type { Repository } from './store-log.ts';
 
 const fetchedBeds = `${fetchedNamespace}beds/`;
 
@@ -87,10 +87,10 @@ function readBedLog(log: string): { readonly commits: readonly string[]; readonl
   return { commits, added };
 }
 
-function bedStaysLocal(site: Site, tip: string, shared: string | undefined): string | undefined {
+function bedStaysLocal(repository: Repository, tip: string, shared: string | undefined): string | undefined {
   const { commits, added } = readBedLog(
     git(
-      site.path,
+      repository.path,
       [
         'log',
         '-p',
@@ -109,7 +109,7 @@ function bedStaysLocal(site: Site, tip: string, shared: string | undefined): str
       noLazyFetch,
     ),
   );
-  const owned = ownCommits(site.path, tip);
+  const owned = ownCommits(repository.path, tip);
 
   if (owned === undefined) {
     return (
@@ -124,11 +124,11 @@ function bedStaysLocal(site: Site, tip: string, shared: string | undefined): str
     return 'stays local: it would bring origin a commit this repository holds outside the garden';
   }
 
-  return added.some(machinePathTest(site)) ? 'stays local: it holds a path on this machine' : undefined;
+  return added.some(machinePathTest(repository)) ? 'stays local: it holds a path on this machine' : undefined;
 }
 
-function divergedFrom(site: Site, weedClass: string, shared: string): string {
-  return objectIds(site.path, [`${shared}^{commit}`])[0] === undefined
+function divergedFrom(repository: Repository, weedClass: string, shared: string): string {
+  return objectIds(repository.path, [`${shared}^{commit}`])[0] === undefined
     ? `stays local: origin's ${sharedBedRef(weedClass)} is not a commit`
     : `does not descend from origin's bed`;
 }
@@ -150,9 +150,9 @@ export interface MarkedBeds {
   readonly [marked]: BedPlan;
 }
 
-export function planBeds(site: Site, leaving: readonly { readonly path: string }[]): BedPlan {
+export function planBeds(repository: Repository, leaving: readonly { readonly path: string }[]): BedPlan {
   // Stryker disable next-line ArrayDeclaration: equivalent, with no prefix git lists every ref, and only the refs under these three are read from the list
-  const tips = refsUnder(site.path, [bedBranchRefs, fetchedBeds, unpushedBeds]);
+  const tips = refsUnder(repository.path, [bedBranchRefs, fetchedBeds, unpushedBeds]);
   const candidates = [...tips].flatMap(([name, oid]) => {
     const weedClass = name.slice(bedBranchRefs.length);
 
@@ -170,7 +170,7 @@ export function planBeds(site: Site, leaving: readonly { readonly path: string }
     return { pushing: [], diverged: [], landed };
   }
 
-  const { events } = readReplica(site.path, logRef);
+  const { events } = readReplica(repository.path, logRef);
   const leavingPaths = new Set(leaving.map(({ path }) => path));
   const judged = candidates.flatMap((bed) => {
     const close = latestTendedClose(events, bed.weedClass);
@@ -182,13 +182,13 @@ export function planBeds(site: Site, leaving: readonly { readonly path: string }
 
     if (shared === undefined) {
       return leavingPaths.has(eventPath(close.uuid)) || tips.get(unpushedBedRef(bed.weedClass)) === bed.tip
-        ? [{ ...bed, why: bedStaysLocal(site, bed.tip, shared) }]
+        ? [{ ...bed, why: bedStaysLocal(repository, bed.tip, shared) }]
         : [];
     }
 
-    const why = isKnownAncestor(site.path, shared, bed.tip)
-      ? bedStaysLocal(site, bed.tip, shared)
-      : divergedFrom(site, bed.weedClass, shared);
+    const why = isKnownAncestor(repository.path, shared, bed.tip)
+      ? bedStaysLocal(repository, bed.tip, shared)
+      : divergedFrom(repository, bed.weedClass, shared);
 
     return [{ ...bed, why }];
   });
@@ -200,13 +200,13 @@ export function planBeds(site: Site, leaving: readonly { readonly path: string }
   return { pushing, diverged, landed };
 }
 
-export function markUnpushed(site: Site, plan: BedPlan): MarkedBeds {
+export function markUnpushed(repository: Repository, plan: BedPlan): MarkedBeds {
   plan.landed.forEach(({ weedClass, tip }) => {
-    unmarkIfStillAt(site, weedClass, tip);
+    unmarkIfStillAt(repository, weedClass, tip);
   });
 
   if (plan.pushing.length > 0) {
-    git(site.path, ['update-ref', '--stdin'], {
+    git(repository.path, ['update-ref', '--stdin'], {
       input: plan.pushing.map(({ weedClass, tip }) => `update ${unpushedBedRef(weedClass)} ${tip}\n`).join(''),
     });
   }
@@ -214,12 +214,12 @@ export function markUnpushed(site: Site, plan: BedPlan): MarkedBeds {
   return { [marked]: plan };
 }
 
-function unmarkIfStillAt(site: Site, weedClass: string, tip: string): void {
-  gitSucceeds(site.path, ['update-ref', '-d', unpushedBedRef(weedClass), tip]);
+function unmarkIfStillAt(repository: Repository, weedClass: string, tip: string): void {
+  gitSucceeds(repository.path, ['update-ref', '-d', unpushedBedRef(weedClass), tip]);
 }
 
 export function pushBeds(
-  site: Site,
+  repository: Repository,
   { [marked]: { pushing, diverged } }: MarkedBeds,
   { pushUrl, timeoutMs }: { readonly pushUrl: string; readonly timeoutMs: number },
 ): readonly string[] {
@@ -228,7 +228,7 @@ export function pushBeds(
   }
 
   const pushed = networkGit(
-    site,
+    repository,
     [
       'push',
       '--porcelain',
@@ -253,7 +253,7 @@ export function pushBeds(
   outcomes
     .filter(({ why }) => why === undefined)
     .forEach(({ weedClass, tip }) => {
-      unmarkIfStillAt(site, weedClass, tip);
+      unmarkIfStillAt(repository, weedClass, tip);
     });
 
   return [

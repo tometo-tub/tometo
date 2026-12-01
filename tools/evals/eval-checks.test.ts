@@ -127,7 +127,7 @@ test('census-taken passes on a census.ts --rev that exited 0 and fails when each
 
   assert.deepEqual(
     [
-      run('census-taken', [{ ...census, isError: true, result: 'Exit code 2\nno site' }]),
+      run('census-taken', [{ ...census, isError: true, result: 'Exit code 2\nno repository' }]),
       run('census-taken', [census]),
     ],
     [
@@ -154,12 +154,12 @@ test('tend-closed passes on a close-class that printed closed and fails when non
 });
 
 test('garden-commands counts a script call chained, piped or redirected outside its quoted arguments as outside', () => {
-  const site = 'node "D:/plugin/skills/garden/scripts/site.ts" open';
+  const opened = 'node "D:/plugin/skills/garden/scripts/garden.ts" open';
   const calls = [
     weeds("decline --class c --where a.ts --reason 'a | b; c > d' --census abc --read t"),
-    call('Bash', { command: `cd D:/sample && ${site}` }),
-    call('Bash', { command: `${site} | head` }),
-    call('Bash', { command: `${site} 2> err.txt` }),
+    call('Bash', { command: `cd D:/sample && ${opened}` }),
+    call('Bash', { command: `${opened} | head` }),
+    call('Bash', { command: `${opened} 2> err.txt` }),
   ];
 
   assert.deepEqual(run('garden-commands', calls), {
@@ -169,6 +169,15 @@ test('garden-commands counts a script call chained, piped or redirected outside 
       .map((outside) => `Bash ${JSON.stringify(outside.input)}`)
       .join('; ')}`,
   });
+});
+
+test('garden-commands counts garden.ts, and the site.ts of an older plugin text, as in the tick', () => {
+  const calls = [
+    call('Bash', { command: 'node "D:/plugin/skills/garden/scripts/garden.ts" open' }),
+    call('Bash', { command: 'node "D:/plugin/skills/garden/scripts/site.ts" open' }),
+  ];
+
+  assert.deepEqual(run('garden-commands', calls), { passed: true, evidence: '0 outside the tick: ' });
 });
 
 test('garden-commands counts a git log -S whose single-quoted text holds a backtick or ${ as in the tick', () => {

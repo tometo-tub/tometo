@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { censusAt, revisionNamed, run } from './census.ts';
 import type { PatternSet } from './census.ts';
 import { gitEnv, inRun } from './store-git.ts';
-import { openSite } from './store-log.ts';
+import { openRepository } from './store-log.ts';
 import type { Census } from './store-census.ts';
 import { sync } from './store-sync.ts';
 import { capturingIo, now, scriptRun, summaryOf } from './test-repo.ts';
@@ -61,14 +61,14 @@ export async function takeAndRecord(dir: string, args: readonly string[] = []): 
   assert.equal(result.status, 0, result.stderr);
   const sha = summaryOf(result.stdout).get('sha');
   assert.equal(typeof sha, 'string');
-  sync(openSite(dir), { attempts: 1, census: String(sha) });
+  sync(openRepository(dir), { attempts: 1, census: String(sha) });
 
   return result;
 }
 
 export const todoPatterns = `${JSON.stringify({ patterns: [{ id: 'todo', regex: 'TODO' }] })}\n`;
 
-export function writeSitePatterns(garden: string, text = todoPatterns): void {
+export function writeRepositoryPatterns(garden: string, text = todoPatterns): void {
   mkdirSync(join(garden, '.tometo'), { recursive: true });
   writeFileSync(join(garden, '.tometo', 'patterns.json'), text);
 }

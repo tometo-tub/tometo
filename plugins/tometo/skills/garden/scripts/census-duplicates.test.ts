@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { diffDuplicates } from './census.ts';
 import { census, censusOf, set, takeAndRecord, takeCensusInRun } from './test-census.ts';
 import { commit, now, repo, summaryOf } from './test-repo.ts';
-import { censusText, planted, writeCensusText } from './test-site.ts';
+import { censusText, planted, writeCensusText } from './test-garden.ts';
 
 test('a function defined in two files is reported as a duplicate with both paths', async (t) => {
   const dir = repo(t);

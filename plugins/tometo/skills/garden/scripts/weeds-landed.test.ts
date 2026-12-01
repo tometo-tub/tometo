@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { commit, repo } from './test-repo.ts';
-import { site, writeCensus } from './test-site.ts';
+import { runGarden, writeCensus } from './test-garden.ts';
 import { cli, eslintConfig, tendedBed } from './test-weeds.ts';
 import { parseEvent, weedId } from './log.ts';
 import type { TendedClose } from './log.ts';
@@ -155,7 +155,7 @@ test('a bed tended a second time, with the base merged in, is on the base once i
   const { dir, bed } = tendedBed(t, check);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
-  assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   const fix = { 'src/b.ts': 'export const b: number = 1;\n' };
   const tip = commit(bed, fix);
   cli(dir, ['claim', '--class', 'any-type']);

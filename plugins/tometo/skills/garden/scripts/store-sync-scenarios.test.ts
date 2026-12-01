@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { replay, weedId } from './log.ts';
 import type { GardenEvent } from './log.ts';
-import { openSite, readLog } from './store-log.ts';
+import { openRepository, readLog } from './store-log.ts';
 import { sync } from './store-sync.ts';
 import { now } from './test-repo.ts';
-import { configEnv, sharedPair } from './test-site.ts';
+import { configEnv, sharedPair } from './test-garden.ts';
 import { cli, tendedBy } from './test-weeds.ts';
 
 const weed = { class: 'any-type', where: 'src/a.ts:1', source: 'census:x' } as const;
@@ -47,7 +47,7 @@ function status(events: readonly GardenEvent[], weedOf: string): string {
   return found.weed.regrownAfter === null ? 'added' : 'regrown';
 }
 
-interface Sites {
+interface Clones {
   readonly a: string;
   readonly b: string;
   readonly share: () => void;
@@ -55,12 +55,12 @@ interface Sites {
 
 const scenarios: readonly {
   readonly name: string;
-  readonly act: (sites: Sites) => void;
+  readonly act: (clones: Clones) => void;
   readonly weedOf: string;
   readonly expected: string;
 }[] = [
   {
-    name: 'the same weed found by both sites at once is one open weed',
+    name: 'the same weed found by both clones at once is one open weed',
     act: ({ a, b }) => {
       add(a, weed);
       add(b, weed);
@@ -134,17 +134,17 @@ const scenarios: readonly {
 ];
 
 for (const scenario of scenarios) {
-  test(`two sites that share one origin replay as one writer: ${scenario.name}`, (t) => {
+  test(`two clones that share one origin replay as one writer: ${scenario.name}`, (t) => {
     const { first, second } = sharedPair(t);
     const share = (): void => {
       [first, second, first].forEach((dir) => {
-        assert.equal(sync(openSite(dir), { attempts: 1 }).state, 'synced');
+        assert.equal(sync(openRepository(dir), { attempts: 1 }).state, 'synced');
       });
     };
     scenario.act({ a: first, b: second, share });
     const union = [
       ...new Map(
-        [first, second].flatMap((dir) => readLog(openSite(dir)).events).map((event) => [event.uuid, event]),
+        [first, second].flatMap((dir) => readLog(openRepository(dir)).events).map((event) => [event.uuid, event]),
       ).values(),
     ];
 
@@ -152,8 +152,8 @@ for (const scenario of scenarios) {
 
     assert.deepEqual(
       [
-        status(readLog(openSite(first)).events, scenario.weedOf),
-        status(readLog(openSite(second)).events, scenario.weedOf),
+        status(readLog(openRepository(first)).events, scenario.weedOf),
+        status(readLog(openRepository(second)).events, scenario.weedOf),
         status(union, scenario.weedOf),
       ],
       [scenario.expected, scenario.expected, scenario.expected],

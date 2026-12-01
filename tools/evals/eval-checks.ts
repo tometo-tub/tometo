@@ -36,7 +36,7 @@ interface ScriptRun {
 }
 
 function scriptRun(call: ToolCall): ScriptRun | undefined {
-  const match = /scripts[\\/](site|census|weeds|diffs)\.ts"?\s+(\S+)(.*)$/s.exec(command(call) ?? '');
+  const match = /scripts[\\/](garden|site|census|weeds|diffs)\.ts"?\s+(\S+)(.*)$/s.exec(command(call) ?? '');
 
   return match ? { script: match[1] ?? '', subcommand: match[2] ?? '', args: match[3] ?? '' } : undefined;
 }

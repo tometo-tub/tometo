@@ -18,7 +18,7 @@ import { writeToLogByHand } from './test-log.ts';
 import { commit, git, init, repo, startedCommands, startedGits } from './test-repo.ts';
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
-import { bareRemote, planted, sharedPair, site } from './test-site.ts';
+import { bareRemote, planted, sharedPair, runGarden } from './test-garden.ts';
 import { cli } from './test-weeds.ts';
 
 function claimAnyType(dir: string): void {
@@ -42,7 +42,7 @@ test('bed names what its sync left out, as open and sync do', (t) => {
   git(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
   git(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual([result.status, /refs\/tometo\/census on origin is not a census/.test(result.stderr)], [0, true]);
 });
@@ -52,7 +52,7 @@ test('bed makes a worktree on tometo/<class> from the base as the repository has
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   const main = git(dir, ['rev-parse', 'main']);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   const reported = result.summary.get('bed');
@@ -70,7 +70,7 @@ test('bed with no shared bed makes the new bed at the base and starts no merge',
   const dir = claimed(t);
   const started = startedCommands(t);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
@@ -81,13 +81,13 @@ test('bed with no shared bed makes the new bed at the base and starts no merge',
 
 test('bed on an existing bed takes what the base gained since, keeps its work, and starts from the base', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/a.ts': 'export const a: number = 1;\n' });
   const gained = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('created'), false);
@@ -99,13 +99,13 @@ test('bed on an existing bed takes what the base gained since, keeps its work, a
 
 test('bed refuses a base that conflicts with the bed, names the bed, and leaves the bed as it was', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/a.ts': 'export const a: number = 1;\n' });
   commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type/);
@@ -115,13 +115,13 @@ test('bed refuses a base that conflicts with the bed, names the bed, and leaves 
 
 test('bed refuses a base that would overwrite uncommitted work in the bed, names the bed, and keeps the work', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   writeFileSync(join(bed, 'src', 'a.ts'), 'export const a: number = 1;\n');
   commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type/);
@@ -130,32 +130,32 @@ test('bed refuses a base that would overwrite uncommitted work in the bed, names
 
 test('bed whose merge git refuses over an untracked file names git reason, not a merge to finish by hand', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   writeFileSync(join(bed, 'src', 'b.ts'), 'export const b = 99;\n');
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(
     again.stderr,
-    /^site: main does not merge into .*worktrees[\\/]tometo-any-type: error: The following untracked working tree files would be overwritten by merge:\n$/,
+    /^garden: main does not merge into .*worktrees[\\/]tometo-any-type: error: The following untracked working tree files would be overwritten by merge:\n$/,
   );
   assert.equal(readFileSync(join(bed, 'src', 'b.ts'), 'utf8'), 'export const b = 99;\n');
 });
 
 test('bed leaves a merge someone started in the bed alone, and names the bed', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   commit(bed, { 'src/a.ts': 'export const a: number = 1;\n' });
   const gained = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   git(bed, ['merge', '--no-commit', '--no-ff', gained]);
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type/);
@@ -164,13 +164,13 @@ test('bed leaves a merge someone started in the bed alone, and names the bed', (
 
 test('bed on a bed whose folder is gone brings the folder back with the branch work', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   commit(bed, { 'src/kept.ts': 'export const kept = 1;\n' });
   rmSync(bed, { recursive: true, force: true });
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('created'), false);
@@ -179,14 +179,14 @@ test('bed on a bed whose folder is gone brings the folder back with the branch w
 
 test("bed that brings a gone bed back keeps the user's own worktree whose folder is gone too", (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const usb = join(dirname(dir), 'on-a-usb-stick');
   git(dir, ['worktree', 'add', '-q', '-b', 'mine', usb]);
   rmSync(usb, { recursive: true, force: true });
   rmSync(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { recursive: true, force: true });
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.match(git(dir, ['worktree', 'list', '--porcelain']), /^branch refs\/heads\/mine$/m);
@@ -194,13 +194,13 @@ test("bed that brings a gone bed back keeps the user's own worktree whose folder
 
 test('bed refuses a folder at the bed path that is no longer the worktree of its branch, and names it', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   git(dir, ['worktree', 'remove', '--force', bed]);
   mkdirSync(bed);
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
@@ -208,13 +208,13 @@ test('bed refuses a folder at the bed path that is no longer the worktree of its
 
 test('bed refuses a file at the path of an existing bed, and names it', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   git(dir, ['worktree', 'remove', '--force', bed]);
   writeFileSync(bed, 'not a folder\n');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
@@ -222,13 +222,13 @@ test('bed refuses a file at the path of an existing bed, and names it', (t) => {
 
 test('bed refuses a link whose target is gone at the path of an existing bed, and names it', (t) => {
   const dir = claimed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   git(dir, ['worktree', 'remove', '--force', bed]);
   symlinkSync(join(dir, 'gone'), bed, 'junction');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
@@ -240,7 +240,7 @@ test('bed refuses a link at the bed path whose target is gone, before it makes t
   mkdirSync(dirname(bed), { recursive: true });
   symlinkSync(join(dir, 'gone'), bed, 'junction');
 
-  const made = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(made.status, 2);
   assert.match(made.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
@@ -253,7 +253,7 @@ test('bed refuses a folder at the bed path before it makes the branch, and names
   mkdirSync(bed, { recursive: true });
   writeFileSync(join(bed, 'notes.txt'), 'left here\n');
 
-  const made = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(made.status, 2);
   assert.match(made.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
@@ -263,7 +263,7 @@ test('bed refuses a folder at the bed path before it makes the branch, and names
 test('bed refuses a class that is not a kebab-case class id and makes no bed', (t) => {
   const dir = planted(t);
 
-  const result = site(dir, ['bed', '--class', 'nested/any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'nested/any-type', '--base', 'main']);
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /--class/);
@@ -276,7 +276,7 @@ test('bed in a repository with no user.name and user.email exits 1, names both, 
   git(dir, ['config', '--unset', 'user.name']);
   git(dir, ['config', '--unset', 'user.email']);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /user\.name and user\.email/);
@@ -289,13 +289,13 @@ test('bed refuses while only the committer would get an identity git makes up, a
   git(dir, ['config', '--unset', 'user.email']);
   const env = { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com' };
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main'], env);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main'], env);
 
   assert.deepEqual(
     [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
     [
       1,
-      'site: bed: set user.name and user.email first (git config user.email <address>): ' +
+      'garden: bed: set user.name and user.email first (git config user.email <address>): ' +
         "git would make the bed's commits an identity from this machine's login and host name\n",
       '',
     ],
@@ -307,7 +307,10 @@ test('open and bed ask git about ignore rules, the exclude file and the identity
   writeFileSync(join(dir, '.git', 'info', 'exclude'), '');
   const started = startedGits(t);
 
-  const results = [site(dir, ['open', '--base', 'main']), site(dir, ['bed', '--class', 'any-type', '--base', 'main'])];
+  const results = [
+    runGarden(dir, ['open', '--base', 'main']),
+    runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']),
+  ];
 
   assert.deepEqual(
     results.map(({ status }) => status),
@@ -331,10 +334,10 @@ test('bed before open says to run open first, before anything about the identity
   git(dir, ['config', '--unset', 'user.name']);
   git(dir, ['config', '--unset', 'user.email']);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
-    [result.status, /^site: no garden in .*; run site\.ts open first\n$/.test(result.stderr)],
+    [result.status, /^garden: no garden in .*; run garden\.ts open first\n$/.test(result.stderr)],
     [2, true],
     result.stderr,
   );
@@ -343,7 +346,7 @@ test('bed before open says to run open first, before anything about the identity
 test('bed with a base that names no commit exits 2 and names the base', (t) => {
   const dir = claimed(t);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'no-such-branch']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'no-such-branch']);
 
   assert.deepEqual(
     [result.status, result.stderr.includes('the base no-such-branch names no commit in the repository')],
@@ -355,7 +358,7 @@ test('bed with a base that names no commit exits 2 and names the base', (t) => {
 test('bed for a class this clone holds no claim of exits 1, names weeds claim, and makes no branch or worktree', (t) => {
   const dir = planted(t);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
     [
@@ -364,7 +367,7 @@ test('bed for a class this clone holds no claim of exits 1, names weeds claim, a
       git(dir, ['branch', '--list', 'tometo/*']),
       existsSync(join(dir, '.claude', 'worktrees')),
     ],
-    [1, 'site: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', '', false],
+    [1, 'garden: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', '', false],
   );
 });
 
@@ -376,24 +379,24 @@ test('bed for a class another writer holds exits 1 and names the holder', (t) =>
   const held = { op: 'claim', uuid, clock: 9, at: at.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
   writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until }));
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
     [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
-    [1, `site: bed: any-type is claimed by Bea until ${until}\n`, ''],
+    [1, `garden: bed: any-type is claimed by Bea until ${until}\n`, ''],
   );
 });
 
-test("bed after this site's claim expired exits 1 and makes no branch", (t) => {
+test("bed after this repository's claim expired exits 1 and makes no branch", (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, new Date('2026-01-01T00:00:00.000Z')).status, 0);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
     [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
-    [1, 'site: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', ''],
+    [1, 'garden: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', ''],
   );
 });
 
@@ -401,12 +404,12 @@ test('bed whose pre-sync is offline exits 1, names the state, and makes no branc
   const dir = claimed(t);
   git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /^site: bed: cannot check the claim of any-type: offline \(fatal: '.*missing\.git' does not appear to be a git repository\)\n$/,
+    /^garden: bed: cannot check the claim of any-type: offline \(fatal: '.*missing\.git' does not appear to be a git repository\)\n$/,
   );
   assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
 });
@@ -415,7 +418,7 @@ test('bed right after a pre-sync that shared a claim made while the garden was l
   const dir = claimed(t);
   const remote = bareRemote(dir);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(git(remote, ['rev-parse', logRef]), git(dir, ['rev-parse', logRef]));
@@ -448,7 +451,7 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
   const gained = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
@@ -459,10 +462,10 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
 
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
   const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
-  assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['rev-parse', 'HEAD']), later);
@@ -470,12 +473,12 @@ test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
 
 test('bed with a local bed and a shared bed that both moved merges the shared bed in', (t) => {
   const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
-  assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/d.ts': 'export const d = 4;\n' });
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
@@ -486,17 +489,17 @@ test('bed with a local bed and a shared bed that both moved merges the shared be
 
 test('bed whose shared bed conflicts with the local bed exits 2, names the bed, and leaves it as it was', (t) => {
   const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
-  assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/c.ts': 'export const c = 4;\n' });
   share({ 'src/c.ts': 'export const c = 3;\n' });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 2);
   assert.match(
     result.stderr,
-    /^site: origin's tometo\/any-type does not merge into .*worktrees[\\/]tometo-any-type cleanly/,
+    /^garden: origin's tometo\/any-type does not merge into .*worktrees[\\/]tometo-any-type cleanly/,
   );
   assert.deepEqual(
     [git(bed, ['rev-parse', 'HEAD']), git(bed, ['status', '--porcelain', '--untracked-files=no'])],
@@ -508,10 +511,10 @@ test('bed whose shared bed conflicts with the base and no local branch exits 2 a
   const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /^site: main does not merge into .*worktrees[\\/]tometo-any-type cleanly/);
+  assert.match(result.stderr, /^garden: main does not merge into .*worktrees[\\/]tometo-any-type cleanly/);
   assert.deepEqual(
     [
       git(dir, ['rev-parse', 'tometo/any-type']),
@@ -524,7 +527,7 @@ test('bed whose shared bed conflicts with the base and no local branch exits 2 a
 test('bed needs no dependencies when the base has no package.json', (t) => {
   const dir = claimed(t);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'none');
@@ -541,7 +544,7 @@ function installed(t: TestContext, lockfile = 'package-lock.json'): string {
     [lockfile]: 'lockfileVersion: 3\n',
   });
   mkdirSync(join(dir, 'node_modules'));
-  const opened = site(dir, ['open', '--base', 'main']);
+  const opened = runGarden(dir, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
   claimAnyType(dir);
 
@@ -559,7 +562,7 @@ test('bed links the checkout node_modules when the bed has the same lockfile', (
   const dir = installed(t);
   writeFileSync(join(dir, 'node_modules', 'marker.txt'), 'installed\n');
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'linked');
@@ -571,7 +574,7 @@ test('bed links the checkout node_modules when the bed has the same lockfile', (
 test('bed names no install command for a bed linked to the checkout install', (t) => {
   const dir = installed(t);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'linked');
@@ -581,7 +584,7 @@ test('bed names no install command for a bed linked to the checkout install', (t
 test('bed of an npm repository prints how to run a package script and a tool there, and the way back', (t) => {
   const dir = installed(t);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   const bed = bedOf(result.summary);
 
   assert.deepEqual(
@@ -597,7 +600,7 @@ test('bed of an npm repository prints how to run a package script and a tool the
 test('bed of a pnpm or yarn repository prints the forms of that package manager', (t) => {
   const forms = ['pnpm-lock.yaml', 'yarn.lock'].map((lockfile) => {
     const dir = installed(t, lockfile);
-    const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+    const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
     const bed = bedOf(result.summary);
 
     return [result.summary.get('run'), result.summary.get('tool')].map((form) =>
@@ -614,7 +617,7 @@ test('bed of a pnpm or yarn repository prints the forms of that package manager'
 test('bed links the checkout node_modules when the bed has the same pnpm lockfile', (t) => {
   const dir = installed(t, 'pnpm-lock.yaml');
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'linked');
@@ -625,7 +628,7 @@ test('bed links the checkout node_modules when the bed has the same pnpm lockfil
 test('bed links the checkout node_modules when the bed has the same yarn lockfile', (t) => {
   const dir = installed(t, 'yarn.lock');
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'linked');
@@ -641,11 +644,11 @@ test('bed names the package.json that is not valid JSON, with its bed path', (t)
     'package-lock.json': 'lockfileVersion: 3\n',
   });
   mkdirSync(join(dir, 'node_modules'));
-  const opened = site(dir, ['open', '--base', 'main']);
+  const opened = runGarden(dir, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
   claimAnyType(dir);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /worktrees[\\/]tometo-any-type[\\/]package\.json/);
@@ -653,10 +656,10 @@ test('bed names the package.json that is not valid JSON, with its bed path', (t)
 
 test('bed on an existing linked bed reports it linked', (t) => {
   const dir = installed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'linked');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('created'), false);
@@ -665,7 +668,7 @@ test('bed on an existing linked bed reports it linked', (t) => {
 
 test('bed keeps the link of an existing linked bed while it still could link it', (t) => {
   const dir = installed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'linked');
   const own = join(dirname(dir), 'own-node_modules');
   mkdirSync(own);
@@ -673,7 +676,7 @@ test('bed keeps the link of an existing linked bed while it still could link it'
   rmSync(linked);
   symlinkSync(own, linked, 'junction');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('deps'), 'linked');
@@ -682,13 +685,13 @@ test('bed keeps the link of an existing linked bed while it still could link it'
 
 test('bed unlinks a linked bed whose lockfile the base changed, asks for an install, and keeps the checkout install', (t) => {
   const dir = installed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'linked');
   commit(dir, { 'package-lock.json': 'lockfileVersion: 3\n# a new dependency\n' });
   git(dir, ['checkout', '-q', 'HEAD~1']);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('deps'), 'install');
@@ -698,12 +701,12 @@ test('bed unlinks a linked bed whose lockfile the base changed, asks for an inst
 
 test('bed unlinks a linked bed whose base came to declare workspaces, and asks for an install', (t) => {
   const dir = installed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'linked');
   commit(dir, { 'package.json': '{ "name": "x", "workspaces": ["packages/*"] }\n' });
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
     [again.status, again.summary.get('deps'), lstatSync(join(bed, 'node_modules'), { throwIfNoEntry: false })],
@@ -715,13 +718,13 @@ test('bed unlinks a linked bed whose base came to declare workspaces, and asks f
 
 test('bed unlinks a linked bed whose base dropped its package.json, and says it needs no install', (t) => {
   const dir = installed(t);
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'linked');
   rmSync(join(dir, 'package.json'));
   commit(dir, {});
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
     [again.status, again.summary.get('deps'), lstatSync(join(bed, 'node_modules'), { throwIfNoEntry: false })],
@@ -734,10 +737,10 @@ test('bed unlinks a linked bed whose base dropped its package.json, and says it 
 test('bed on an existing bed that was never installed asks for the install again', (t) => {
   const dir = installed(t);
   writeFileSync(join(dir, 'package-lock.json'), '{ "lockfileVersion": 3, "packages": {} }\n');
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'install');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('created'), false);
@@ -747,9 +750,9 @@ test('bed on an existing bed that was never installed asks for the install again
 test('bed on an existing bed that was never installed names the install command again', (t) => {
   const dir = installed(t);
   writeFileSync(join(dir, 'package-lock.json'), '{ "lockfileVersion": 3, "packages": {} }\n');
-  site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('created'), false);
@@ -759,13 +762,13 @@ test('bed on an existing bed that was never installed names the install command 
 test('bed asks for an install, and links nothing, when the bed lockfile is a link to the checkout lockfile', (t) => {
   const dir = installed(t);
   writeFileSync(join(dir, 'package-lock.json'), '{ "lockfileVersion": 3, "packages": {} }\n');
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'install');
   const bedLockfile = join(dir, '.claude', 'worktrees', 'tometo-any-type', 'package-lock.json');
   rmSync(bedLockfile);
   symlinkSync(join(dir, 'package-lock.json'), bedLockfile, 'file');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('deps'), 'install');
@@ -774,14 +777,14 @@ test('bed asks for an install, and links nothing, when the bed lockfile is a lin
 test('bed asks for an install, and reads nothing through it, when the bed package.json is a link', (t) => {
   const dir = installed(t);
   writeFileSync(join(dir, 'package-lock.json'), '{ "lockfileVersion": 3, "packages": {} }\n');
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'install');
   const bed = bedOf(first.summary);
   writeFileSync(join(bed, 'package-lock.json'), readFileSync(join(dir, 'package-lock.json')));
   rmSync(join(bed, 'package.json'));
   symlinkSync(join(dir, 'package.json'), join(bed, 'package.json'), 'file');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('deps'), 'install');
@@ -790,11 +793,11 @@ test('bed asks for an install, and reads nothing through it, when the bed packag
 test('bed on an existing bed with its own install reports it installed, not linked', (t) => {
   const dir = installed(t);
   writeFileSync(join(dir, 'package-lock.json'), '{ "lockfileVersion": 3, "packages": {} }\n');
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'install');
   mkdirSync(join(dir, '.claude', 'worktrees', 'tometo-any-type', 'node_modules'));
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('deps'), 'installed');
@@ -803,11 +806,11 @@ test('bed on an existing bed with its own install reports it installed, not link
 test('bed on an existing bed with a Plug and Play install reports it installed', (t) => {
   const dir = installed(t, 'yarn.lock');
   writeFileSync(join(dir, 'yarn.lock'), '__metadata:\n  version: 8\n');
-  const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'install');
   writeFileSync(join(dir, '.claude', 'worktrees', 'tometo-any-type', '.pnp.cjs'), '');
 
-  const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.summary.get('deps'), 'installed');
@@ -817,7 +820,7 @@ test('bed asks for an install, and links nothing, when the checkout installed fr
   const dir = installed(t);
   writeFileSync(join(dir, 'package-lock.json'), '{ "lockfileVersion": 3, "packages": {} }\n');
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'install');
@@ -828,7 +831,7 @@ test('bed asks for an install, and links nothing, when the checkout has no node_
   const dir = installed(t);
   rmSync(join(dir, 'node_modules'), { recursive: true });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'install');
@@ -840,7 +843,7 @@ test('bed names the npm command that installs the bed from its npm lockfile', (t
   const dir = installed(t);
   rmSync(join(dir, 'node_modules'), { recursive: true });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'install');
@@ -855,10 +858,10 @@ test('bed quotes the bed path in the install command so a shell expands nothing 
   const dir = join(parent, "it's $HOME `x`");
   init(dir);
   commit(dir, { 'package.json': '{ "name": "x" }\n', 'package-lock.json': 'lockfileVersion: 3\n' });
-  assert.equal(site(dir, ['open', '--base', 'main']).status, 0);
+  assert.equal(runGarden(dir, ['open', '--base', 'main']).status, 0);
   claimAnyType(dir);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   const bed = bedOf(result.summary);
@@ -869,7 +872,7 @@ test('bed names the pnpm command that installs the bed from its pnpm lockfile', 
   const dir = installed(t, 'pnpm-lock.yaml');
   rmSync(join(dir, 'node_modules'), { recursive: true });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('install'), `pnpm -C '${bedOf(result.summary)}' install --frozen-lockfile`);
@@ -879,7 +882,7 @@ test('bed names the yarn command that installs the bed from its yarn lockfile wi
   const dir = installed(t, 'yarn.lock');
   rmSync(join(dir, 'node_modules'), { recursive: true });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('install'), `yarn --cwd '${bedOf(result.summary)}' install --frozen-lockfile`);
@@ -889,7 +892,7 @@ test('bed asks for an install, and links nothing, when package.json declares wor
   const dir = installed(t);
   commit(dir, { 'package.json': '{ "name": "x", "workspaces": ["packages/*"] }\n' });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'install');
@@ -901,7 +904,7 @@ test('bed asks for an install, and links nothing, in a pnpm workspace', (t) => {
   const dir = installed(t, 'pnpm-lock.yaml');
   commit(dir, { 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'install');
@@ -909,14 +912,14 @@ test('bed asks for an install, and links nothing, in a pnpm workspace', (t) => {
   assert.throws(() => lstatSync(linked), { code: 'ENOENT' });
 });
 
-test('bed before the site exists says to open it first and makes nothing', (t) => {
+test('bed before the repository exists says to open it first and makes nothing', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /site\.ts open/);
+  assert.match(result.stderr, /garden\.ts open/);
   assert.equal(git(dir, ['for-each-ref', 'refs/tometo', 'refs/heads/tometo']), '');
 });
 
@@ -925,11 +928,11 @@ test('bed asks for an install when only the checkout has a lockfile', (t) => {
   commit(dir, { '.gitignore': 'node_modules/\npackage-lock.json\n', 'package.json': '{ "name": "x" }\n' });
   writeFileSync(join(dir, 'package-lock.json'), '{ "lockfileVersion": 3 }\n');
   mkdirSync(join(dir, 'node_modules'));
-  const opened = site(dir, ['open', '--base', 'main']);
+  const opened = runGarden(dir, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
   claimAnyType(dir);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'install');
@@ -938,11 +941,11 @@ test('bed asks for an install when only the checkout has a lockfile', (t) => {
 test('bed names npm install, not npm ci, for a bed without a lockfile', (t) => {
   const dir = repo(t);
   commit(dir, { 'package.json': '{ "name": "x" }\n' });
-  const opened = site(dir, ['open', '--base', 'main']);
+  const opened = runGarden(dir, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
   claimAnyType(dir);
 
-  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('install'), `npm --prefix '${bedOf(result.summary)}' install`);
@@ -952,7 +955,7 @@ test('bed refuses a base that git would read as an option and runs nothing it na
   const dir = planted(t);
   const marker = join(dirname(dir), 'injected').replaceAll('\\', '/');
 
-  const result = site(dir, ['bed', '--class', 'any-type', `--base=--upload-pack=touch '${marker}'`]);
+  const result = runGarden(dir, ['bed', '--class', 'any-type', `--base=--upload-pack=touch '${marker}'`]);
 
   assert.equal(existsSync(marker), false);
   assert.equal(result.status, 2);

@@ -1,6 +1,6 @@
 # Seed pass
 
-Run on every tick until a seed pass is recorded, in this clone or another (`site.ts open` reports `seeded: false`).
+Run on every tick until a seed pass is recorded, in this clone or another (`garden.ts open` reports `seeded: false`).
 The census records every current hit as its starting count, so nothing in it is "new"; the seed pass queues what the
 repository already shows instead, so the first tend pass has evidence to work from. Read `weeds.md`, in the same
 folder as this file, first. Queue with the tick's step 4 command, and stay in the repository's working directory

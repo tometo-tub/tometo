@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { bedBranch, bedFolder } from './garden-names.ts';
 import { weedId } from './log.ts';
-import { openSite } from './store-log.ts';
+import { openRepository } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { capturingIo, commit, git, now, scriptRun } from './test-repo.ts';
 import type { ScriptRun } from './test-repo.ts';
-import { censusText, planted, writeCensus, writeCensusText } from './test-site.ts';
+import { censusText, planted, writeCensus, writeCensusText } from './test-garden.ts';
 import { run } from './weeds.ts';
 import type { SyncSeams } from './weeds.ts';
 
@@ -73,7 +73,7 @@ export function bedFromMain(garden: string, weedClass: string): string {
 
 // A bed of the class that commits `check` on the checkout's main, named as --tended takes it.
 export function tendedBy(dir: string, weedClass: string, check: Readonly<Record<string, string>>): string {
-  const tip = commit(bedFromMain(openSite(dir).path, weedClass), check);
+  const tip = commit(bedFromMain(openRepository(dir).path, weedClass), check);
 
   return `bed/${weedClass}@${tip.slice(0, 7)}`;
 }

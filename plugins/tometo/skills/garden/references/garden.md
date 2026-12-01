@@ -8,7 +8,7 @@ write refs and objects with git plumbing only. Other agents may be working in th
 garden's refs are out of their way, and the `tometo` prefix names everything the garden adds that they can see.
 
 ```text
-<repo>/                                    the repository's main checkout (the `site` the scripts print)
+<repo>/                                    the repository's main checkout (the `checkout` the scripts print)
   refs/tometo/log                          (git ref) the weeds queue (scripts/weeds.ts): its commits hold garden.json
                                            and one file per event
   refs/tometo/census                       (git ref) the garden's census (scripts/census.ts): one commit holding
@@ -31,7 +31,7 @@ each. A tended close shares its bed on `origin` as `refs/tometo/beds/<class>`. A
 `tometo/<class>`, or, in another clone, `git fetch origin refs/tometo/beds/<class>` and its `FETCH_HEAD`, the way the
 repository lands work.
 
-A sync shares two refs, the garden log and the census: `site.ts open` and `site.ts sync` fetch `origin`'s
+A sync shares two refs, the garden log and the census: `garden.ts open` and `garden.ts sync` fetch `origin`'s
 `refs/tometo/log` and `refs/tometo/census` into `refs/tometo-local/shared/`, merge the log with this clone's own log,
 settle the census (below), and push both back to `origin` in one atomic push. The fetch writes no `FETCH_HEAD` and
 fetches no tags, so a garden sync leaves nothing for the user's next `git merge FETCH_HEAD` or `git pull`, and the
@@ -42,7 +42,7 @@ an `origin` whose URL holds a password keeps the garden local, as does any `orig
 as `git remote get-url` refuses them. `git config tometo.share false` keeps the garden local. Events are never edited
 or deleted, so the merge is the union of both logs' event files: the commit takes this clone's log and adds the shared
 log's files. A file both logs hold with different content keeps the shared content and is reported as a conflict; a
-shared file that is not an event file (`events/<xx>/<uuid>.json`) or `garden.json` is not copied, and `site.ts sync`
+shared file that is not an event file (`events/<xx>/<uuid>.json`) or `garden.json` is not copied, and `garden.ts sync`
 names it on stderr. A shared log in a format other than this version's stops the sync with exit 2, naming both
 formats; one that is not a commit holding `garden.json` stops it with exit 2 too, saying to delete or fix it on
 `origin`. Because every clone holds the whole log, a clone made again, or one whose remote ref was deleted, gets the
@@ -66,8 +66,8 @@ checkout's path in it, spelled as the event check below reads them; merges and f
 ref deleted on `origin` after a sync saw it there (in its push report or a later fetch) stays deleted.
 
 A census is shared only while a branch fetched from `origin` (`refs/remotes/origin/*`) holds its base commit.
-Otherwise it stays here, and `site.ts` says so on stderr; a later sync, once that commit is pushed and fetched, shares
-it. A `refs/tometo/census` that is not a census is never shared: it stays here, and `site.ts` says so on stderr with the
+Otherwise it stays here, and `garden.ts` says so on stderr; a later sync, once that commit is pushed and fetched, shares
+it. A `refs/tometo/census` that is not a census is never shared: it stays here, and `garden.ts` says so on stderr with the
 command that deletes it, after which the next tick records a new census.
 
 The garden log's and the census's commits are authored and committed as `tometo <>`, with no one's name or address,
@@ -90,9 +90,9 @@ copy kept. `origin` is what every machine and every CI run share.
 
 Claims decide who tends a class. A sync that shares a claim of this writer's checks it against `origin`'s log: when
 another writer's claim of the class came first, it gives the claim back with a release, pushed in the same sync; a
-`site.ts` command's sync (`open`, `sync` or `bed`) names the class and the holder on stderr. `weeds.ts claim` prints
-the same lines, and the census notes `site.ts` prints, for its first sync; `close`, `close-class` and `release` for
-their last. `weeds.ts close-class` and `site.ts bed` share one precondition:
+`garden.ts` command's sync (`open`, `sync` or `bed`) names the class and the holder on stderr. `weeds.ts claim` prints
+the same lines, and the census notes `garden.ts` prints, for its first sync; `close`, `close-class` and `release` for
+their last. `weeds.ts close-class` and `garden.ts bed` share one precondition:
 each syncs first and acts only when that sync is `synced` or `local` and this writer then holds a live claim of the
 class; otherwise each exits 1 and changes nothing. `close --id` needs no claim, and exits 1, closing nothing, while
 another writer holds a claim of the weed's class; when its first sync is not `synced` or `local`, it closes and says
@@ -117,10 +117,10 @@ fetches again and decides again.
 
 ## Open, sync
 
-`scripts/site.ts` does all of the garden's git work. Run it from the repository's checkout or any of its worktrees, a
+`scripts/garden.ts` does all of the garden's git work. Run it from the repository's checkout or any of its worktrees, a
 bed included: it always uses the garden of the main checkout.
 
-- `site.ts open [--base <branch>]` plants the garden on first use: `refs/tometo/log` holding only `garden.json` (the
+- `garden.ts open [--base <branch>]` plants the garden on first use: `refs/tometo/log` holding only `garden.json` (the
   format of its events), and a random writer id in the repository's `tometo.writer` setting. It adds
   `/.claude/worktrees/` to the repository's `info/exclude` unless the repository's ignore rules already hide that
   folder, so the beds never show in `git status`. While the repository's root `.gitignore` does not hide the folder,
@@ -130,14 +130,14 @@ bed included: it always uses the garden of the main checkout.
   nothing behind it, so `open` writes no line and says nothing. On later runs it plants only what is missing and
   leaves the rest as it is.
   Then it syncs the garden log once, with no wait, which also pushes events a run appended but never shared. It
-  prints JSON with `site` (the main checkout), `created` (whether this run planted the log), `base`, `seeded` (whether
+  prints JSON with `checkout` (the main checkout), `created` (whether this run planted the log), `base`, `seeded` (whether
   the queue holds the event a seed pass records, after the sync) and `shared` (the share state, below), plus `reason`
   (git's message) when there is one.
-- `site.ts sync [--census <sha> [--seeded]]` syncs the garden log and census, trying up to five times. With `--census`,
+- `garden.ts sync [--census <sha> [--seeded]]` syncs the garden log and census, trying up to five times. With `--census`,
   it records the census `census.ts` took at `<sha>` (above), and records it even when the sync shares nothing (a `local`
   or `offline` garden). `--seeded` also appends the event that marks the garden seeded, once, but only when each line
   of that census's seed list is queued (the queue holds an add of its class at each of its paths) or declined; otherwise
-  it records nothing and names each line left on stderr, `site: seed line neither queued nor declined: <line>`. It
+  it records nothing and names each line left on stderr, `garden: seed line neither queued nor declined: <line>`. It
   prints JSON with `shared` and `events` (how many of this clone's events the push shared), plus `reason` (git's
   message) when there is one and `conflicts` (the files whose shared content it kept) when there are any. It exits 0 in
   every share state, 1 when `--census` has no census to record (above) or a seed line is left, and 2 when the repository
@@ -187,7 +187,7 @@ names no format stops it with exit 2, naming the file.
 
 ## The base branch
 
-The base is the branch work lands on. `site.ts open` takes, in order: the `--base` argument; the `rev` recorded in the
+The base is the branch work lands on. `garden.ts open` takes, in order: the `--base` argument; the `rev` recorded in the
 garden's census (stored without `origin/`, so each clone finds the branch its own way), when it names a branch the
 repository or `origin` has, so a census taken with `--base HEAD` or a commit id moves no other clone's base; the
 repository's default branch (`origin/HEAD`); `main` when that branch exists; else `master`. A repository cloned from a
@@ -201,19 +201,19 @@ plants anything.
 
 ## Beds (tend passes only)
 
-A garden tick never runs anything in this section or the next. A tend pass makes its bed with `site.ts`. Below,
+A garden tick never runs anything in this section or the next. A tend pass makes its bed with `garden.ts`. Below,
 `<checkout>` is the repository's main checkout and `<bed>` is `<checkout>/.claude/worktrees/tometo-<class>`, both full
 paths.
 
-`site.ts bed --class <class> --base <base>` takes the base by the name `site.ts open` reported (`main`, or `origin/main`
+`garden.ts bed --class <class> --base <base>` takes the base by the name `garden.ts open` reported (`main`, or `origin/main`
 when only the repository's remote has it). It first syncs the garden log once, as `open` does, and goes on only while
 this clone holds a live claim of the class in the merged log (`weeds.ts claim`; a `local` garden claims locally). It
-exits 1, before it changes anything, when `user.name` or `user.email` is not set (`site: bed: set user.name and
+exits 1, before it changes anything, when `user.name` or `user.email` is not set (`garden: bed: set user.name and
 user.email ...`: git would make the bed's commits an identity from the machine's login and host name), when the sync
 is `offline`, `read-only` or `behind`
-(`site: bed: cannot check the claim of <class>: <state> (<reason>)`), when this clone holds no claim of the class or its
-claim expired (`site: bed: this clone holds no claim of <class>; run weeds claim --class <class>`), and when another
-writer holds it (`site: bed: <class> is claimed by <holder> until <time>`). It adds the worktree `<bed>` on branch
+(`garden: bed: cannot check the claim of <class>: <state> (<reason>)`), when this clone holds no claim of the class or its
+claim expired (`garden: bed: this clone holds no claim of <class>; run weeds claim --class <class>`), and when another
+writer holds it (`garden: bed: <class> is claimed by <holder> until <time>`). It adds the worktree `<bed>` on branch
 `tometo/<class>`: at `origin`'s bed of the class when another clone shared one (`refs/tometo-local/shared/beds/<class>`),
 with the base merged into it, else at the base's commit. Run again on a bed that exists, it keeps the bed's work, merges
 `origin`'s bed of the class in first when there is one, then the base, so weeds that landed on the base since the bed
@@ -229,7 +229,7 @@ a new bed made at `origin`'s bed whose base merge conflicts stays at `origin`'s 
 conflict until it is merged by hand in the bed); when git refuses the merge before it starts, such as over a change to
 a file the bed holds uncommitted or untracked work in (the message names the bed and gives git's reason; the work is
 kept); on a base that is not a plain branch name or commit (one that starts with `-`, or holds characters such as `~`,
-`^` or `:`); on a base that names no commit in the repository; when `site.ts open` has not planted the garden; when
+`^` or `:`); on a base that names no commit in the repository; when `garden.ts open` has not planted the garden; when
 something other than the worktree of `tometo/<class>` is at `<bed>`, such as a file or a folder left from an earlier
 bed (the message names it; move it aside and run `bed` again); and when it must read a bed `package.json` that is not
 valid JSON (the message names the file).
@@ -269,7 +269,7 @@ unlink `node_modules` first (`rm "<bed>/node_modules"`, no `-r`; on Windows `cmd
 `git merge-base --is-ancestor tometo/<class> <base>` exits 0, or the base holds a commit that carries the same change.
 Once it has landed, delete its shared copy on `origin` too: `git push origin --delete refs/tometo/beds/<class>`; no sync
 pushes it back. Deleting the garden's refs loses the queue events this clone never shared (a `local` garden shares none
-of them); the next `site.ts open` brings back the rest from `origin`.
+of them); the next `garden.ts open` brings back the rest from `origin`.
 
 Two sessions looping on one repository, in one clone or in clones on different machines, both land their queue events;
 the census they record is the one of the later base commit. Claims decide which of them tends a class: the earliest live

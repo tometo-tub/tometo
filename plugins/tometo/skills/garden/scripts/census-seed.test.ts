@@ -7,7 +7,7 @@ import type { AddInput } from './log.ts';
 import { now } from './test-repo.ts';
 import type { Census } from './store-census.ts';
 import { writePendingCensus } from './store-census.ts';
-import { censusText, planted, writeCensusText } from './test-site.ts';
+import { censusText, planted, writeCensusText } from './test-garden.ts';
 
 function census(fields: Partial<Census>): Census {
   return {

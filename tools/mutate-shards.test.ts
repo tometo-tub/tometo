@@ -99,15 +99,15 @@ test('a change plans only the groups whose sources or specs import the changed f
   const sources = new Map([
     [`${scripts}/log-guard.ts`, 'export const a = 1;'],
     [`${scripts}/log.ts`, "import { a } from './log-guard.ts';"],
-    [`${scripts}/test-site.ts`, "import { b } from './log.ts';"],
-    [`${scripts}/site.test.ts`, "import { c } from './test-site.ts';"],
-    [`${scripts}/site.ts`, 'export const s = 1;'],
+    [`${scripts}/test-garden.ts`, "import { b } from './log.ts';"],
+    [`${scripts}/garden.test.ts`, "import { c } from './test-garden.ts';"],
+    [`${scripts}/garden.ts`, 'export const s = 1;'],
     [`${scripts}/cli.ts`, 'export const c = 1;'],
   ]);
 
   assert.deepEqual(
     planShards(sources, [`${scripts}/log-guard.ts`]).map(({ name }) => name),
-    ['log-guard.ts-1', 'log.ts-1', 'site.ts-1'],
+    ['log-guard.ts-1', 'log.ts-1', 'garden.ts-1'],
   );
 });
 
@@ -125,9 +125,9 @@ test("a shard's inputs change with a file its group imports, not with the group'
   const plan = (cli: string, utility: string, spec: string): readonly string[] =>
     planShards(
       new Map([
-        [`${scripts}/cli.ts`, `import { u } from './test-site.ts';\n${cli}`],
+        [`${scripts}/cli.ts`, `import { u } from './test-garden.ts';\n${cli}`],
         [`${scripts}/cli.test.ts`, spec],
-        [`${scripts}/test-site.ts`, utility],
+        [`${scripts}/test-garden.ts`, utility],
       ]),
       'all',
     ).map(({ inputs }) => inputs);
@@ -158,14 +158,14 @@ test("every shard's inputs change with a file every run depends on", () => {
 test('a change plans the groups whose specs start the changed script by its file name', () => {
   const sources = new Map([
     [`${scripts}/store.ts`, 'export const s = 1;'],
-    [`${scripts}/store.test.ts`, "import { siteScript } from './test-site.ts';"],
-    [`${scripts}/test-site.ts`, "export const siteScript = join(import.meta.dirname, 'site.ts');"],
-    [`${scripts}/site.ts`, 'export const t = 1;'],
+    [`${scripts}/store.test.ts`, "import { gardenScript } from './test-garden.ts';"],
+    [`${scripts}/test-garden.ts`, "export const gardenScript = join(import.meta.dirname, 'garden.ts');"],
+    [`${scripts}/garden.ts`, 'export const t = 1;'],
   ]);
 
   assert.deepEqual(
-    planShards(sources, [`${scripts}/site.ts`]).map(({ name }) => name),
-    ['store.ts-1', 'site.ts-1'],
+    planShards(sources, [`${scripts}/garden.ts`]).map(({ name }) => name),
+    ['store.ts-1', 'garden.ts-1'],
   );
 });
 
@@ -185,7 +185,7 @@ test('specs and test utilities are read but never mutated', () => {
   const sources = new Map([
     [`${scripts}/cli.ts`, lines(3)],
     [`${scripts}/cli.test.ts`, lines(3)],
-    [`${scripts}/test-site.ts`, lines(3)],
+    [`${scripts}/test-garden.ts`, lines(3)],
   ]);
 
   assert.deepEqual(

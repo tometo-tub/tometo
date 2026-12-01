@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Counts census-pattern hits in the tracked files of one git revision and reports what changed since the last census.
 // It reads the revision with `git grep`, so it never checks anything out and works in a clone with no working tree.
-// Usage, from the repository's checkout once site.ts open has started the garden:
+// Usage, from the repository's checkout once garden.ts open has started the garden:
 //   node census.ts --rev <rev> [--seed]
 //     Prints `repository pattern <id>: <regex>[ in <path>, ...]` per pattern the repository adds or overrides, then a
 //     table of counts with the change since the garden's census (refs/tometo/census), then the new hits, then
@@ -11,7 +11,7 @@
 //     commit descends from sha), commits (non-merge commits from previousSha to sha, or null), grew, newHits and
 //     newDuplicates. When the new census differs from the garden's in more than the time taken, it is written to
 //     refs/tometo-local/pending/<sha>, named by the commit rev-parse gives, with the repository's extra patterns;
-//     site.ts sync --census <sha> records it. A patterns change that changes no count or hit
+//     garden.ts sync --census <sha> records it. A patterns change that changes no count or hit
 //     writes nothing: the next census at a new commit carries it.
 //     Exit 0 on success, 2 on a usage or git error, no garden, or a garden census that is not a census.
 // Patterns: patterns.json beside this script, extended or overridden (same id) by the checkout's .tometo/patterns.json,
@@ -26,8 +26,8 @@ import type { Io } from './cli.ts';
 import { classPattern, escapeUnprintable, firstReason } from './log-fields.ts';
 import type { GardenEvent } from './log.ts';
 import { gitAsync, gitEnv, inRun, runGitAsync } from './store-git.ts';
-import { openSite } from './store-log.ts';
-import type { Site } from './store-log.ts';
+import { openRepository } from './store-log.ts';
+import type { Repository } from './store-log.ts';
 import { censusRef, pendingCensusRef, readableCensus, readCensusAt, writePendingCensus } from './store-census.ts';
 import type { Census, StoredCensus } from './store-census.ts';
 
@@ -134,11 +134,11 @@ function parseNamed(file: PatternsFile): unknown {
   }
 }
 
-function extraPatterns(site: string, recorded: StoredCensus | null): PatternsFile | undefined {
-  const siteFile = join(site, '.tometo', 'patterns.json');
+function extraPatterns(repository: string, recorded: StoredCensus | null): PatternsFile | undefined {
+  const patternsPath = join(repository, '.tometo', 'patterns.json');
 
-  if (existsSync(siteFile)) {
-    return { text: readFileSync(siteFile, 'utf8'), source: siteFile };
+  if (existsSync(patternsPath)) {
+    return { text: readFileSync(patternsPath, 'utf8'), source: patternsPath };
   }
 
   return recorded?.patterns === undefined ? undefined : { text: recorded.patterns, source: censusPatterns };
@@ -459,15 +459,16 @@ export function seedLines(census: Census): SeedLine[] {
 }
 
 /** The census taken of `sha` and not yet recorded, else the garden's census. */
-export function censusIn(site: string, sha: string | undefined): Census | undefined {
+export function censusIn(repository: string, sha: string | undefined): Census | undefined {
   return (
-    (sha === undefined ? undefined : readableCensus(site, pendingCensusRef(sha))) ?? readableCensus(site, censusRef)
+    (sha === undefined ? undefined : readableCensus(repository, pendingCensusRef(sha))) ??
+    readableCensus(repository, censusRef)
   );
 }
 
 /** The seed list of the census taken of `sha` and not yet recorded, else of the garden's census; none without one. */
-export function seedLinesIn(site: string, sha: string | undefined): readonly SeedLine[] {
-  const census = censusIn(site, sha);
+export function seedLinesIn(repository: string, sha: string | undefined): readonly SeedLine[] {
+  const census = censusIn(repository, sha);
 
   return census === undefined ? [] : seedLines(census);
 }
@@ -528,26 +529,26 @@ function formatDelta(deltas: readonly PatternDelta[]): readonly string[] {
   return [`${'pattern'.padEnd(30)} ${'count'.padStart(6)}  change`, ...rows, '', ...added];
 }
 
-function readSite(cwd: string): {
-  readonly site: Site;
+function readRepository(cwd: string): {
+  readonly repository: Repository;
   readonly recorded: StoredCensus | null;
   readonly extraFile: PatternsFile | undefined;
 } {
-  const site = openSite(cwd);
-  const read = readCensusAt(site.path, censusRef);
+  const repository = openRepository(cwd);
+  const read = readCensusAt(repository.path, censusRef);
 
   if (read.kind === 'not a census') {
     throw new Error(
-      `${censusRef} in ${site.path} is not a census; delete it (git -C "${site.path}" update-ref -d ${censusRef}), and the next tick records a new one`,
+      `${censusRef} in ${repository.path} is not a census; delete it (git -C "${repository.path}" update-ref -d ${censusRef}), and the next tick records a new one`,
     );
   }
 
   const recorded = read.kind === 'census' ? read : null;
 
-  return { site, recorded, extraFile: extraPatterns(site.path, recorded) };
+  return { repository, recorded, extraFile: extraPatterns(repository.path, recorded) };
 }
 
-function sitePatternLine({ id, regex, paths }: Pattern): string {
+function repositoryPatternLine({ id, regex, paths }: Pattern): string {
   return `repository pattern ${id}: ${regex}${paths.length === 0 ? '' : ` in ${paths.join(', ')}`}`;
 }
 
@@ -568,7 +569,10 @@ async function main(argv: readonly string[], io: Io): Promise<number> {
     return 2;
   }
 
-  const { site, recorded, extraFile, env } = inRun(io.env, () => ({ ...readSite(io.cwd), env: gitEnv(io.cwd) }));
+  const { repository, recorded, extraFile, env } = inRun(io.env, () => ({
+    ...readRepository(io.cwd),
+    env: gitEnv(io.cwd),
+  }));
   const before = recorded?.census ?? null;
   const extra = extraFile === undefined ? null : parsePatternSet(parseNamed(extraFile), extraFile.source);
   // Stryker disable next-line StringLiteral: the bundled patterns.json is valid, so its name appears in no message
@@ -600,7 +604,7 @@ async function main(argv: readonly string[], io: Io): Promise<number> {
 
   if (changed) {
     inRun(io.env, () => {
-      writePendingCensus(site, after.sha, serialize(after), extraFile?.text);
+      writePendingCensus(repository, after.sha, serialize(after), extraFile?.text);
     });
   }
 
@@ -609,7 +613,7 @@ async function main(argv: readonly string[], io: Io): Promise<number> {
     .filter(([, count]) => count > hitCap)
     .map(([id]) => id);
   const lines = [
-    ...(extra?.patterns.map(sitePatternLine) ?? []),
+    ...(extra?.patterns.map(repositoryPatternLine) ?? []),
     ...formatDelta(deltas),
     ...(capped.length === 0 ? [] : [`hits capped at ${String(hitCap)}: ${capped.join(', ')}`]),
     ...duplicateLines(before, after, newDuplicates, earlier),

@@ -15,40 +15,44 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { bedsNotes, run } from './site.ts';
+import { bedsNotes, run } from './garden.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { capturingIo, commit, git, init, scriptRun, summaryOf } from './test-repo.ts';
 
-export const siteScript = join(import.meta.dirname, 'site.ts');
+export const gardenScript = join(import.meta.dirname, 'garden.ts');
 
 // What open says in a repository whose .gitignore does not hide the beds, as the test repositories have none.
-export const gitignoreNote = `site: ${bedsNotes.gitOnly}\n`;
+export const gitignoreNote = `garden: ${bedsNotes.gitOnly}\n`;
 
-export interface SiteRun {
+export interface GardenRun {
   readonly status: number | null;
   readonly stderr: string;
   readonly summary: ReadonlyMap<string, unknown>;
 }
 
-function siteRun(status: number | null, stdout: string, stderr: string): SiteRun {
+function gardenRun(status: number | null, stdout: string, stderr: string): GardenRun {
   return { status, stderr, summary: summaryOf(stdout) };
 }
 
-export function site(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): SiteRun {
+export function runGarden(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): GardenRun {
   const captured = capturingIo(cwd, env);
   const status = run(args, captured.io);
 
-  return siteRun(status, captured.stdout(), captured.stderr());
+  return gardenRun(status, captured.stdout(), captured.stderr());
 }
 
-export function siteProcess(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): SiteRun {
-  const result = scriptRun(siteScript, cwd, args, env);
+export function runGardenProcess(
+  cwd: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv = process.env,
+): GardenRun {
+  const result = scriptRun(gardenScript, cwd, args, env);
 
-  return siteRun(result.status, result.stdout, result.stderr);
+  return gardenRun(result.status, result.stdout, result.stderr);
 }
 
-// A repository with one commit on main and its site, planted once per test process and outside every test. A child
-// process plants it, so a mutation-test runner does not count what site.ts open reaches as reached by every test.
+// A repository with one commit on main and its repository, planted once per test process and outside every test. A child
+// process plants it, so a mutation-test runner does not count what garden.ts open reaches as reached by every test.
 // Each test plants a copy.
 const template = plantTemplate();
 
@@ -60,7 +64,7 @@ function plantTemplate(): string {
   const dir = join(folder, 'repo');
   init(dir);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  const opened = siteProcess(dir, ['open', '--base', 'main']);
+  const opened = runGardenProcess(dir, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
 
   return folder;
@@ -172,7 +176,7 @@ export function sharedPair(t: TestContext): {
 }
 
 export function writeCensusText(garden: string, text: string): void {
-  // A census fixture by hand: its commit's identity is not under test, so it reads the site's config.
+  // A census fixture by hand: its commit's identity is not under test, so it reads the repository's config.
   writePendingCensus({ path: garden }, 'fixture', text);
   git(garden, ['update-ref', censusRef, pendingCensusRef('fixture')]);
   git(garden, ['update-ref', '-d', pendingCensusRef('fixture')]);

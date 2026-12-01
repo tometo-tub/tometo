@@ -115,7 +115,7 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
   const [start, branchTip, shared] = objectIds(top, [`${base}^{commit}`, branchRef, fetchedBedRef(bedClass)]);
 
   if (start === undefined) {
-    throw new Error(`the base ${base} names no commit in the repository; pass the base site.ts open reported`);
+    throw new Error(`the base ${base} names no commit in the repository; pass the base garden.ts open reported`);
   }
 
   const bed = join(top, bedFolder(bedClass));

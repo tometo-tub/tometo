@@ -68,21 +68,21 @@ export type LostToAnotherWriter = typeof lostToAnotherWriter;
 // and a first commit lands only where there is no log. A merge parent adds history, not files: the tree is the tip's
 // plus the files given.
 export function writeLogIfStill(
-  site: Located,
+  repository: Located,
   tip: string | null,
   files: readonly CommitFile[],
   merge?: string,
 ): boolean {
   const parents = [...(tip === null ? [] : [tip]), ...(merge === undefined ? [] : [merge])];
-  const imported = runGit(site.path, ['fast-import', '--quiet', '--done', '--date-format=rfc2822'], {
-    input: commitStream(site, logRef, 'garden: log\n', files, parents),
+  const imported = runGit(repository.path, ['fast-import', '--quiet', '--done', '--date-format=rfc2822'], {
+    input: commitStream(repository, logRef, 'garden: log\n', files, parents),
   });
 
   if (imported.status === 0) {
     return true;
   }
 
-  if ((refTip(site.path, logRef) ?? null) === tip) {
+  if ((refTip(repository.path, logRef) ?? null) === tip) {
     throw new Error(`git fast-import ${logRef}: ${imported.stderr.trim()}`);
   }
 
@@ -91,47 +91,47 @@ export function writeLogIfStill(
 
 export const writerKey = 'tometo.writer';
 
-export function startLog(site: Located): void {
-  writeLogIfStill(site, null, [{ path: 'garden.json', text: JSON.stringify({ format: logFormat }) }]);
+export function startLog(repository: Located): void {
+  writeLogIfStill(repository, null, [{ path: 'garden.json', text: JSON.stringify({ format: logFormat }) }]);
 }
 
-export function plantWriter(site: string): void {
-  if (configValue(site, writerKey) === undefined) {
-    git(site, ['config', writerKey, randomUUID()]);
-    forgetConfig(site);
+export function plantWriter(repository: string): void {
+  if (configValue(repository, writerKey) === undefined) {
+    git(repository, ['config', writerKey, randomUUID()]);
+    forgetConfig(repository);
   }
 }
 
 // The garden lives in the repository itself, so its path is the main checkout's, from a bed's worktree too.
-export function siteOf(cwd: string): Located {
+export function repositoryOf(cwd: string): Located {
   return { path: resolve(mainCheckout(cwd)) };
 }
 
-export interface Site {
+export interface Repository {
   readonly path: string;
   readonly writer: string;
 }
 
-export type Located = Pick<Site, 'path'>;
+export type Located = Pick<Repository, 'path'>;
 
-export function requireSite(path: string): void {
+export function requireGarden(path: string): void {
   if (refTip(path, logRef) === undefined) {
     throw noLogAt(path);
   }
 }
 
-export function openSite(cwd: string): Site {
-  const located = siteOf(cwd);
-  requireSite(located.path);
+export function openRepository(cwd: string): Repository {
+  const located = repositoryOf(cwd);
+  requireGarden(located.path);
 
   return withWriter(located);
 }
 
-export function withWriter({ path }: Located): Site {
+export function withWriter({ path }: Located): Repository {
   const writer = configValue(path, writerKey);
 
   if (writer === undefined) {
-    throw new Error(`no writer id (${writerKey}) at ${path}; run site.ts open first`);
+    throw new Error(`no writer id (${writerKey}) at ${path}; run garden.ts open first`);
   }
 
   return { path, writer };
@@ -149,15 +149,15 @@ export interface Replica {
 }
 
 function blobsAt(
-  site: string,
+  repository: string,
   commit: string,
 ): {
   readonly texts: ReadonlyMap<string, string>;
   readonly skipped: readonly Skipped[];
 } {
-  const listed = treeAt(site, commit);
+  const listed = treeAt(repository, commit);
   const read = catFileBatch(
-    site,
+    repository,
     listed.filter(({ type }) => type === 'blob'),
     ({ oid }) => oid,
   );
@@ -203,8 +203,8 @@ export function formatOf(gardenJson: string | undefined): number {
   return parsed.data.format;
 }
 
-export function readReplica(site: string, tip: string): Replica {
-  const { texts: blobs, skipped } = blobsAt(site, tip);
+export function readReplica(repository: string, tip: string): Replica {
+  const { texts: blobs, skipped } = blobsAt(repository, tip);
   const format = formatOf(blobs.get('garden.json'));
 
   if (format !== logFormat) {
@@ -225,26 +225,26 @@ export function readReplica(site: string, tip: string): Replica {
   };
 }
 
-export function noLogAt(site: string): Error {
-  return new Error(`no garden in ${site}; run site.ts open first`);
+export function noLogAt(repository: string): Error {
+  return new Error(`no garden in ${repository}; run garden.ts open first`);
 }
 
-export function readLog(site: Pick<Site, 'path'>): Replica {
-  const tip = refTip(site.path, logRef);
+export function readLog(repository: Pick<Repository, 'path'>): Replica {
+  const tip = refTip(repository.path, logRef);
 
   if (tip === undefined) {
-    throw noLogAt(site.path);
+    throw noLogAt(repository.path);
   }
 
-  return readReplica(site.path, tip);
+  return readReplica(repository.path, tip);
 }
 
 // Stryker disable next-line LzJsNumericLiteral: how many tries a writer spends is policy; the bound is tested through append's tries
 const appendTries = 50;
 
-export function machinePathTest(site: Located): (text: string) => boolean {
+export function machinePathTest(repository: Located): (text: string) => boolean {
   const fold = (text: string): string => text.replaceAll(/[\\/]+/g, '/').toLowerCase();
-  const paths = [homedir(), site.path]
+  const paths = [homedir(), repository.path]
     .map((path) => fold(path).replace(/\/$/, ''))
     .filter((path) => !/^(?:[a-z]:)?$/.test(path))
     // Git Bash writes d:/x as /d/x, WSL as /mnt/d/x and Cygwin as /cygdrive/d/x.
@@ -265,8 +265,8 @@ export function machinePathTest(site: Located): (text: string) => boolean {
   return (text) => paths.some((path) => holds(fold(text), path));
 }
 
-function refuseMachinePaths(site: Site, drafts: readonly EventDraft[]): void {
-  const holdsMachinePath = machinePathTest(site);
+function refuseMachinePaths(repository: Repository, drafts: readonly EventDraft[]): void {
+  const holdsMachinePath = machinePathTest(repository);
   const field = drafts
     .flatMap((draft) => Object.entries(draft))
     .find(([, value]) => typeof value === 'string' && holdsMachinePath(value))?.[0];
@@ -281,13 +281,13 @@ function refuseMachinePaths(site: Site, drafts: readonly EventDraft[]): void {
 // Appends the drafts a plan of the current log gives, planning again on the new log while another writer moves it,
 // and returns the plan that landed.
 export function append<T extends { readonly drafts: readonly EventDraft[] }>(
-  site: Site,
+  repository: Repository,
   plan: (replica: Replica) => T,
   now: Date,
   tries = appendTries,
 ): T {
   for (let attempt = 1; ; attempt += 1) {
-    const replica = readLog(site);
+    const replica = readLog(repository);
     const planned = plan(replica);
     const { drafts } = planned;
 
@@ -295,7 +295,7 @@ export function append<T extends { readonly drafts: readonly EventDraft[] }>(
       return planned;
     }
 
-    refuseMachinePaths(site, drafts);
+    refuseMachinePaths(repository, drafts);
 
     const maxClock = maxClockOf(replica.events);
 
@@ -315,7 +315,7 @@ export function append<T extends { readonly drafts: readonly EventDraft[] }>(
       throw new Error(`an event to append would be skipped by every reader: ${skippedBecause}`);
     }
 
-    if (writeLogIfStill(site, replica.tip, files)) {
+    if (writeLogIfStill(repository, replica.tip, files)) {
       return planned;
     }
 

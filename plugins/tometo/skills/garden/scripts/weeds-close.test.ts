@@ -4,13 +4,13 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { claimLifetimeMs, replay } from './log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
-import { openSite, readLog } from './store-log.ts';
+import { openRepository, readLog } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { commit, git, now } from './test-repo.ts';
-import { bareRemote, planted, sharedPair, site } from './test-site.ts';
+import { bareRemote, planted, sharedPair, runGarden } from './test-garden.ts';
 import { addWeed, bedFromMain, cli } from './test-weeds.ts';
 
-test("close-class after the site's claim expired is refused once its first sync fetches another writer's newer claim", (t) => {
+test("close-class after the repository's claim expired is refused once its first sync fetches another writer's newer claim", (t) => {
   const { first, second } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
   assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
@@ -31,7 +31,7 @@ test("close-class after the site's claim expired is refused once its first sync 
   );
 });
 
-test('close-class by a site that holds no claim of the class exits 1, says so and closes nothing', (t) => {
+test('close-class by a repository that holds no claim of the class exits 1, says so and closes nothing', (t) => {
   const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
 
@@ -99,7 +99,7 @@ test('close --id --keep by the holder leaves the class claimed on the origin', (
 
   const kept = cli(dir, ['close', '--id', id, '--keep', 'on purpose'], process.env, now);
 
-  assert.deepEqual([kept.stdout, ownerOn(remote)], ['kept 1; synced\n', openSite(dir).writer]);
+  assert.deepEqual([kept.stdout, ownerOn(remote)], ['kept 1; synced\n', openRepository(dir).writer]);
 });
 
 function tendedClose(dir: string, tip: string, at = now): ReturnType<typeof cli> {
@@ -200,7 +200,7 @@ test('a tended close made with sharing off exits 0, and the next open pushes the
   const closed = tendedClose(dir, tip);
   git(dir, ['config', 'tometo.share', 'true']);
 
-  const opened = site(dir, ['open', '--base', 'main']);
+  const opened = runGarden(dir, ['open', '--base', 'main']);
 
   assert.deepEqual(
     [
@@ -266,7 +266,7 @@ test('claim names on stderr a bed its first sync could not share', (t) => {
   );
 });
 
-test('close names a shared census on origin that is not a census, as site does', (t) => {
+test('close names a shared census on origin that is not a census, as repository does', (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
   const id = addWeed(dir, 'src/a.ts:1');

@@ -9,9 +9,9 @@ import {
   gitignoreNote,
   planted,
   sharedPair,
-  site,
+  runGarden,
   writeCensusText,
-} from './test-site.ts';
+} from './test-garden.ts';
 import { addWeed, cli, tendedBed } from './test-weeds.ts';
 
 test('sync --census says the census stays local when no branch fetched from origin holds its commit', (t) => {
@@ -20,26 +20,26 @@ test('sync --census says the census stays local when no branch fetched from orig
   const sha = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   writePendingCensus({ path: dir }, sha, censusText(sha));
 
-  const synced = site(dir, ['sync', '--census', sha]);
+  const synced = runGarden(dir, ['sync', '--census', sha]);
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, `site: the census of ${sha} stays local: no branch fetched from origin holds that commit\n`],
+    [0, `garden: the census of ${sha} stays local: no branch fetched from origin holds that commit\n`],
   );
 });
 
-test('sync says a site census that is not a census stays local, and how to replace it', (t) => {
+test('sync says a repository census that is not a census stays local, and how to replace it', (t) => {
   const dir = planted(t);
   bareRemote(dir);
   writeCensusText(dir, '{"rev":"main"}\n');
 
-  const synced = site(dir, ['sync']);
+  const synced = runGarden(dir, ['sync']);
 
   assert.deepEqual(
     [synced.status, synced.stderr],
     [
       0,
-      `site: the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one\n`,
+      `garden: the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one\n`,
     ],
   );
 });
@@ -52,11 +52,11 @@ test('sync --census says the census stays pending when another sync in this repo
   writePendingCensus({ path: dir }, other, censusText(other));
   anotherSyncMovesTheCensusFirst(t, dir, git(dir, ['rev-parse', pendingCensusRef(other)]));
 
-  const synced = site(dir, ['sync', '--census', sha]);
+  const synced = runGarden(dir, ['sync', '--census', sha]);
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, `site: another sync moved the census first; the census of ${sha} stays pending for the next sync\n`],
+    [0, `garden: another sync moved the census first; the census of ${sha} stays pending for the next sync\n`],
   );
 });
 
@@ -74,11 +74,11 @@ test('open says which claim its sync gave back, and who holds the class', (t) =>
   claimAnyType(first);
   const holder = `writer ${git(first, ['config', 'tometo.writer']).slice(0, 8)}`;
 
-  const opened = site(second, ['open', '--base', 'main']);
+  const opened = runGarden(second, ['open', '--base', 'main']);
 
   assert.deepEqual(
     [opened.status, opened.stderr],
-    [0, `${gitignoreNote}site: gave back the claim of any-type; ${holder} holds it\n`],
+    [0, `${gitignoreNote}garden: gave back the claim of any-type; ${holder} holds it\n`],
   );
 });
 
@@ -88,10 +88,10 @@ test("sync names a bed it left out because the bed does not descend from origin'
   // The base moved on after the bed was made, so the bed does not descend from it.
   git(dir, ['push', '-q', remote, 'main:refs/tometo/beds/any-type']);
 
-  const synced = site(dir, ['sync']);
+  const synced = runGarden(dir, ['sync']);
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, "site: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, "garden: any-type: tometo/any-type does not descend from origin's bed\n"],
   );
 });

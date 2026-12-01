@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { commit, git } from './test-repo.ts';
-import { writeCensus, writeCensusText } from './test-site.ts';
+import { writeCensus, writeCensusText } from './test-garden.ts';
 import { cli, editCheckByHand, tendedBed } from './test-weeds.ts';
 import { weedId } from './log.ts';
 
@@ -25,7 +25,7 @@ test('a census the label cannot read leaves a regrown weed queued and listed, it
   );
 });
 
-test('a bed commit the site no longer holds reads base unknown, not as a check on the base', (t) => {
+test('a bed commit the repository no longer holds reads base unknown, not as a check on the base', (t) => {
   const { dir, bed, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   git(dir, ['worktree', 'remove', '--force', bed]);
   git(dir, ['branch', '-D', 'tometo/any-type']);

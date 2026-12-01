@@ -91,7 +91,7 @@ Add `/.claude/worktrees/` to your repository's `.gitignore`. Without it, the gar
 with a line in `.git/info/exclude`, but tools that read only `.gitignore`, such as Prettier, still read the beds' files.
 
 The queue and the census are shared through the repository's own `origin`, under the same refs: not branches, so
-they never show in `git branch` or a plain clone. Each tick's `site.ts open` and `site.ts sync` fetch them into
+they never show in `git branch` or a plain clone. Each tick's `garden.ts open` and `garden.ts sync` fetch them into
 `refs/tometo-local/`, merge the queue with this clone's own events, keep the census of the later base commit, and push
 both back, so
 every clone that runs the gardener, on your machine or another, sees one queue and reads on from the last census any
@@ -136,7 +136,7 @@ The `garden` skill carries its own permission rules. They pre-approve what a tic
 files, running its own scripts and `node --version`, and `git ls-tree` and `git rev-parse`; Claude Code runs the
 read-only `git log` and `git show` a tick also uses without asking anyway. They grant nothing more; any other
 command falls back to your own permission settings, so a tick never needs a broad rule such as `Bash(git *)`,
-which would also allow a push. The `site.ts` and `weeds.ts` scripts push `refs/tometo/log`, `refs/tometo/census` and
+which would also allow a push. The `garden.ts` and `weeds.ts` scripts push `refs/tometo/log`, `refs/tometo/census` and
 `refs/tometo/beds/<class>` themselves. No argument names a remote, a URL or a ref to push: they push only those
 fixed refs, so their rules cannot be turned into another push; `tometo.share false` is the switch for those
 pushes. Claude Code asks before it runs a skill with its own rules. Allow it
@@ -147,7 +147,7 @@ once, in `.claude/settings.json` or `.claude/settings.local.json`, so a `/loop` 
 ```
 
 A tend pass runs in your session under your own permissions. The `tend` skill's own rules pre-approve only
-reading the `tend` skill and the `garden` references, and running the `site.ts` and `weeds.ts` scripts, which make the
+reading the `tend` skill and the `garden` references, and running the `garden.ts` and `weeds.ts` scripts, which make the
 bed (a worktree under `.claude/worktrees/` in your checkout); it asks for the rest, such as edits in the bed and the
 repository's checks.
 

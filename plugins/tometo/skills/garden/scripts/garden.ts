@@ -1,16 +1,16 @@
 // The garden, kept in the repository itself: refs/tometo/log holds the queue and refs/tometo/census the census (see
 // store-log.ts and store-census.ts), both shared with origin under the same refs, as are the beds of tended closes
 // under refs/tometo/beds/<class>. A bed is a worktree of the repository at .claude/worktrees/tometo-<class> on
-// tometo/<class>. The site the summaries name is the repository's main checkout.
+// tometo/<class>. The repository the summaries name is the repository's main checkout.
 // Usage, from the repository or any of its worktrees:
-//   node site.ts open [--base <branch>]     plant the garden log and the writer id if missing, hide the beds' folder
+//   node garden.ts open [--base <branch>]     plant the garden log and the writer id if missing, hide the beds' folder
 //                                           from git status, sync once, and resolve the base: --base, else the base of the
 //                                           census after the sync, else origin's default branch (not asked of an
-//                                           origin on a local path), else main, else master; prints {site, created,
+//                                           origin on a local path), else main, else master; prints {repository, created,
 //                                           base, seeded, shared} and reason when there is one, seeded once the log
 //                                           holds a seed event, shared being the share state: local, synced,
 //                                           offline, read-only or behind
-//   node site.ts sync [--census <sha> [--seeded]]
+//   node garden.ts sync [--census <sha> [--seeded]]
 //                                           sync with origin, up to 5 tries; with --census, record the census
 //                                           census.ts took of <sha> unless the garden's census is of that commit or
 //                                           a later one, and with --seeded add the seed event once every seed line
@@ -19,7 +19,7 @@
 //                                           events} and reason and conflicts when there are any; exit 0 in every
 //                                           share state; a census another sync beat to the move stays pending, said
 //                                           on stderr
-//   node site.ts bed --class <kebab> --base <base>
+//   node garden.ts bed --class <kebab> --base <base>
 //                                           sync once, then, while this clone holds the claim of the class, make the
 //                                           bed .claude/worktrees/tometo-<class> on tometo/<class>
 //                                           from origin's bed of the class when there is one, else from the base,
@@ -42,13 +42,22 @@ import { isMainModule, printableReason, processIo, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 import { claimRefusalLine } from './weeds-claim.ts';
 import { git, gitSucceeds, optionalGit, refTip, runGit } from './store-git.ts';
-import { append, logRef, plantWriter, readLog, requireSite, siteOf, startLog, withWriter } from './store-log.ts';
-import type { Located, Site } from './store-log.ts';
+import {
+  append,
+  logRef,
+  plantWriter,
+  readLog,
+  requireGarden,
+  repositoryOf,
+  startLog,
+  withWriter,
+} from './store-log.ts';
+import type { Located, Repository } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
 import { seedLinesIn, seedLinesLeft } from './census.ts';
-import { makeBed } from './site-bed.ts';
+import { makeBed } from './garden-bed.ts';
 import { bedFolder, bedsFolder } from './garden-names.ts';
-import type { BedSummary } from './site-bed.ts';
+import type { BedSummary } from './garden-bed.ts';
 import { sync, syncTries } from './store-sync.ts';
 import type { ShareState, SyncResult } from './store-sync.ts';
 import { replay } from './log.ts';
@@ -162,7 +171,7 @@ function baseFacts(top: string, base: string | undefined): BaseFacts {
 const shellSafeRef = /^[\w.+@][\w./+@-]*$/;
 
 interface Opened {
-  readonly site: string;
+  readonly checkout: string;
   readonly created: boolean;
   readonly base: string;
 }
@@ -194,48 +203,48 @@ function checkedBase(top: string, requested: string | undefined): string {
   return base;
 }
 
-function openOrPlant(site: string, requested: string | undefined): Opened {
-  const base = checkedBase(site, requested);
-  const created = refTip(site, logRef) === undefined;
+function openGarden(repository: string, requested: string | undefined): Opened {
+  const base = checkedBase(repository, requested);
+  const created = refTip(repository, logRef) === undefined;
 
   if (created) {
-    startLog({ path: site });
+    startLog({ path: repository });
   }
 
-  plantWriter(site);
+  plantWriter(repository);
 
-  return { site, created, base };
+  return { checkout: repository, created, base };
 }
 
-function checkBed(site: string, bedClass: string, base: string): void {
+function checkBed(repository: string, bedClass: string, base: string): void {
   if (!classPattern.test(bedClass)) {
     throw new Error(`--class must be a kebab-case class id, got ${bedClass}`);
   }
 
   if (!shellSafeRef.test(base)) {
-    throw new Error(`the base ${base} is not a branch name; pass the base site.ts open reported`);
+    throw new Error(`the base ${base} is not a branch name; pass the base garden.ts open reported`);
   }
 
-  requireSite(site);
+  requireGarden(repository);
 }
 
-function bedRefusal(io: Io, site: Site, bedClass: string, now: Date): string | undefined {
-  const shared = sync(site, { attempts: syncTries.quick }, now);
+function bedRefusal(io: Io, repository: Repository, bedClass: string, now: Date): string | undefined {
+  const shared = sync(repository, { attempts: syncTries.quick }, now);
   reportSync(io, shared);
 
-  return claimRefusalLine(site, bedClass, shared, now);
+  return claimRefusalLine(repository, bedClass, shared, now);
 }
 
 /** Appends the seed event once every line of the seed list is queued or declined; returns the lines left. */
-function recordSeed(site: Site, sha: string, now: Date): readonly string[] {
+function recordSeed(repository: Repository, sha: string, now: Date): readonly string[] {
   return append(
-    site,
+    repository,
     (replica) => {
       if (replay(replica.events, now).seeded) {
         return { drafts: [], left: [] };
       }
 
-      const left = seedLinesLeft(seedLinesIn(site.path, sha), replica.events).map((seed) => seed.line);
+      const left = seedLinesLeft(seedLinesIn(repository.path, sha), replica.events).map((seed) => seed.line);
 
       return { drafts: left.length > 0 ? [] : [{ op: 'seed', sha }], left };
     },
@@ -286,7 +295,7 @@ function parseCommand(
 
 function reportSync(io: Io, result: SyncResult): void {
   result.notes.forEach((note) => {
-    io.err(`site: ${note}\n`);
+    io.err(`garden: ${note}\n`);
   });
 }
 
@@ -306,13 +315,13 @@ function main(argv: readonly string[], io: Io): number {
 
   if (parsed === undefined) {
     io.err(
-      'usage: site.ts open [--base <branch>] | site.ts sync [--census <sha> [--seeded]] | site.ts bed --class <kebab> --base <base>\n',
+      'usage: garden.ts open [--base <branch>] | garden.ts sync [--census <sha> [--seeded]] | garden.ts bed --class <kebab> --base <base>\n',
     );
 
     return 2;
   }
 
-  const located = siteOf(io.cwd);
+  const located = repositoryOf(io.cwd);
   const now = new Date();
 
   switch (parsed.command) {
@@ -320,10 +329,10 @@ function main(argv: readonly string[], io: Io): number {
       return printSummary(io, openCommand(io, located, parsed.base, now));
     }
     case 'sync': {
-      requireSite(located.path);
+      requireGarden(located.path);
 
       if (parsed.census !== undefined && !holdsCensusCovering(located, parsed.census)) {
-        io.err(`site: no census of ${parsed.census} to record: run census.ts --rev ${parsed.census} first\n`);
+        io.err(`garden: no census of ${parsed.census} to record: run census.ts --rev ${parsed.census} first\n`);
 
         return 1;
       }
@@ -333,7 +342,7 @@ function main(argv: readonly string[], io: Io): number {
 
       if (left.length > 0) {
         left.forEach((line) => {
-          io.err(`site: seed line neither queued nor declined: ${escapeUnprintable(line)}\n`);
+          io.err(`garden: seed line neither queued nor declined: ${escapeUnprintable(line)}\n`);
         });
 
         return 1;
@@ -354,11 +363,11 @@ function printSummary(io: Io, summary: OpenSummary | SyncSummary | BedSummary): 
 }
 
 function openCommand(io: Io, located: Located, requested: string | undefined, now: Date): OpenSummary {
-  const opened = openOrPlant(located.path, requested);
+  const opened = openGarden(located.path, requested);
   const bedsNote = excludeBeds(located.path);
 
   if (bedsNote !== undefined) {
-    io.err(`site: ${bedsNote}\n`);
+    io.err(`garden: ${bedsNote}\n`);
   }
 
   const shared = sync(withWriter(located), { attempts: syncTries.quick }, now);
@@ -371,11 +380,11 @@ function openCommand(io: Io, located: Located, requested: string | undefined, no
 }
 
 function syncCommand(io: Io, located: Located, census: string | undefined, now: Date): SyncSummary {
-  const site = withWriter(located);
-  const shared = sync(site, { attempts: syncTries.sharing, census }, now);
+  const repository = withWriter(located);
+  const shared = sync(repository, { attempts: syncTries.sharing, census }, now);
   reportSync(io, shared);
   shared.skipped.forEach((path) => {
-    io.err(`site: skipped ${escapeUnprintable(path)}: not an event file\n`);
+    io.err(`garden: skipped ${escapeUnprintable(path)}: not an event file\n`);
   });
 
   return {
@@ -398,7 +407,7 @@ function bedCommand(io: Io, located: Located, bedClass: string, base: string, no
 
   if (guessesIdentity(located.path)) {
     io.err(
-      'site: bed: set user.name and user.email first (git config user.email <address>): ' +
+      'garden: bed: set user.name and user.email first (git config user.email <address>): ' +
         "git would make the bed's commits an identity from this machine's login and host name\n",
     );
 
@@ -408,7 +417,7 @@ function bedCommand(io: Io, located: Located, bedClass: string, base: string, no
   const refusal = bedRefusal(io, withWriter(located), bedClass, now);
 
   if (refusal !== undefined) {
-    io.err(`site: bed: ${refusal}\n`);
+    io.err(`garden: bed: ${refusal}\n`);
 
     return 1;
   }
@@ -417,7 +426,7 @@ function bedCommand(io: Io, located: Located, bedClass: string, base: string, no
 }
 
 export function run(argv: readonly string[], io: Io): number {
-  return runCommand('site', io, () => main(argv, io));
+  return runCommand('garden', io, () => main(argv, io));
 }
 
 if (isMainModule(import.meta.url)) {

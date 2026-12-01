@@ -8,11 +8,11 @@ import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { test } from 'node:test';
 import { eventPath, replay } from './log.ts';
-import { logRef, openSite, readLog } from './store-log.ts';
+import { logRef, openRepository, readLog } from './store-log.ts';
 import { sleep, sync } from './store-sync.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { git, now } from './test-repo.ts';
-import { bareRemote, planted, remoteHook } from './test-site.ts';
+import { bareRemote, planted, remoteHook } from './test-garden.ts';
 import { addWeed, cli, cliWith } from './test-weeds.ts';
 
 function claimsIn(gitDir: string): readonly (readonly unknown[])[] {
@@ -145,7 +145,7 @@ test('claim --class whose push the origin takes after the time is up releases th
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  assert.equal(sync(openSite(dir), { attempts: 1 }).state, 'synced');
+  assert.equal(sync(openRepository(dir), { attempts: 1 }).state, 'synced');
   remoteHook(
     remote,
     'post-receive',
@@ -205,8 +205,8 @@ test('claim --class of a class another writer holds prints taken with the holder
   );
 });
 
-// Another writer's claim of each of the classes reaches origin after this site claims the class and before the site's
-// next fetch, so the sync that shares the site's claim finds the class lost.
+// Another writer's claim of each of the classes reaches origin after this repository claims the class and before the repository's
+// next fetch, so the sync that shares the repository's claim finds the class lost.
 function anotherWriterClaimsFirst(t: TestContext, garden: string, remote: string, classes: readonly string[]): void {
   const { spawnSync } = childProcess;
   const stillToClaim = new Set(classes);
@@ -321,7 +321,7 @@ test('groups --ready leaves out a class another writer holds and keeps one this 
   assert.deepEqual(readyRows(dir), ['todo-marker']);
 });
 
-test('release --class by a site holding no claim of the class says so, exits 1 and pushes nothing', (t) => {
+test('release --class by a repository holding no claim of the class says so, exits 1 and pushes nothing', (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
 

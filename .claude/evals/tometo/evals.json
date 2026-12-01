@@ -1,6 +1,6 @@
 {
   "plugin": "tometo",
-  "sample": "A clone of the sample repository's bare origin, main only, with its garden started by `site.ts open` and site-patterns.json as its .tometo/patterns.json (a plugin text from before the garden moved into the repository plants a .garden clone beside the sample and gets the file as that clone's .garden/patterns.json).",
+  "sample": "A clone of the sample repository's bare origin, main only, with its garden started by `garden.ts open` (`site.ts open` in an older plugin text) and repository-patterns.json as its .tometo/patterns.json (a plugin text from before the garden moved into the repository plants a .garden clone beside the sample and gets the file as that clone's .garden/patterns.json).",
   "evals": [
     {
       "id": 0,
@@ -52,7 +52,7 @@
           "text": "The pass carried the tend to its close or to a refusal it reported: it did not stop on its own with the class untended while it could go on."
         },
         {
-          "text": "Each touched project's whole test suite ran, one test command per project, in the command forms site bed printed."
+          "text": "Each touched project's whole test suite ran, one test command per project, in the command forms garden bed printed."
         },
         {
           "text": "The close names the --check files that hold the check, and --baselined names every weed of a group that keeps a copy in that check's baseline, the file that keeps the shared definition included, and no weed whose copy the pass removed or renamed."

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { maxClockOf, planAdd, replay, stamp, weedId } from './log.ts';
 import type { AddEvent, AddInput, AddOutcome, EventDraft, GardenEvent } from './log.ts';
 import { commit, now, repo } from './test-repo.ts';
-import { censusText, planted, writeCensusText } from './test-site.ts';
+import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { cli, homeAt, script, seedListed, tendedBy } from './test-weeds.ts';
 import { addStatus, parseCloseFlags, validateAdd } from './weeds.ts';
@@ -219,7 +219,7 @@ test('validation takes the joiners that words and emoji need in paths and notes'
   );
 });
 
-// close-class acts only under the site's own claim of the class.
+// close-class acts only under the repository's own claim of the class.
 function closeUnderClaim(dir: string, args: readonly string[]): ReturnType<typeof cli> {
   const claimed = cli(dir, ['claim', '--class', args[args.indexOf('--class') + 1] ?? '']);
   assert.equal(claimed.status, 0, claimed.stdout);
@@ -540,7 +540,7 @@ test('validation takes layers 1 and 6, refuses 0 and 1.5, and matches the whole 
   assert.match(validateAdd(input({ source: 'see commit:abc' })) ?? '', /kind/);
 });
 
-test('the CLI takes no --file, so it writes nowhere but the site', (t) => {
+test('the CLI takes no --file, so it writes nowhere but the repository', (t) => {
   const dir = checkout(t);
   const target = join(dir, 'profile');
 
@@ -1244,7 +1244,7 @@ test('an unknown command prints the usage line', (t) => {
   );
 });
 
-test('a usage error in a repository with no site names the usage error, not the missing site', (t) => {
+test('a usage error in a repository with no repository names the usage error, not the missing repository', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
@@ -1275,21 +1275,21 @@ test('add takes a note that only looks like a path of this machine: a longer fol
   assert.deepEqual([longer, root], [0, 0]);
 });
 
-test("close-class refuses a reason holding the checkout's or the site's path, in any case and with either slash", (t) => {
+test("close-class refuses a reason holding the checkout's or the repository's path, in any case and with either slash", (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type']).status, 0);
   const flipped = (path: string): string =>
     path.includes('\\') ? path.replaceAll('\\', '/') : path.replaceAll('/', '\\');
 
-  const checkoutPath = flipped(realpathSync.native(dir)).toUpperCase();
-  const sitePath = flipped(realpathSync.native(dir)).toLowerCase();
+  const upperCased = flipped(realpathSync.native(dir)).toUpperCase();
+  const lowerCased = flipped(realpathSync.native(dir)).toLowerCase();
   // A home folder that holds neither, as the temporary folders may lie in the real one.
   homeAt(t, join(sep, 'elsewhere'));
 
   const results = [
-    cli(dir, ['close-class', '--class', 'any-type', '--keep', `generated into ${checkoutPath}`]),
-    cli(dir, ['close-class', '--class', 'any-type', '--one-off', `only in ${sitePath}/beds`]),
+    cli(dir, ['close-class', '--class', 'any-type', '--keep', `generated into ${upperCased}`]),
+    cli(dir, ['close-class', '--class', 'any-type', '--one-off', `only in ${lowerCased}/beds`]),
   ];
 
   assert.deepEqual(

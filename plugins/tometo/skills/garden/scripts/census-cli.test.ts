@@ -1,15 +1,15 @@
 // Run: node --test census-cli.test.ts
-// The census command line against a garden site: what it records, reads back and prints.
+// The census command line against a garden repository: what it records, reads back and prints.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { censusRef, parseCensus, pendingCensusRef, writePendingCensus } from './store-census.ts';
-import { census, censusCli, takeAndRecord, todoPatterns, writeSitePatterns } from './test-census.ts';
+import { census, censusCli, takeAndRecord, todoPatterns, writeRepositoryPatterns } from './test-census.ts';
 import { run } from './census.ts';
 import { capturingIo, commit, git, repo, summaryOf } from './test-repo.ts';
-import { censusText, planted, writeCensusText } from './test-site.ts';
+import { censusText, planted, writeCensusText } from './test-garden.ts';
 
 test('the CLI writes its census to the pending ref of the commit the rev names, not of the rev', async (t) => {
   const dir = planted(t);
@@ -196,7 +196,7 @@ test('--out and --patterns are not options: the census goes to the garden, and i
 test("the census counts the extra patterns in the checkout's .tometo/patterns.json", async (t) => {
   const dir = planted(t);
   commit(dir, { 'src/t.ts': '// TODO: one\n' });
-  writeSitePatterns(dir);
+  writeRepositoryPatterns(dir);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -204,9 +204,9 @@ test("the census counts the extra patterns in the checkout's .tometo/patterns.js
   assert.match(result.stdout, /^todo +1 {2}new$/m);
 });
 
-test('the census prints each pattern the site adds or overrides, with its regex, so no one opens the site file', async (t) => {
+test('the census prints each pattern the repository adds or overrides, with its regex, so no one opens the repository file', async (t) => {
   const dir = planted(t);
-  writeSitePatterns(dir);
+  writeRepositoryPatterns(dir);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -219,7 +219,10 @@ test('the census prints each pattern the site adds or overrides, with its regex,
 
 test('a repository pattern that searches its own paths names them after its regex', async (t) => {
   const dir = planted(t);
-  writeSitePatterns(dir, JSON.stringify({ patterns: [{ id: 'todo', regex: 'TODO', paths: ['**/*.md', 'docs/**'] }] }));
+  writeRepositoryPatterns(
+    dir,
+    JSON.stringify({ patterns: [{ id: 'todo', regex: 'TODO', paths: ['**/*.md', 'docs/**'] }] }),
+  );
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -232,7 +235,7 @@ test('a repository pattern that searches its own paths names them after its rege
 
 test("a checkout's .tometo/patterns.json that is not JSON is refused, naming the file", async (t) => {
   const dir = planted(t);
-  writeSitePatterns(dir, '{ "patterns": [\n');
+  writeRepositoryPatterns(dir, '{ "patterns": [\n');
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -243,9 +246,9 @@ test("a checkout's .tometo/patterns.json that is not JSON is refused, naming the
   );
 });
 
-test("a census taken with the site's extra patterns carries them, so a clone without the file counts the same", async (t) => {
+test("a census taken with the repository's extra patterns carries them, so a clone without the file counts the same", async (t) => {
   const dir = planted(t);
-  writeSitePatterns(dir);
+  writeRepositoryPatterns(dir);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -254,9 +257,9 @@ test("a census taken with the site's extra patterns carries them, so a clone wit
   assert.equal(git(dir, ['show', `${pendingCensusRef(sha)}:patterns.json`]), todoPatterns.trim());
 });
 
-test('a site with no .tometo/patterns.json counts with the extra patterns the previous census carried', async (t) => {
+test('a repository with no .tometo/patterns.json counts with the extra patterns the previous census carried', async (t) => {
   const dir = planted(t);
-  writeSitePatterns(dir);
+  writeRepositoryPatterns(dir);
   await takeAndRecord(dir);
   rmSync(join(dir, '.tometo', 'patterns.json'));
   commit(dir, { 'src/t.ts': '// TODO: one\n' });
@@ -347,9 +350,9 @@ test('a pattern carried by the recorded census that git grep refuses is named wi
   );
 });
 
-test("a bundled pattern whose git grep fails is named by its id alone, beside the site's own patterns", async (t) => {
+test("a bundled pattern whose git grep fails is named by its id alone, beside the repository's own patterns", async (t) => {
   const dir = planted(t);
-  writeSitePatterns(dir);
+  writeRepositoryPatterns(dir);
   const blob = git(dir, ['rev-parse', 'HEAD:src/a.ts']);
   rmSync(join(dir, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
 
@@ -364,7 +367,7 @@ test('a census in a repository with no garden is refused, saying to open the gar
 
   const result = censusCli(dir, ['--rev', 'HEAD']);
 
-  assert.deepEqual([result.status, /no garden in .*; run site\.ts open first/.test(result.stderr)], [2, true]);
+  assert.deepEqual([result.status, /no garden in .*; run garden\.ts open first/.test(result.stderr)], [2, true]);
 });
 
 test('a recorded census that is not a census is refused by name and left as it was', async (t) => {
@@ -534,7 +537,7 @@ test('a pattern with exactly as many hits as the census keeps is not named as ca
 
 test('a census with git tracing on counts as usual, though the trace quotes a pattern that holds "error: "', async (t) => {
   const dir = planted(t);
-  writeSitePatterns(
+  writeRepositoryPatterns(
     dir,
     `${JSON.stringify({ patterns: [{ id: 'typed-catch', regex: 'catch \\(error: unknown\\)' }] })}\n`,
   );

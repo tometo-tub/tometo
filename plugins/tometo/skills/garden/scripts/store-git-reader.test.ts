@@ -8,7 +8,7 @@ import type { FromPump, Pump, ToPump } from './store-git-reader.ts';
 import { repo } from './test-repo.ts';
 
 const oid = 'a'.repeat(40);
-const at = { cwd: 'D:/site', overrides: {} };
+const at = { cwd: 'D:/repository', overrides: {} };
 
 // A pump with no process: each message posted gets the replies `respond` gives it, taken in order.
 function scriptedPump(respond: (message: ToPump) => readonly FromPump[]) {
@@ -76,7 +76,7 @@ test('an id read starts one git cat-file in the folder and asks it for the name'
           reader: 1,
           command: 'git',
           args: ['cat-file', '--batch-command', '--buffer', '-Z'],
-          cwd: 'D:/site',
+          cwd: 'D:/repository',
           env: { GIT_DIR: '' },
         },
         { kind: 'write', reader: 1, bytes: 'info HEAD\0flush\0' },
@@ -99,7 +99,7 @@ test('a read with its own env asks a git of its own, so no other object store an
   const { posted, pump } = scriptedPump(oneCommitGit);
   const reads = readerOf(pump);
   reads.ids(at, ['HEAD']);
-  reads.ids({ cwd: 'D:/site', overrides: { GIT_NO_LAZY_FETCH: '1' } }, ['HEAD']);
+  reads.ids({ cwd: 'D:/repository', overrides: { GIT_NO_LAZY_FETCH: '1' } }, ['HEAD']);
   reads.ids(at, ['HEAD']);
 
   assert.deepEqual(
@@ -383,8 +383,8 @@ test('output another git sends while one reads forgets neither git', () => {
 test('the same env overrides in another order ask the same git', () => {
   const { posted, pump } = scriptedPump(oneCommitGit);
   const reads = readerOf(pump);
-  reads.ids({ cwd: 'D:/site', overrides: { GIT_A: '1', GIT_B: '2' } }, ['HEAD']);
-  reads.ids({ cwd: 'D:/site', overrides: { GIT_B: '2', GIT_A: '1' } }, ['HEAD']);
+  reads.ids({ cwd: 'D:/repository', overrides: { GIT_A: '1', GIT_B: '2' } }, ['HEAD']);
+  reads.ids({ cwd: 'D:/repository', overrides: { GIT_B: '2', GIT_A: '1' } }, ['HEAD']);
 
   assert.deepEqual(postedLines(posted), ['start 1', 'write 1', 'write 1']);
 });

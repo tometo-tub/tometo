@@ -181,7 +181,10 @@ export function scaffold(sample: Sample, origin: string, patterns: string): void
   mkdirSync(dirname(bare), { recursive: true });
   runOrThrow('git', ['clone', '-q', '--bare', '--single-branch', '--branch', 'main', origin, bare], dirname(bare));
   runOrThrow('git', ['clone', '-q', bare, clone], dirname(clone));
-  runOrThrow(process.execPath, [`${sample.plugin}/skills/garden/scripts/site.ts`, 'open'], clone);
+  // An older plugin text names the script site.ts.
+  const scripts = `${sample.plugin}/skills/garden/scripts`;
+  const opener = existsSync(`${scripts}/garden.ts`) ? `${scripts}/garden.ts` : `${scripts}/site.ts`;
+  runOrThrow(process.execPath, [opener, 'open'], clone);
   const folder = gardenLayout(clone).patternsFolder;
   mkdirSync(folder, { recursive: true });
   copyFileSync(patterns, `${folder}/patterns.json`);
@@ -419,7 +422,7 @@ if (isMainModule(import.meta.url)) {
   if (evalName === undefined) {
     const origin = required('LZ_EVAL_SAMPLE_ORIGIN');
     unscaffolded(samples(input)).forEach((sample) => {
-      scaffold(sample, origin, `${evalsDir}/site-patterns.json`);
+      scaffold(sample, origin, `${evalsDir}/repository-patterns.json`);
       console.log(`scaffolded ${sample.sample}`);
     });
   } else {
@@ -455,7 +458,7 @@ if (isMainModule(import.meta.url)) {
         plan.flatMap((run) => [...sampleFolders(run.sample), olderGardenClone(run.sample)]),
       );
       plan.forEach((run) => {
-        scaffold(run, origin, `${evalsDir}/site-patterns.json`);
+        scaffold(run, origin, `${evalsDir}/repository-patterns.json`);
       });
     }
 

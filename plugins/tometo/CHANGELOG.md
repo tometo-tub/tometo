@@ -54,7 +54,7 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `where` (line included) and source, is skipped and named on stderr, and a close ends only the weeds of its own
     class. A sync names on stderr what it left out, kept local or gave back (a shared census that is not one, a
     census of a commit `origin` lacks, a bed `origin` did not take, a claim another writer won): every sync of a
-    `site.ts` command, the first sync of `weeds.ts claim`, and the last sync of `weeds.ts close`, `close-class` and
+    `garden.ts` command, the first sync of `weeds.ts claim`, and the last sync of `weeds.ts close`, `close-class` and
     `release`.
   - Privacy: events take repository-relative paths only, and an event that holds this machine's paths is refused. A
     bed that holds them, or that would bring `origin` a commit other than its own, stays local, as does every bed
@@ -71,12 +71,12 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     than seven hours after the reader's clock, holds nothing. A claim names its holder by `tometo.name`, else by
     `writer` and the first 8 characters of the clone's random writer id, never by `user.name`.
   - Bed: works in a bed, a worktree of the repository at `.claude/worktrees/tometo-<class>` on branch
-    `tometo/<class>`, which `site.ts open` hides from `git status` with a line in `.git/info/exclude` unless the
+    `tometo/<class>`, which `garden.ts open` hides from `git status` with a line in `.git/info/exclude` unless the
     repository's ignore rules already do, and says to add the folder to `.gitignore` while the root `.gitignore`
-    does not hide it, or that a `.gitignore` lets it back in. `site.ts bed` exits 1 while `user.name` or
+    does not hide it, or that a `.gitignore` lets it back in. `garden.ts bed` exits 1 while `user.name` or
     `user.email` is not set, so no bed commit carries an identity git made up from the machine's login and host
     name. The bed comes with the checkout's Node.js dependencies linked in or an install command named (npm, pnpm,
-    Yarn 1, Yarn 4 or later). `site.ts bed` also prints `run` and `tool`, the forms that run a package script and a
+    Yarn 1, Yarn 4 or later). `garden.ts bed` also prints `run` and `tool`, the forms that run a package script and a
     tool in the bed from the checkout, and `back`, the call back to the checkout. A class tended again before its bed
     lands is tended in the same bed.
   - Close: closes the class as tended, one-off or kept. A tended close names the bed and where each of its checks
@@ -96,7 +96,7 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     reads the bed's config and a missing tool fails instead of being downloaded. The README lists the permission
     rules a pass needs in a session that cannot ask.
   - Permissions: carries its own rules for reading the `tend` skill and the `garden` references and for running
-    the `site.ts` and `weeds.ts` scripts.
+    the `garden.ts` and `weeds.ts` scripts.
 - `gardener` agent: the fork the `garden` skill runs in. Reads the repository and writes only through the
   garden scripts. Runs on the session's model (`model: inherit`).
 - Git reads: on Windows, where starting a git process is slow, each script command reads git objects through one

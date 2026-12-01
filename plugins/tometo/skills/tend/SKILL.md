@@ -7,7 +7,7 @@ allowed-tools:
   - Read(/${CLAUDE_SKILL_DIR}/**)
   - Read(${CLAUDE_PLUGIN_ROOT}/skills/garden/references/**)
   - Read(/${CLAUDE_PLUGIN_ROOT}/skills/garden/references/**)
-  - Bash(node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/site.ts" *)
+  - Bash(node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/garden.ts" *)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/weeds.ts" *)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/diffs.ts" planted *)
 ---
@@ -43,8 +43,8 @@ another clone can tend the class; the bed and its commits stay for the next pass
 that stopped (a usage limit, a restart), first renew the claim from the repository's checkout with
 `weeds claim --class <class>`; when that prints anything but `claimed`, stop and report its line.
 
-Two scripts of the `garden` skill do the garden's bookkeeping: `site` below is
-`node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/site.ts"`, and `weeds` is
+Two scripts of the `garden` skill do the garden's bookkeeping: `garden` below is
+`node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/garden.ts"`, and `weeds` is
 `node "${CLAUDE_PLUGIN_ROOT}/skills/garden/scripts/weeds.ts"`, run from the repository's checkout: they find the
 garden from there. Both run without asking when the Bash call holds that command alone, as written.
 `<checkout>` below is the repository's checkout, the directory the session started in.
@@ -54,14 +54,14 @@ working directory. Then:
 
 - Stay in the repository's checkout and point each command at the bed (`<bed>`, the full path
   `<checkout>/.claude/worktrees/tometo-<class>`). Git: `git -C "<bed>" ...`. Run a package script with the `run` form and a tool with no
-  script with the `tool` form that `site bed` prints (step 4), filling in `<script>`, `<tool>` and `<args>` (an
+  script with the `tool` form that `garden bed` prints (step 4), filling in `<script>`, `<tool>` and `<args>` (an
   empty `<args>` drops the placeholder, and a `--` before it too) and nothing else, with paths relative to the bed,
   such as `prettier --check .` or `nx run-many -t lint --output-style=static`: the tool starts in the bed's root,
   where it finds the bed's config and ignore files. Never run `node` as the tool: run a test file through the
   project's test script, or `cd "<bed>" && node --test <file>`.
   Put options before file and path arguments: many tools read what follows the files as more files. In an Nx
   workspace, add `--output-style=static` to every `nx run` and `nx run-many`, so each task's output is in the tool
-  result. `site` and `weeds` find the garden from the checkout.
+  result. `garden` and `weeds` find the garden from the checkout.
 - Learn what an installed tool does from its `--help` or its documentation, and its version from the lockfile or
   `npm --prefix "<bed>" ls <package>`; never read `node_modules`.
 - After every command that starts with `cd`, send the `back` form as your very next call: the shell stays in the bed
@@ -85,8 +85,8 @@ working directory. Then:
 
 ## 1. Pick the class
 
-Run `site open`, passing `--base <branch>` when the arguments name one; its JSON line names `<base>`
-(`${CLAUDE_PLUGIN_ROOT}/skills/garden/references/site.md` explains it). Then claim the class, so no other
+Run `garden open`, passing `--base <branch>` when the arguments name one; its JSON line names `<base>`
+(`${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` explains it). Then claim the class, so no other
 clone or CI run tends it at the same time: `weeds claim --class <class>` with a class argument, else `weeds claim`,
 which takes the first ready class (open weeds in two or more files, not `stale-verification` or `repeated-lesson`,
 not claimed by another writer) and prints it; say which. It prints `claimed <class> until <time>` and exits 0 when the
@@ -164,14 +164,14 @@ row fits, and why), where it lives, and the message it prints.
 
 ## 4. Make the bed
 
-Run `site bed --class <class> --base <base>`; its JSON line names `<bed>` and the `<start>` commit, which you keep,
+Run `garden bed --class <class> --base <base>`; its JSON line names `<bed>` and the `<start>` commit, which you keep,
 and the `run`, `tool` and `back` forms the bed rules above use.
 It syncs first and makes the bed only while you hold the claim; exit 1 stops the pass, and you report its line as it
 is. On a bed that exists it merges the base in first, keeping the bed's work. When another clone tended the class
 before, the bed starts from, or merges in, the bed that clone shared.
 When its `deps` is `install`, run the command its `install` field names before anything else in the bed: the bed has
 no dependencies until you do. When it is `linked` and a later step changes the bed's dependencies (a new lint
-plugin, say), remove the link and install first, as `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/site.md` says
+plugin, say), remove the link and install first, as `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` says
 under "Beds"; never install through the link, which would write into the checkout's `node_modules`.
 
 Then, before your first edit to the bed's files, take the starting results, so a failure that predates your change

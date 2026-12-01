@@ -8,7 +8,7 @@ allowed-tools:
   - Read(${CLAUDE_SKILL_DIR}/**)
   - Read(/${CLAUDE_SKILL_DIR}/**)
   - Bash(node --version)
-  - Bash(node "${CLAUDE_SKILL_DIR}/scripts/site.ts" *)
+  - Bash(node "${CLAUDE_SKILL_DIR}/scripts/garden.ts" *)
   - Bash(node "${CLAUDE_SKILL_DIR}/scripts/census.ts" *)
   - Bash(node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" *)
   - Bash(node "${CLAUDE_SKILL_DIR}/scripts/diffs.ts" *)
@@ -36,7 +36,7 @@ Stay in the repository's working directory for the whole tick and run every comm
 included, one command per Bash call: no shell variables, functions, loops, pipes or `&&` chains around them. Add
 no options to `git log` and `git show` beyond the ones below. Read a file as it is on the base with
 `git show <base>:<path>`. The Read, Grep and Glob tools see the checkout, which is often another branch than
-`<base>`, so confirm a hit with `git show <base>:<path>` before queueing it. Write only through `site.ts`,
+`<base>`, so confirm a hit with `git show <base>:<path>` before queueing it. Write only through `garden.ts`,
 `census.ts` and `weeds.ts`; run no other command but those searches, and no `cd`, file write or redirect.
 
 ## 1. Open the garden
@@ -45,14 +45,14 @@ Check `node --version` is 22.18 or newer (the scripts are TypeScript that Node.j
 and stop. Then:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/site.ts" open $ARGUMENTS
+node "${CLAUDE_SKILL_DIR}/scripts/garden.ts" open $ARGUMENTS
 ```
 
 It plants the garden in the repository's own refs on the first tick, picks the base on every tick, and syncs the queue
-with the repository's `origin`. The last line is JSON: `site` (the repository's main checkout), `created`, `base` (the branch to
+with the repository's `origin`. The last line is JSON: `checkout` (the repository's main checkout), `created`, `base` (the branch to
 watch, such as `main` or `origin/main`, written `<base>`), `seeded` (false until a seed pass is recorded, in this
 clone or another), and `shared` (the share state: `local`, `synced`, `offline`, `read-only` or `behind`; see "The
-share states" under "Open, sync" in `${CLAUDE_SKILL_DIR}/references/site.md`). Any share state is fine: the tick
+share states" under "Open, sync" in `${CLAUDE_SKILL_DIR}/references/garden.md`). Any share state is fine: the tick
 goes on with this clone's own queue. Done when it exits 0.
 
 ## 2. Take the census
@@ -82,9 +82,9 @@ shortened with `git rev-parse --short <sha>`. Done when it exits 0; then take th
   whatever the census says; it ends with its own sync and report. A seed pass cut short runs again on the next tick.
 - `behind` is true: another run already read past this base commit. Reply with the one line
   `garden: <base> at <short sha> is behind the garden's census`, and stop.
-- `previousSha` is `null` on a seeded site: there is nothing this checkout can compare against (the census was
+- `previousSha` is `null` on a seeded garden: there is nothing this checkout can compare against (the census was
   removed, or another clone recorded it at a commit this checkout has not fetched). Run
-  `node "${CLAUDE_SKILL_DIR}/scripts/site.ts" sync --census <sha>`, reply with the one line
+  `node "${CLAUDE_SKILL_DIR}/scripts/garden.ts" sync --census <sha>`, reply with the one line
   `garden: census recorded on <base> at <short sha>; shared: <state> (<reason>)`, with `pending` for `recorded` when
   it said on stderr that the census stays pending, `<state>` the sync's `shared` and `(<reason>)` only when it gave
   one, and stop.
@@ -179,7 +179,7 @@ queued or a documented copy.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" groups --ready
-node "${CLAUDE_SKILL_DIR}/scripts/site.ts" sync --census <sha>
+node "${CLAUDE_SKILL_DIR}/scripts/garden.ts" sync --census <sha>
 ```
 
 `sync --census` records the census of step 2 as the garden's census, unless another clone already recorded one of a
@@ -193,7 +193,7 @@ A class whose open weeds sit in two or more places (files) is ready to tend: sev
 `groups --ready` prints the ready classes `tend` takes on its own: not `stale-verification` or `repeated-lesson`,
 and claimed by no other clone.
 
-Done when `site.ts sync --census <sha>` exits 0. Then reply with this form, every `<slot>` filled as the list below
+Done when `garden.ts sync --census <sha>` exits 0. Then reply with this form, every `<slot>` filled as the list below
 says. The reply is exactly these five lines: the last character of the reply ends the `shared:` line. The reason for
 each weed is in its `--note`, what was not read is in the counts, and what was not queued is on `left out:`; the
 reply holds nothing the form has no line for.

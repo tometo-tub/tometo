@@ -15,7 +15,7 @@ import {
   refsUnder,
 } from './store-git.ts';
 import { commitStream, lostToAnotherWriter } from './store-log.ts';
-import type { Located, LostToAnotherWriter, Site } from './store-log.ts';
+import type { Located, LostToAnotherWriter, Repository } from './store-log.ts';
 
 export const censusRef = `${sharedNamespace}census`;
 
@@ -66,21 +66,21 @@ export interface StoredCensus {
   readonly patterns: string | undefined;
 }
 
-export function writePendingCensus(site: Located, sha: string, text: string, patterns?: string): void {
+export function writePendingCensus(repository: Located, sha: string, text: string, patterns?: string): void {
   const files = [
     { path: 'census.json', text },
     ...(patterns === undefined ? [] : [{ path: 'patterns.json', text: patterns }]),
   ];
-  git(site.path, ['fast-import', '--quiet', '--done', '--force', '--date-format=rfc2822'], {
-    input: commitStream(site, pendingCensusRef(sha), 'garden: census\n', files),
+  git(repository.path, ['fast-import', '--quiet', '--done', '--force', '--date-format=rfc2822'], {
+    input: commitStream(repository, pendingCensusRef(sha), 'garden: census\n', files),
   });
 }
 
 export type ReadCensus =
   { readonly kind: 'none' } | { readonly kind: 'not a census' } | ({ readonly kind: 'census' } & StoredCensus);
 
-export function readCensusAt(site: string, ref: string): ReadCensus {
-  const [text, patterns] = catFileBatch(site, [`${ref}:census.json`, `${ref}:patterns.json`], (name) => name).map(
+export function readCensusAt(repository: string, ref: string): ReadCensus {
+  const [text, patterns] = catFileBatch(repository, [`${ref}:census.json`, `${ref}:patterns.json`], (name) => name).map(
     ([, object]) => (object.kind === 'blob' ? object.text : undefined),
   );
 
@@ -97,8 +97,8 @@ export function readCensusAt(site: string, ref: string): ReadCensus {
   }
 }
 
-export function readableCensus(site: string, ref: string): Census | undefined {
-  const read = readCensusAt(site, ref);
+export function readableCensus(repository: string, ref: string): Census | undefined {
+  const read = readCensusAt(repository, ref);
 
   return read.kind === 'census' ? read.census : undefined;
 }
@@ -108,37 +108,37 @@ export interface Recorded {
   readonly sha: string | undefined;
 }
 
-export function holdsCensusCovering(site: Located, pendingSha: string): boolean {
-  const [pending, local] = objectIds(site.path, [pendingCensusRef(pendingSha), censusRef]);
+export function holdsCensusCovering(repository: Located, pendingSha: string): boolean {
+  const [pending, local] = objectIds(repository.path, [pendingCensusRef(pendingSha), censusRef]);
 
-  return pending !== undefined || covers(site, censusAt(site, local), pendingSha);
+  return pending !== undefined || covers(repository, censusAt(repository, local), pendingSha);
 }
 
-function censusAt(site: Pick<Site, 'path'>, local: string | undefined): Census | undefined {
-  return local === undefined ? undefined : readableCensus(site.path, local);
+function censusAt(repository: Pick<Repository, 'path'>, local: string | undefined): Census | undefined {
+  return local === undefined ? undefined : readableCensus(repository.path, local);
 }
 
-function covers(site: Located, held: Census | undefined, pendingSha: string): boolean {
-  return held !== undefined && isKnownAncestor(site.path, pendingSha, held.sha);
+function covers(repository: Located, held: Census | undefined, pendingSha: string): boolean {
+  return held !== undefined && isKnownAncestor(repository.path, pendingSha, held.sha);
 }
 
-function recordPendingCensus(site: Located, pendingSha: string): Recorded | LostToAnotherWriter {
-  const [pending, local] = objectIds(site.path, [pendingCensusRef(pendingSha), censusRef]);
-  const held = censusAt(site, local);
+function recordPendingCensus(repository: Located, pendingSha: string): Recorded | LostToAnotherWriter {
+  const [pending, local] = objectIds(repository.path, [pendingCensusRef(pendingSha), censusRef]);
+  const held = censusAt(repository, local);
 
-  if (pending === undefined || covers(site, held, pendingSha)) {
+  if (pending === undefined || covers(repository, held, pendingSha)) {
     return { local, sha: held?.sha };
   }
 
-  return moveRefIfStill(site.path, censusRef, pending, local)
+  return moveRefIfStill(repository.path, censusRef, pending, local)
     ? { local: pending, sha: pendingSha }
     : lostToAnotherWriter;
 }
 
-function localCensusIsNewer(site: Located, local: string | undefined, theirs: Census): boolean {
-  const mine = censusAt(site, local);
+function localCensusIsNewer(repository: Located, local: string | undefined, theirs: Census): boolean {
+  const mine = censusAt(repository, local);
 
-  return mine !== undefined && mine.sha !== theirs.sha && isKnownAncestor(site.path, theirs.sha, mine.sha);
+  return mine !== undefined && mine.sha !== theirs.sha && isKnownAncestor(repository.path, theirs.sha, mine.sha);
 }
 
 export interface CensusTips {
@@ -152,11 +152,11 @@ interface Settled {
 }
 
 export function settleCensus(
-  site: Located,
+  repository: Located,
   tips: CensusTips,
   pendingSha: string | undefined,
 ): (Settled & { readonly recorded: Recorded | undefined }) | LostToAnotherWriter {
-  const adopted = adoptSharedCensus(site, tips);
+  const adopted = adoptSharedCensus(repository, tips);
 
   if (adopted === lostToAnotherWriter) {
     return adopted;
@@ -166,35 +166,37 @@ export function settleCensus(
     return { ...adopted, recorded: undefined };
   }
 
-  const recorded = recordPendingCensus(site, pendingSha);
+  const recorded = recordPendingCensus(repository, pendingSha);
 
   return recorded === lostToAnotherWriter ? recorded : { ...adopted, local: recorded.local, recorded };
 }
 
-function adoptSharedCensus(site: Located, { local, shared }: CensusTips): Settled | LostToAnotherWriter {
+function adoptSharedCensus(repository: Located, { local, shared }: CensusTips): Settled | LostToAnotherWriter {
   if (shared === undefined || shared === local) {
     return { local, ignored: false };
   }
 
-  const theirs = readableCensus(site.path, shared);
+  const theirs = readableCensus(repository.path, shared);
 
   if (theirs === undefined) {
     return { local, ignored: true };
   }
 
-  if (localCensusIsNewer(site, local, theirs)) {
+  if (localCensusIsNewer(repository, local, theirs)) {
     return { local, ignored: false };
   }
 
-  return moveRefIfStill(site.path, censusRef, shared, local) ? { local: shared, ignored: false } : lostToAnotherWriter;
+  return moveRefIfStill(repository.path, censusRef, shared, local)
+    ? { local: shared, ignored: false }
+    : lostToAnotherWriter;
 }
 
 export function finishPendingCensus(
-  site: Located,
+  repository: Located,
   pendingSha: string,
   triedRecord: Recorded | undefined,
 ): LostToAnotherWriter | undefined {
-  const recorded = triedRecord ?? recordPendingCensus(site, pendingSha);
+  const recorded = triedRecord ?? recordPendingCensus(repository, pendingSha);
 
   if (recorded === lostToAnotherWriter) {
     return recorded;
@@ -202,14 +204,14 @@ export function finishPendingCensus(
 
   const pendingPrefix = pendingCensusRef('');
   // Stryker disable next-line ArrayDeclaration: with no prefix git lists every ref, and a ref outside the pending ones leaves a commit id or an ancestor of the census after the prefix's length only by a name made for it
-  const deletes = [...refsUnder(site.path, [pendingPrefix])].filter(([name]) => {
+  const deletes = [...refsUnder(repository.path, [pendingPrefix])].filter(([name]) => {
     const sha = name.slice(pendingPrefix.length);
 
-    return sha === pendingSha || (recorded.sha !== undefined && isKnownAncestor(site.path, sha, recorded.sha));
+    return sha === pendingSha || (recorded.sha !== undefined && isKnownAncestor(repository.path, sha, recorded.sha));
   });
 
   if (deletes.length > 0) {
-    gitSucceeds(site.path, ['update-ref', '--stdin'], {
+    gitSucceeds(repository.path, ['update-ref', '--stdin'], {
       input: deletes.map(([name, oid]) => `delete ${name} ${oid}\n`).join(''),
     });
   }
@@ -219,15 +221,15 @@ export function finishPendingCensus(
 
 export type LocalCensus = 'to push' | 'unreadable' | { readonly keptLocal: string };
 
-export function localCensusOf(site: Located, ref: string): LocalCensus {
-  const sha = readableCensus(site.path, ref)?.sha;
+export function localCensusOf(repository: Located, ref: string): LocalCensus {
+  const sha = readableCensus(repository.path, ref)?.sha;
 
   if (sha === undefined) {
     return 'unreadable';
   }
 
   const holders = optionalGit(
-    site.path,
+    repository.path,
     ['for-each-ref', '--count=1', '--format=%(refname)', `--contains=${sha}`, 'refs/remotes/origin/'],
     { readsOnly: true },
   );

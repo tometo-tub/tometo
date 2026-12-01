@@ -74,12 +74,16 @@ function checkFileOffBase(landing: Landing): boolean {
   return hasCheck(fork) && bedChangeMissingFromBase(landing);
 }
 
-export function offBaseIn(cwd: string, site: string, census: string | undefined): (tended: TendedClose) => BaseLabel {
+export function offBaseIn(
+  cwd: string,
+  repository: string,
+  census: string | undefined,
+): (tended: TendedClose) => BaseLabel {
   const labelByBedAndCheck = new Map<string, BaseLabel>();
   let base: { readonly value: string | undefined } | undefined;
 
   return (tended) => {
-    base ??= { value: census ?? readableCensus(site, censusRef)?.sha };
+    base ??= { value: census ?? readableCensus(repository, censusRef)?.sha };
     const key = `${tended.by}\0${tended.check}`;
     const offBase = labelByBedAndCheck.get(key) ?? checkOffBase(cwd, base.value, tended);
     labelByBedAndCheck.set(key, offBase);

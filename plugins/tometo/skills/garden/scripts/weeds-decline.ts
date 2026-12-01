@@ -19,7 +19,7 @@ export interface Decline {
 
 const strayIn = '--in goes with --class duplicate-function --where <path> only';
 
-/** Why the decline's flags cannot go together, which needs no site, or null. */
+/** Why the decline's flags cannot go together, which needs no repository, or null. */
 export function declineUsageProblem({ weedClass, where, record, read }: Decline): string | null {
   if (weedClass !== 'duplicate-function') {
     return record === undefined ? null : strayIn;

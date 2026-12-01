@@ -36,12 +36,12 @@ Quotes are Lauren's, from her posts and her interview with Matt Pocock
 
 ## The Trust Ladder
 
-| Concept                                                                                    | In tometo                                                                                                                               |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Trust grows with tools that let agents prove their work                                    | `missing-check` queues a kind of check the repository lacks; each check a tend pass adds is one more thing agents can prove.            |
-| **Caution: stuck low**, too busy micromanaging to sharpen knives                           | The gardener does the noticing so a human only reads `ready to tend` lines.                                                             |
-| **Caution: verifiability**                                                                 | `stale-verification` and `claim-as-evidence` classes watch whether the repository's own verification keeps up.                          |
-| **Autopilot**: agents merge their own work and she reads the commit history in the morning | The tick is that morning read, done by an agent, and leaves its notes in the queue. Merging stays human: nothing in the site is pushed. |
+| Concept                                                                                    | In tometo                                                                                                                                           |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trust grows with tools that let agents prove their work                                    | `missing-check` queues a kind of check the repository lacks; each check a tend pass adds is one more thing agents can prove.                        |
+| **Caution: stuck low**, too busy micromanaging to sharpen knives                           | The gardener does the noticing so a human only reads `ready to tend` lines.                                                                         |
+| **Caution: verifiability**                                                                 | `stale-verification` and `claim-as-evidence` classes watch whether the repository's own verification keeps up.                                      |
+| **Autopilot**: agents merge their own work and she reads the commit history in the morning | The tick is that morning read, done by an agent, and leaves its notes in the queue. Merging stays human: no bed is merged into the user's branches. |
 
 ## Inner and outer loops
 
@@ -58,18 +58,18 @@ Quotes are Lauren's, from her posts and her interview with Matt Pocock
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Verification skill, small CLI, Feature Map**                                                                                               | Not built here; a repository's own verification is a separate job. The gardener queues `stale-verification` when a change to features does not update them, and leaves the refresh to that job. |
 | **A stack the agent can see**                                                                                                                | Not used.                                                                                                                                                                                       |
-| **Cloud agents**                                                                                                                             | Not used. The site is a local clone, which keeps the gardener off the machine's other checkouts.                                                                                                |
+| **Cloud agents**                                                                                                                             | Not used. The garden lives in the repository's own refs and each bed in its own worktree, which keeps the gardener off the user's checkout.                                                     |
 | **Dr Eggbot's healthchecks**: "Both stay quiet when there is nothing to propose. Do not create anything from a report until the user picks." | The one-line quiet tick, and propose-only for layer 3 guards.                                                                                                                                   |
 
 ## Measure a hundred times, cut once
 
-| Concept                                                                           | In tometo                                                                                                                           |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Restate in your own words**                                                     | Tend step 2: the root cause in two sentences before choosing a check.                                                               |
-| **README first**                                                                  | The plugin README and glossary were written before the first practice run.                                                          |
-| **Prototype, /architect**                                                         | Used to build the plugin itself (an arena of independent rebuilds of the scripts), not by the plugin.                               |
-| **Multi-phase plan with proof per task**                                          | Each skill step ends on a check.                                                                                                    |
-| **Shorten the skill**: delete exact commands as models improve, keep the workflow | The skills keep commands only where a mistake would cost (the census and queue commands, the site setup); judgement stays in prose. |
+| Concept                                                                           | In tometo                                                                                                                             |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Restate in your own words**                                                     | Tend step 2: the root cause in two sentences before choosing a check.                                                                 |
+| **README first**                                                                  | The plugin README and glossary were written before the first practice run.                                                            |
+| **Prototype, /architect**                                                         | Used to build the plugin itself (an arena of independent rebuilds of the scripts), not by the plugin.                                 |
+| **Multi-phase plan with proof per task**                                          | Each skill step ends on a check.                                                                                                      |
+| **Shorten the skill**: delete exact commands as models improve, keep the workflow | The skills keep commands only where a mistake would cost (the census and queue commands, the garden setup); judgement stays in prose. |
 
 ## pstack skills that overlap
 

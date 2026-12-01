@@ -369,7 +369,7 @@ test('prepareRuns writes the eval metadata per model and leaves the outputs fold
   );
 });
 
-// An origin with one commit on main, a patterns file and a git identity for the site, all in one temporary folder.
+// An origin with one commit on main, a patterns file and a git identity for the repository, all in one temporary folder.
 function scaffoldSetup(t: TestContext): { readonly origin: string; readonly head: string; readonly root: string } {
   const origin = repo(t);
   const head = commit(origin, { 'a.ts': 'export const a = 1;\n' });

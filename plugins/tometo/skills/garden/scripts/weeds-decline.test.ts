@@ -5,7 +5,7 @@ import type { TestContext } from 'node:test';
 import { test } from 'node:test';
 import { weedId } from './log.ts';
 import { commit, git, repo } from './test-repo.ts';
-import { censusText, planted, writeCensusText } from './test-site.ts';
+import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { logFiles } from './test-log.ts';
 import { bedFromMain, cli, readToken, seedListed } from './test-weeds.ts';
 
@@ -443,7 +443,7 @@ test('--in goes with a duplicate-function decline of one file only', (t) => {
   );
 });
 
-test('a stray --in in a repository with no site names the usage error, not the missing site', (t) => {
+test('a stray --in in a repository with no repository names the usage error, not the missing repository', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a: any = 1;\n' });
 

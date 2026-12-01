@@ -52,7 +52,7 @@
 //     holds the text of such a weed's path, `<id> is no open weed of <class>`, or `every open weed of <class> is
 //     baselined; the check holds none of them`, and closes nothing. Both sync with origin before they plan and after they append, then print
 //     `<closed|kept> <n>; <share state>`; the last sync's reason and notes (a bed origin did not take, a census it
-//     left out or kept local, a claim it gave back), as site.ts words them, go to stderr. close-class acts only when
+//     left out or kept local, a claim it gave back), as garden.ts words them, go to stderr. close-class acts only when
 //     that first sync leaves the share state synced or local and this writer holds a live claim of the class, as bed
 //     does; otherwise it exits 1 with `cannot check the claim of <class>: <state>[ (<reason>)]`, `this clone holds no
 //     claim of <class>; run weeds claim --class <class>` or `<class> is claimed by <holder> until <time>`, and
@@ -80,12 +80,12 @@
 // event may hold this machine's home folder or the checkout's path: the queue is shared with the
 // repository (exit 2).
 // An event file the log cannot read, or that these commands would not write (among them one with a line break or
-// control character in a field the scripts print; references/site.md lists the rules), is skipped and named on
+// control character in a field the scripts print; references/garden.md lists the rules), is skipped and named on
 // stderr, with the characters that break or reorder a line written as \u{<hex>}; an add or close that has to read
 // the log again, because another writer moved it, names it again.
 // Exit 0 on success; 1 when a close finds nothing open, close-class lacks the claim or refuses its --baselined
 // weeds, a close meets another writer's claim, or a claim or release is refused; 2 on a usage error or any other
-// failure: no site, a damaged or newer log, a log that kept moving, or a git error.
+// failure: no repository, a damaged or newer log, a log that kept moving, or a git error.
 import { posix } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -131,12 +131,12 @@ import { claimedByLine, claimRefusalLine } from './weeds-claim.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
 import { catFileBatch, configValue } from './store-git.ts';
-import { append, openSite, readLog } from './store-log.ts';
+import { append, openRepository, readLog } from './store-log.ts';
 import { censusIn, offSeedList, seedLinesIn, seedLinesLeft, seedLinesOf, seedPath } from './census.ts';
 import type { SeedLine } from './census.ts';
 import { declineRefusal, declineUsageProblem, noSeedLine, seedLinesRead } from './weeds-decline.ts';
 import type { Decline } from './weeds-decline.ts';
-import type { Replica, Site } from './store-log.ts';
+import type { Replica, Repository } from './store-log.ts';
 import { isShared, sync, syncTries } from './store-sync.ts';
 import type { SyncOptions, SyncResult } from './store-sync.ts';
 
@@ -326,8 +326,8 @@ function eventsReportingSkipped(io: Io, replica: Replica): readonly GardenEvent[
   return replica.events;
 }
 
-function holderOf(site: Site): string {
-  return escapeUnprintable(configValue(site.path, 'tometo.name') ?? `writer ${site.writer.slice(0, 8)}`);
+function holderOf(repository: Repository): string {
+  return escapeUnprintable(configValue(repository.path, 'tometo.name') ?? `writer ${repository.writer.slice(0, 8)}`);
 }
 
 export type SyncSeams = Pick<SyncOptions, 'wait' | 'timeoutMs'>;
@@ -352,16 +352,16 @@ function claimRefusalOut(planned: Exclude<ClaimPlan, { readonly said: 'claimed' 
 
 const claimRounds = 3;
 
-function claim(io: Io, site: Site, wanted: string | null, now: Date, seams: SyncSeams): number {
-  const holder = holderOf(site);
-  reportSyncNotes(io, 'claim', sync(site, { ...seams, attempts: syncTries.quick }, now));
+function claim(io: Io, repository: Repository, wanted: string | null, now: Date, seams: SyncSeams): number {
+  const holder = holderOf(repository);
+  reportSyncNotes(io, 'claim', sync(repository, { ...seams, attempts: syncTries.quick }, now));
   let owner: ClaimEvent | undefined;
   const rounds = wanted === null ? claimRounds : 1;
 
   for (let round = 1; round <= rounds; round += 1) {
     const planned = append(
-      site,
-      (replica) => planClaim(eventsReportingSkipped(io, replica), wanted, site.writer, holder, now),
+      repository,
+      (replica) => planClaim(eventsReportingSkipped(io, replica), wanted, repository.writer, holder, now),
       now,
     );
 
@@ -371,19 +371,21 @@ function claim(io: Io, site: Site, wanted: string | null, now: Date, seams: Sync
       return 1;
     }
 
-    const shared = sync(site, { ...seams, attempts: syncTries.sharing }, now);
+    const shared = sync(repository, { ...seams, attempts: syncTries.sharing }, now);
 
     if (!isShared(shared)) {
-      append(site, (replica) => ({ drafts: releasesOfClaim(replica.events, planned.drafts[0]) }), now);
-      const pending = isShared(sync(site, { ...seams, attempts: syncTries.quick }, now)) ? '' : '; release pending';
+      append(repository, (replica) => ({ drafts: releasesOfClaim(replica.events, planned.drafts[0]) }), now);
+      const pending = isShared(sync(repository, { ...seams, attempts: syncTries.quick }, now))
+        ? ''
+        : '; release pending';
       io.out(`cannot claim ${planned.class}: ${shared.state}${reasonOf(shared)}${pending}\n`);
 
       return 1;
     }
 
-    owner = replay(readLog(site).events, now).claims.get(planned.class);
+    owner = replay(readLog(repository).events, now).claims.get(planned.class);
 
-    if (owner?.writer === site.writer) {
+    if (owner?.writer === repository.writer) {
       io.out(`claimed ${owner.class} until ${owner.until}\n`);
 
       return 0;
@@ -463,8 +465,8 @@ function add(io: Io, flags: Flags, now: Date): number {
 
   const inputs = plainPaths(wheres).map(inputOf);
 
-  const site = openSite(io.cwd);
-  const seeds = flags.source === 'census:seed' ? seedLinesIn(site.path, flags.census) : undefined;
+  const repository = openRepository(io.cwd);
+  const seeds = flags.source === 'census:seed' ? seedLinesIn(repository.path, flags.census) : undefined;
   const offList = seeds === undefined ? null : firstOf(inputs, (input) => offSeedList(seeds, input.class, input.where));
 
   if (offList !== null) {
@@ -473,10 +475,10 @@ function add(io: Io, flags: Flags, now: Date): number {
     return 2;
   }
 
-  const offBase = offBaseIn(io.cwd, site.path, flags.census);
+  const offBase = offBaseIn(io.cwd, repository.path, flags.census);
   // The status is worked out before the event is written, so a git failure in the bed check writes nothing.
   const { status } = append(
-    site,
+    repository,
     (replica) => {
       const events = eventsReportingSkipped(io, replica);
       const outcomes = inputs.map((input) => planAdd(events, input, now));
@@ -528,8 +530,8 @@ function decline(io: Io, flags: Flags, now: Date): number {
     return 2;
   }
 
-  const site = openSite(io.cwd);
-  const census = censusIn(site.path, flags.census);
+  const repository = openRepository(io.cwd);
+  const census = censusIn(repository.path, flags.census);
   const refusal = declineRefusal(io.cwd, census, request);
 
   if (refusal !== null) {
@@ -539,11 +541,11 @@ function decline(io: Io, flags: Flags, now: Date): number {
   }
 
   if (where === undefined) {
-    return declineClass(io, site, seedLinesOf(census, input.class), input, now);
+    return declineClass(io, repository, seedLinesOf(census, input.class), input, now);
   }
 
   const { status } = append(
-    site,
+    repository,
     (replica) => {
       const { id, drafts } = planDecline(eventsReportingSkipped(io, replica), { ...input, where }, now);
 
@@ -573,7 +575,7 @@ function lines(io: Io, flags: Flags): number {
     return 2;
   }
 
-  const census = censusIn(openSite(io.cwd).path, flags.census);
+  const census = censusIn(openRepository(io.cwd).path, flags.census);
   const read = census === undefined ? undefined : seedLinesRead(census, weedClass);
 
   if (read === undefined || read.lines.length === 0) {
@@ -589,9 +591,9 @@ function lines(io: Io, flags: Flags): number {
   return 0;
 }
 
-function declineClass(io: Io, site: Site, seeds: readonly SeedLine[], input: AddInput, now: Date): number {
+function declineClass(io: Io, repository: Repository, seeds: readonly SeedLine[], input: AddInput, now: Date): number {
   const { status } = append(
-    site,
+    repository,
     (replica) => {
       const events = eventsReportingSkipped(io, replica);
       const left = seedLinesLeft(seeds, events);
@@ -625,9 +627,9 @@ function reportSyncNotes(io: Io, command: string, result: SyncResult): void {
 }
 
 /** The close's check files as the tended bed commit holds them: the first it does not hold, else their texts. */
-function checksAtBed(site: Site, by: string, checks: readonly string[]): string | readonly string[] {
+function checksAtBed(repository: Repository, by: string, checks: readonly string[]): string | readonly string[] {
   const commit = bedCommit(by);
-  const objects = catFileBatch(site.path, checks, (path) => `${commit}:${path}`);
+  const objects = catFileBatch(repository.path, checks, (path) => `${commit}:${path}`);
   // Stryker disable next-line ArrayDeclaration: the texts are returned only when every check file is a blob
   const texts = objects.flatMap(([, object]) => (object.kind === 'blob' ? [object.text] : []));
 
@@ -663,8 +665,8 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
     return 2;
   }
 
-  const site = openSite(io.cwd);
-  const checks = request.kind === 'tended' ? checksAtBed(site, request.by, request.check) : undefined;
+  const repository = openRepository(io.cwd);
+  const checks = request.kind === 'tended' ? checksAtBed(repository, request.by, request.check) : undefined;
 
   if (typeof checks === 'string') {
     io.err(`weeds ${command}: --check ${checks} is no file at ${request.by}\n`);
@@ -672,8 +674,9 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
     return 2;
   }
 
-  const before = sync(site, { ...seams, attempts: syncTries.quick }, now);
-  const refusal = 'class' in request.target ? claimRefusalLine(site, request.target.class, before, now) : undefined;
+  const before = sync(repository, { ...seams, attempts: syncTries.quick }, now);
+  const refusal =
+    'class' in request.target ? claimRefusalLine(repository, request.target.class, before, now) : undefined;
 
   if (refusal !== undefined) {
     io.err(`weeds ${command}: ${refusal}\n`);
@@ -686,7 +689,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
   }
 
   const outcome = append(
-    site,
+    repository,
     (replica): CloseOutcome | Unheld => {
       const events = eventsReportingSkipped(io, replica);
       const unheld =
@@ -694,7 +697,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
           ? baselinedInNoCheck(replay(events, now), request.target, checks)
           : undefined;
 
-      return unheld ?? planClose(events, request, site.writer, now);
+      return unheld ?? planClose(events, request, repository.writer, now);
     },
     now,
   );
@@ -730,7 +733,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
     }
     case 'closed':
     case 'kept': {
-      const shared = sync(site, { ...seams, attempts: syncTries.sharing }, now);
+      const shared = sync(repository, { ...seams, attempts: syncTries.sharing }, now);
       writeLine(io, `${outcome.said} ${String(outcome.closed.length)}; ${shared.state}`);
       reportShared(io, command, shared);
 
@@ -746,7 +749,7 @@ function claimCommand(io: Io, flags: Flags, now: Date, seams: SyncSeams): number
     return 2;
   }
 
-  return claim(io, openSite(io.cwd), flags.class ?? null, now, seams);
+  return claim(io, openRepository(io.cwd), flags.class ?? null, now, seams);
 }
 
 function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
@@ -759,10 +762,10 @@ function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
     return 2;
   }
 
-  const site = openSite(io.cwd);
+  const repository = openRepository(io.cwd);
   const planned = append(
-    site,
-    (replica) => planRelease(eventsReportingSkipped(io, replica), weedClass, site.writer, now),
+    repository,
+    (replica) => planRelease(eventsReportingSkipped(io, replica), weedClass, repository.writer, now),
     now,
   );
 
@@ -772,7 +775,7 @@ function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
     return 1;
   }
 
-  const shared = sync(site, { ...seams, attempts: syncTries.sharing }, now);
+  const shared = sync(repository, { ...seams, attempts: syncTries.sharing }, now);
   writeLine(io, `released ${weedClass}; ${shared.state}`);
   reportShared(io, 'release', shared);
 
@@ -795,10 +798,10 @@ function groups(io: Io, flags: Flags, now: Date): number {
     return 2;
   }
 
-  const site = openSite(io.cwd);
-  const garden = replay(eventsReportingSkipped(io, readLog(site)), now);
+  const repository = openRepository(io.cwd);
+  const garden = replay(eventsReportingSkipped(io, readLog(repository)), now);
   const listed = flags.ready
-    ? claimableGroups(garden, site.writer)
+    ? claimableGroups(garden, repository.writer)
     : groupWeeds(garden.open).filter((group) => group.places >= min);
   writeLine(io, `${'class'.padEnd(36)} open places regrown layer first-seen tending`);
 
@@ -822,10 +825,10 @@ function weedRow(weed: OpenWeed, offBase: (tended: TendedClose) => BaseLabel): s
 
 function list(io: Io, flags: Flags, now: Date): number {
   const only = flags.class;
-  const site = openSite(io.cwd);
-  const offBase = offBaseIn(io.cwd, site.path, undefined);
+  const repository = openRepository(io.cwd);
+  const offBase = offBaseIn(io.cwd, repository.path, undefined);
 
-  replay(eventsReportingSkipped(io, readLog(site)), now)
+  replay(eventsReportingSkipped(io, readLog(repository)), now)
     .open.filter((weed) => only === undefined || weed.class === only)
     .forEach((weed) => {
       writeLine(io, weedRow(weed, offBase));

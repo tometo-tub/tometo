@@ -1,5 +1,5 @@
 // @ts-check
-// The site and census tests build git repositories (about a minute a run each), so mutate one script at a time
+// The repository and census tests build git repositories (about a minute a run each), so mutate one script at a time
 // against its own tests:
 //   npm exec -- nx mutate-weeds tometo      (one mutate-<script> target per script; mutate runs them all)
 // A script split into modules mutates each of them: MUTATE=store mutates store-git.ts, store-log.ts and the rest.
