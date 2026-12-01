@@ -325,11 +325,7 @@ export const networkTimeoutMs = 60_000;
 const tracing = /^GIT_(?:TRACE|CURL_VERBOSE$)/;
 
 // Messages are in English, as the porcelain classification reads them.
-export function networkGit(
-  { path, checkout }: Located,
-  args: readonly string[],
-  timeoutMs: number,
-): SpawnSyncReturns<string> {
+export function networkGit({ path }: Located, args: readonly string[], timeoutMs: number): SpawnSyncReturns<string> {
   const env = gitEnv(path);
   const tracingOff = Object.keys(env)
     .filter((name) => tracing.test(name))
@@ -338,9 +334,7 @@ export function networkGit(
   // itself, which batch mode stops.
   const sshCommand =
     env['GIT_SSH_COMMAND'] === undefined
-      ? (configValue(checkout, 'core.sshCommand') ??
-        configValue(path, 'core.sshCommand') ??
-        (env['GIT_SSH'] === undefined ? 'ssh -o BatchMode=yes' : undefined))
+      ? (configValue(path, 'core.sshCommand') ?? (env['GIT_SSH'] === undefined ? 'ssh -o BatchMode=yes' : undefined))
       : undefined;
   const ssh = sshCommand === undefined ? [] : ['-c', `core.sshCommand=${sshCommand}`];
 
