@@ -86,7 +86,7 @@ test("a checkout that keeps no reflog takes nothing from the bed's own commits",
   const { dir, tip } = bedRepo(t);
   rmSync(join(dir, '.git', 'logs'), { recursive: true, force: true });
 
-  assert.deepEqual(ownCommits(dir, tip), [tip]);
+  assert.deepEqual(ownCommitsAndOddLines(t, dir, tip), [[tip], []]);
 });
 
 const handedName = /^\^?(?:HEAD|refs\/\S+|worktrees\/[^\s/]+\/HEAD|[0-9a-f]{40})$/;
