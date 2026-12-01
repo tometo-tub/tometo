@@ -125,8 +125,9 @@ bed included: it always uses the garden of the main checkout.
   folder, so the beds never show in `git status`. While the repository's root `.gitignore` does not hide the folder,
   it says on stderr to add `/.claude/worktrees/` there, as tools such as Prettier read only that file, or that a
   `.gitignore` lets the folder back in. When a nested `.gitignore` hides the folder too, git names that rule, so the
-  note shows though the root one already hides it. On later runs it plants only what is missing and leaves the rest
-  as it is.
+  note shows though the root one already hides it. When `.claude` or `.claude/worktrees` is a symbolic link, git lists
+  nothing behind it, so `open` writes no line and says nothing. On later runs it plants only what is missing and
+  leaves the rest as it is.
   Then it syncs the garden log once, with no wait, which also pushes events a run appended but never shared. It
   prints JSON with `site` (the main checkout), `created` (whether this run planted the log), `base`, `seeded` (whether
   the queue holds the event a seed pass records, after the sync) and `shared` (the share state, below), plus `reason`

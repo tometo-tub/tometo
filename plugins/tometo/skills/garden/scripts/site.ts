@@ -95,8 +95,8 @@ export const bedsNotes = {
 } as const;
 
 // Which ignore rule hides the beds from git: the root .gitignore, which tools such as Prettier also read, another
-// one (info/exclude, a nested or the global file), or none. git refuses the question for a path past a link, such
-// as a .claude folder that is one, and lists nothing there, so that counts as the root .gitignore: nothing to do.
+// one (info/exclude, a nested or the global file), or none. Any other refusal, such as for a path past a link when
+// .claude is one, counts as the root .gitignore: git lists nothing behind a link, so there is nothing to do.
 function bedsHiddenBy(top: string): 'root-gitignore' | 'other' | 'none' {
   // -z keeps a source path unquoted; it needs --stdin.
   const result = runGit(top, ['check-ignore', '-z', '-v', '--no-index', '--stdin'], {
