@@ -284,7 +284,7 @@ function originUrls(checkout: string): { readonly fetchUrl: string; readonly pus
     .split('\n')
     .filter((line) => line.startsWith(origin))
     .map((line) => line.slice(origin.length));
-  const filter = lines.length === 0 ? undefined : configValue(checkout, 'remote.origin.partialclonefilter');
+  const filter = configValue(checkout, 'remote.origin.partialclonefilter');
   const urlEndingIn = (end: string): string | undefined =>
     lines.find((line) => line.endsWith(end))?.slice(0, -end.length);
   const fetchUrl = urlEndingIn(` (fetch)${filter === undefined ? '' : ` [${filter}]`}`);
