@@ -113,7 +113,7 @@ decide: a line that says one may not import the other keeps both copies. A line 
 today, such as a context map's "neither imports the other", is a description and keeps no copy. A check's message
 never names an import the repository rules out.
 A class whose weeds were `regrown` had a check that did not hold: start from the bed and
-check that `weeds list` shows on each regrown weed (`[regrown after bed/<class>@<sha> (check: <where>)]`),
+check that `weeds list` shows on each regrown weed (`[regrown after tometo/<class>@<sha> (check: <where>)]`),
 and find why (a rule too narrow, a suppression, an exception that spread, a bed not landed yet) before writing
 another. When the check reads `(check: <where> not on the base)` and its bed has not landed, tend the class again in
 the same bed, and change the check only if it misses the new weeds. When it reads `(check: <where>, base unknown)`,
@@ -318,7 +318,7 @@ A weed with none of these fates means the class is not tended yet: widen the che
 When the class holds several groups of copies, each with its own shared home, tend each group in the same bed, so
 each weed ends held or baselined; a group that differs from the rest is not a one-off for that reason. Name each weed
 closed one by one, and each weed baselined, in the report. Then close the class:
-`weeds close-class --class <class> --tended "bed/<class>@<short sha>" --check "<where the check lives>"`, with one
+`weeds close-class --class <class> --tended "tometo/<class>@<short sha>" --check "<where the check lives>"`, with one
 `--check` per check file from step 3 (a lint rule and a test that holds what the rule cannot are two),
 repository-relative (`eslint.config.mjs`, not a path on this machine), and
 `--baselined <id>,<id>` naming the baselined weeds when there are any. When it refuses the list, fix the list and

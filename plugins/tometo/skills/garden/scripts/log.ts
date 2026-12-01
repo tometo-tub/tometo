@@ -66,7 +66,7 @@ export type CloseEvent =
 
 export type TendedClose = Extract<CloseEvent, { kind: 'tended' }>;
 
-/** The commit a tended close's `by` (`bed/<class>@<commit>`) names. */
+/** The commit a tended close's `by` (`tometo/<class>@<commit>`) names. */
 export function bedCommit(by: string): string {
   return by.slice(by.indexOf('@') + 1);
 }
@@ -572,7 +572,7 @@ const closeSchema = z
           .refine(({ check }) => hasText(check), 'check is blank')
           .refine(
             (close) => bedPattern.exec(close.by)?.[1] === close.class,
-            'tend close names no bed/<class>@<commit>',
+            'tend close names no tometo/<class>@<commit>',
           ),
         z.object({ ...closeFields, kind: z.enum(['one-off', 'kept']), check: z.null(malformedClose) }),
       ],

@@ -75,7 +75,7 @@ export function bedFromMain(garden: string, weedClass: string): string {
 export function tendedBy(dir: string, weedClass: string, check: Readonly<Record<string, string>>): string {
   const tip = commit(bedFromMain(openClone(dir).path, weedClass), check);
 
-  return `bed/${weedClass}@${tip.slice(0, 7)}`;
+  return `tometo/${weedClass}@${tip.slice(0, 7)}`;
 }
 
 export function tendedBed(
@@ -94,7 +94,7 @@ export function tendedBed(
   assert.equal(added.status, 0, added.stderr);
   writeCensus(dir, base);
   assert.equal(cli(dir, ['claim', '--class', 'any-type']).status, 0);
-  const closed = cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, ...checkFlags]);
+  const closed = cli(dir, ['close-class', '--class', 'any-type', '--tended', `tometo/any-type@${tip}`, ...checkFlags]);
   assert.equal(closed.status, 0, closed.stderr);
 
   return { dir, bed, tip };

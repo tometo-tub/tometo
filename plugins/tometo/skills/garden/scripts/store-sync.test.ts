@@ -862,7 +862,7 @@ function withALogACensusAndABedToShare(t: TestContext): {
     '--class',
     'any-type',
     '--tended',
-    `bed/any-type@${tip}`,
+    `tometo/any-type@${tip}`,
     '--check',
     'checks/any-type.mjs',
   ]);

@@ -68,13 +68,13 @@ test('add prints added for a new weed and seen for the same class, place and sou
 
 test('add prints a regrown weed with the bed and check of the tend pass it came back after', () => {
   const first = draftOf(planAdd([], input({ where: 'src/a.spec.ts:3', source: 'commit:aaa1111' }), now));
-  const tended = tending(first.id, 'bed/hollow-assertion@bbb2222', 'eslint.config.mjs', 'hollow-assertion');
+  const tended = tending(first.id, 'tometo/hollow-assertion@bbb2222', 'eslint.config.mjs', 'hollow-assertion');
 
   const back = planAdd(grow([], first, tended), input({ where: 'src/b.spec.ts:8', source: 'commit:ccc3333' }), now);
 
   assert.equal(
     addStatus(back, notOffBase),
-    `regrown ${back.id} after bed/hollow-assertion@bbb2222 (check: eslint.config.mjs)`,
+    `regrown ${back.id} after tometo/hollow-assertion@bbb2222 (check: eslint.config.mjs)`,
   );
 });
 
@@ -676,9 +676,9 @@ test('a tend close needs a bed of the class it closes and a check, and a check g
   const closeClass = ['close-class', '--class', 'any-type'];
 
   const results = [
-    cli(dir, [...closeClass, '--tended', 'bed/any-type@1a2b3c4']),
+    cli(dir, [...closeClass, '--tended', 'tometo/any-type@1a2b3c4']),
     cli(dir, [...closeClass, '--one-off', 'generated code', '--check', 'eslint.config.mjs']),
-    cli(dir, [...closeClass, '--tended', 'bed/todo-marker@1a2b3c4', '--check', 'eslint.config.mjs']),
+    cli(dir, [...closeClass, '--tended', 'tometo/todo-marker@1a2b3c4', '--check', 'eslint.config.mjs']),
     cli(dir, [...closeClass, '--tended', 'any-type@1a2b3c4', '--check', 'eslint.config.mjs']),
   ];
 
@@ -687,14 +687,14 @@ test('a tend close needs a bed of the class it closes and a check, and a check g
     [
       [2, 'weeds close-class: --tended needs --check <where the check lives>\n'],
       [2, 'weeds close-class: --check goes with --tended only\n'],
-      [2, 'weeds close-class: --tended must be bed/any-type@<commit>, got bed/todo-marker@1a2b3c4\n'],
-      [2, 'weeds close-class: --tended must be bed/any-type@<commit>, got any-type@1a2b3c4\n'],
+      [2, 'weeds close-class: --tended must be tometo/any-type@<commit>, got tometo/todo-marker@1a2b3c4\n'],
+      [2, 'weeds close-class: --tended must be tometo/any-type@<commit>, got any-type@1a2b3c4\n'],
     ],
   );
   assert.equal(logFiles(dir).size, 1);
 });
 
-test('a tend close refuses a bed with anything in front of bed/<class>@<commit>', (t) => {
+test('a tend close refuses a bed with anything in front of tometo/<class>@<commit>', (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
 
@@ -703,19 +703,19 @@ test('a tend close refuses a bed with anything in front of bed/<class>@<commit>'
     '--class',
     'any-type',
     '--tended',
-    'xbed/any-type@1a2b3c4',
+    'xtometo/any-type@1a2b3c4',
     '--check',
     'eslint.config.mjs',
   ]);
 
   assert.deepEqual(
     [result.status, result.stderr],
-    [2, 'weeds close-class: --tended must be bed/any-type@<commit>, got xbed/any-type@1a2b3c4\n'],
+    [2, 'weeds close-class: --tended must be tometo/any-type@<commit>, got xtometo/any-type@1a2b3c4\n'],
   );
   assert.equal(logFiles(dir).size, 1);
 });
 
-test('a tend close refuses a bed with anything after bed/<class>@<commit>', (t) => {
+test('a tend close refuses a bed with anything after tometo/<class>@<commit>', (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
 
@@ -724,14 +724,14 @@ test('a tend close refuses a bed with anything after bed/<class>@<commit>', (t) 
     '--class',
     'any-type',
     '--tended',
-    'bed/any-type@1a2b3c4-extra',
+    'tometo/any-type@1a2b3c4-extra',
     '--check',
     'eslint.config.mjs',
   ]);
 
   assert.deepEqual(
     [result.status, result.stderr],
-    [2, 'weeds close-class: --tended must be bed/any-type@<commit>, got bed/any-type@1a2b3c4-extra\n'],
+    [2, 'weeds close-class: --tended must be tometo/any-type@<commit>, got tometo/any-type@1a2b3c4-extra\n'],
   );
   assert.equal(logFiles(dir).size, 1);
 });
@@ -740,7 +740,15 @@ test('a tend close refuses a check of only spaces, which names no place', (t) =>
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
 
-  const result = cli(dir, ['close-class', '--class', 'any-type', '--tended', 'bed/any-type@1a2b3c4', '--check', '   ']);
+  const result = cli(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    'tometo/any-type@1a2b3c4',
+    '--check',
+    '   ',
+  ]);
 
   assert.deepEqual(
     [result.status, result.stderr],
@@ -752,7 +760,7 @@ test('a tend close refuses a check of only spaces, which names no place', (t) =>
 test('a tend close refuses a check that is not repository-relative and writes nothing', (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
-  const tended = ['close-class', '--class', 'any-type', '--tended', 'bed/any-type@1a2b3c4', '--check'];
+  const tended = ['close-class', '--class', 'any-type', '--tended', 'tometo/any-type@1a2b3c4', '--check'];
 
   const results = ['C:\\Users\\ada\\repo\\eslint.config.mjs', '~/eslint.config.mjs', '../eslint.config.mjs'].map(
     (check) => cli(dir, [...tended, check]),
@@ -771,7 +779,7 @@ test('a tend close takes a whole class: close by id refuses --tended and leaves 
     cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']).stdout,
   );
 
-  const result = cli(dir, ['close', '--id', target, '--tended', 'bed/any-type@1a2b3c4', '--check', 'tsconfig.json']);
+  const result = cli(dir, ['close', '--id', target, '--tended', 'tometo/any-type@1a2b3c4', '--check', 'tsconfig.json']);
   const next = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
 
   assert.deepEqual(
@@ -787,7 +795,7 @@ test('a close refuses a reason or check holding a control character, which later
   const closeClass = ['close-class', '--class', 'any-type'];
 
   const results = [
-    cli(dir, [...closeClass, '--tended', 'bed/any-type@1a2b3c4', '--check', 'eslint.config.mjs\nadded deadbeef00']),
+    cli(dir, [...closeClass, '--tended', 'tometo/any-type@1a2b3c4', '--check', 'eslint.config.mjs\nadded deadbeef00']),
     cli(dir, [...closeClass, '--one-off', 'generated\tcode']),
   ];
 
@@ -830,7 +838,7 @@ test('close refuses --class beside --id rather than drop it', () => {
 });
 
 test('--baselined goes with a tended close-class only, and holds weed ids separated by commas', () => {
-  const tended = { class: 'any-type', tended: 'bed/any-type@abc1234', check: ['eslint.config.mjs'] };
+  const tended = { class: 'any-type', tended: 'tometo/any-type@abc1234', check: ['eslint.config.mjs'] };
 
   assert.deepEqual(
     [
@@ -852,7 +860,7 @@ test('a tended close-class refuses a --check path holding ", ", which joins seve
   assert.equal(
     parseCloseFlags('close-class', {
       class: 'any-type',
-      tended: 'bed/any-type@abc1234',
+      tended: 'tometo/any-type@abc1234',
       check: ['checks/a, b.mjs'],
     }),
     '--check must not hold ", ", which separates the checks of one close',
@@ -861,7 +869,7 @@ test('a tended close-class refuses a --check path holding ", ", which joins seve
 
 test('a tended close-class refuses a --check whose plain form is a drive or home path, though ./ or .\\ hid it', () => {
   const closing = (check: string) =>
-    parseCloseFlags('close-class', { class: 'any-type', tended: 'bed/any-type@abc1234', check: [check] });
+    parseCloseFlags('close-class', { class: 'any-type', tended: 'tometo/any-type@abc1234', check: [check] });
 
   assert.deepEqual(
     ['./~/a.mjs', String.raw`.\d:\x.mjs`].map(closing),
@@ -871,7 +879,7 @@ test('a tended close-class refuses a --check whose plain form is a drive or home
 
 test('a tended close-class refuses its check files when any one of them is wrong, not only when all are', () => {
   const closing = (check: readonly string[]) =>
-    parseCloseFlags('close-class', { class: 'any-type', tended: 'bed/any-type@abc1234', check: [...check] });
+    parseCloseFlags('close-class', { class: 'any-type', tended: 'tometo/any-type@abc1234', check: [...check] });
 
   assert.deepEqual(
     [
@@ -892,7 +900,7 @@ test('a tended close-class refuses its check files when any one of them is wrong
 test('a tended close-class records a --check given twice once', () => {
   const closing = parseCloseFlags('close-class', {
     class: 'any-type',
-    tended: 'bed/any-type@abc1234',
+    tended: 'tometo/any-type@abc1234',
     check: ['eslint.config.mjs', 'checks/a.mjs', 'eslint.config.mjs'],
   });
 
@@ -902,7 +910,7 @@ test('a tended close-class records a --check given twice once', () => {
 test('a tended close-class records a --check spelled two ways once, in its plain form', () => {
   const closing = parseCloseFlags('close-class', {
     class: 'any-type',
-    tended: 'bed/any-type@abc1234',
+    tended: 'tometo/any-type@abc1234',
     check: ['./checks/a.mjs', 'checks//a.mjs', 'checks/a.mjs'],
   });
 

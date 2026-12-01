@@ -21,7 +21,7 @@ test('a check whose file the base deleted after the bed landed is not on the bas
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
   );
 });
 
@@ -39,7 +39,7 @@ test('a user who colours every git diff still sees an unlanded check as not on t
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
   );
 });
 
@@ -53,7 +53,15 @@ test('a user whose diffs carry no a/ and b/ prefixes still sees a bed squash-lan
   const tip = commit(bed, second);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
+  cli(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    `tometo/any-type@${tip}`,
+    '--check',
+    'eslint.config.mjs',
+  ]);
   writeCensus(dir, commit(dir, second));
 
   const back = cli(
@@ -64,7 +72,7 @@ test('a user whose diffs carry no a/ and b/ prefixes still sees a bed squash-lan
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after bed/any-type@${tip} (check: eslint.config.mjs)\n`,
+    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after tometo/any-type@${tip} (check: eslint.config.mjs)\n`,
   );
 });
 
@@ -85,7 +93,7 @@ test('run from a folder inside the checkout, an unlanded check is still not on t
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
   );
 });
 
@@ -98,13 +106,21 @@ test('a check the bed took from an unrelated history it merged is not on the bas
   const tip = git(bed, ['rev-parse', 'HEAD']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
+  cli(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    `tometo/any-type@${tip}`,
+    '--check',
+    'eslint.config.mjs',
+  ]);
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after bed/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
+    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
   );
 });
 
@@ -127,13 +143,21 @@ test('a check the bed and the base both took from the same older unrelated histo
   writeCensus(dir, git(dir, ['rev-parse', 'HEAD']));
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
+  cli(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    `tometo/any-type@${tip}`,
+    '--check',
+    'eslint.config.mjs',
+  ]);
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after bed/any-type@${tip} (check: eslint.config.mjs)\n`,
+    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after tometo/any-type@${tip} (check: eslint.config.mjs)\n`,
   );
 });
 
@@ -145,7 +169,7 @@ test('a new check file the base created with content of its own is on the base',
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: checks/any-type.test.mjs)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs)\n`,
   );
 });
 
@@ -156,13 +180,21 @@ test('a check the bed changed and then changed back is on the base', (t) => {
   const tip = commit(bed, { 'eslint.config.mjs': eslintConfig("['src/**']", '{}') });
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
+  cli(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    `tometo/any-type@${tip}`,
+    '--check',
+    'eslint.config.mjs',
+  ]);
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after bed/any-type@${tip} (check: eslint.config.mjs)\n`,
+    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after tometo/any-type@${tip} (check: eslint.config.mjs)\n`,
   );
 });
 
@@ -173,14 +205,22 @@ test('a check the bed changed and then changed back is on the base, though the b
   const tip = commit(bed, { 'eslint.config.mjs': eslintConfig("['src/**']", '{}') });
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
+  cli(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    `tometo/any-type@${tip}`,
+    '--check',
+    'eslint.config.mjs',
+  ]);
   writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['lib/**']", '{}') }));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after bed/any-type@${tip} (check: eslint.config.mjs)\n`,
+    `regrown ${weedId('any-type', 'src/c.ts:1', 'commit:ddd4444')} after tometo/any-type@${tip} (check: eslint.config.mjs)\n`,
   );
 });
 
@@ -195,7 +235,7 @@ test('a check the base changed in another way than the bed did is not on the bas
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
   );
 });
 
@@ -209,7 +249,7 @@ test('a check path holding glob characters names that one file, not the files th
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: src/[ab].txt)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: src/[ab].txt)\n`,
   );
 });
 
@@ -231,7 +271,7 @@ test('a checkout cloned without every object never fetches for the label', (t) =
   [
     ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333'],
     ['claim', '--class', 'any-type'],
-    ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${elsewhere}`, '--check', 'src/c.ts'],
+    ['close-class', '--class', 'any-type', '--tended', `tometo/any-type@${elsewhere}`, '--check', 'src/c.ts'],
   ].forEach((args) => {
     const ran = cli(dir, args);
     assert.equal(ran.status, 0, `${args[0] ?? ''}: ${ran.stderr}`);
@@ -259,7 +299,7 @@ test('a checkout cloned without every object never fetches for the label', (t) =
     [added.status, added.stdout, fetched.status === 0],
     [
       0,
-      `regrown ${weedId('any-type', 'src/d.ts:1', 'commit:ddd4444')} after bed/any-type@${elsewhere} (check: src/c.ts, base unknown)\n`,
+      `regrown ${weedId('any-type', 'src/d.ts:1', 'commit:ddd4444')} after tometo/any-type@${elsewhere} (check: src/c.ts, base unknown)\n`,
       false,
     ],
     added.stderr,

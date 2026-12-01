@@ -199,7 +199,7 @@ startCounts('close-class --tended with an origin and no shared bed', { spawn: 37
     '--class',
     'any-type',
     '--tended',
-    `bed/any-type@${tip.slice(0, 7)}`,
+    `tometo/any-type@${tip.slice(0, 7)}`,
     '--check',
     'checks/any-type.mjs',
   ];

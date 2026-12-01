@@ -6,7 +6,7 @@
 //     one weed; decline records its --where the same way), all in one append, with the same class, source and
 //     note, and prints one line per weed: `added <id>`, `seen <id>` (already open), `kept <id>` (closed with --keep:
 //     a weed left on purpose is never queued again) or
-//     `regrown <id> after bed/<class>@<commit> (check: <where>)` (a tend pass closed its class, so the check that
+//     `regrown <id> after tometo/<class>@<commit> (check: <where>)` (a tend pass closed its class, so the check that
 //     was meant to hold it did not; the latest tend pass is named). The check reads
 //     `(check: <where> not on the base)` when it is not on the census commit: <sha>, the full commit id of the
 //     census this tick took, else the commit of the garden's census. Then the bed has not landed, or one of the check's
@@ -41,7 +41,7 @@
 //     duplicate-function decline exits 2 with `--read goes with a class other than duplicate-function only`.
 //   node weeds.ts close --id <id> <kind of close>
 //   node weeds.ts close-class --class <kebab> <kind of close>
-//     The kind of close is exactly one of: --tended bed/<class>@<commit> --check <where the check lives>
+//     The kind of close is exactly one of: --tended tometo/<class>@<commit> --check <where the check lives>
 //     [--baselined <id>,<id>] (a tend pass added a check; close-class only), --one-off <reason> (no check written),
 //     --keep <reason> (the weed is deliberate). Values are one line of text without control characters.
 //     --check goes once per check file, a path spelled two ways (`./a`, `a`) counting once; each must be a file the
@@ -292,7 +292,7 @@ export function parseCloseFlags(command: 'close' | 'close-class', flags: CloseFl
         by,
         check: plainPaths(check),
       }
-    : `--tended must be bed/${target}@<commit>, got ${by}`;
+    : `--tended must be tometo/${target}@<commit>, got ${by}`;
 }
 
 const labelText: Readonly<Record<BaseLabel, string>> = {

@@ -103,7 +103,7 @@ test('close --id --keep by the holder leaves the class claimed on the origin', (
 });
 
 function tendedClose(dir: string, tip: string, at = now): ReturnType<typeof cli> {
-  const by = `bed/any-type@${tip.slice(0, 7)}`;
+  const by = `tometo/any-type@${tip.slice(0, 7)}`;
 
   return cli(dir, ['close-class', '--class', 'any-type', '--tended', by, '--check', 'checks/a.mjs'], process.env, at);
 }
@@ -136,7 +136,7 @@ test('close-class --tended takes --check once per check file and records them al
       '--class',
       'any-type',
       '--tended',
-      `bed/any-type@${tip.slice(0, 7)}`,
+      `tometo/any-type@${tip.slice(0, 7)}`,
       '--check',
       'checks/a.mjs',
       '--check',
@@ -158,7 +158,7 @@ test('close-class --tended whose --check file the tended commit does not hold ex
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
-  const by = `bed/any-type@${tip.slice(0, 7)}`;
+  const by = `tometo/any-type@${tip.slice(0, 7)}`;
 
   const closed = cli(
     dir,
@@ -178,7 +178,7 @@ test('close-class --tended whose --check names a folder at the tended commit exi
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
-  const by = `bed/any-type@${tip.slice(0, 7)}`;
+  const by = `tometo/any-type@${tip.slice(0, 7)}`;
 
   const closed = cli(
     dir,

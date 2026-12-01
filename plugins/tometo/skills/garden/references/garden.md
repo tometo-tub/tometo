@@ -179,7 +179,7 @@ scripts would not write: one with no `uuid`, `clock` or `at`, or whose `uuid` is
 `op`, of a class that is not a kebab-case class id, or with a line break or control character in a field the scripts
 print; an add whose id is not the weed id of its class, `where` and source, whose layer is not 1 to 6, whose `where` is
 blank or whose source names no kind; a close whose `ids` list is empty or holds something other than a weed id, whose
-`by` or check is blank, or a tended close whose `by` names no `bed/<class>@<commit>` of its own class; a claim whose
+`by` or check is blank, or a tended close whose `by` names no `tometo/<class>@<commit>` of its own class; a claim whose
 `until` is not a date or ends more than six hours after it was taken; a release whose `claim` is not a UUID; and a seed
 of anything but a full commit id. The first fault an event has is the reason named. A close ends only the weeds of its
 own class. A `garden.json` in a newer format stops it with exit 2 (update tometo); one that is missing, is not JSON or

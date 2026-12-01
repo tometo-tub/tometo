@@ -47,7 +47,7 @@ function tend(
     '--class',
     weedClass,
     '--tended',
-    `bed/${weedClass}@${tip.slice(0, 7)}`,
+    `tometo/${weedClass}@${tip.slice(0, 7)}`,
     '--check',
     Object.keys(files)[0] ?? '',
   ]);
@@ -668,7 +668,7 @@ function tendedInFirstClone(
     '--class',
     'any-type',
     '--tended',
-    `bed/any-type@${tip.slice(0, 7)}`,
+    `tometo/any-type@${tip.slice(0, 7)}`,
     '--check',
     'checks/any-type.mjs',
   ]);
@@ -693,7 +693,7 @@ test("a bed continued from origin's bed reads only the commits origin lacks for 
     '--class',
     'any-type',
     '--tended',
-    `bed/any-type@${tip.slice(0, 7)}`,
+    `tometo/any-type@${tip.slice(0, 7)}`,
     '--check',
     'checks/any-type.mjs',
   ]);
@@ -722,7 +722,7 @@ test("a regrown weed in a second clone reads not on the base from the first clon
   assert.match(
     back.stdout,
     new RegExp(
-      `^regrown \\S+ after bed/any-type@${tip.slice(0, 7)} \\(check: checks/any-type\\.mjs not on the base\\)\\n$`,
+      `^regrown \\S+ after tometo/any-type@${tip.slice(0, 7)} \\(check: checks/any-type\\.mjs not on the base\\)\\n$`,
     ),
   );
 });

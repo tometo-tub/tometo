@@ -41,7 +41,7 @@
     "should_trigger": false
   },
   {
-    "query": "merge the bed/duplicate-function branch into main and push it",
+    "query": "merge the tometo/duplicate-function branch into main and push it",
     "should_trigger": false
   },
   { "query": "fix the failing test in store-log.test.ts, it broke after the rebase", "should_trigger": false },

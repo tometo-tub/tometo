@@ -91,7 +91,7 @@ function tend(uuid: string, clock: number, ids: readonly string[], weedClass = '
     ids,
     class: weedClass,
     kind: 'tended',
-    by: `bed/${weedClass}@1a2b3c4`,
+    by: `tometo/${weedClass}@1a2b3c4`,
     check: 'eslint.config.mjs',
   };
 }
@@ -490,7 +490,7 @@ test('a close of a class writes one close event naming every open weed of that c
   });
 });
 
-const tendedBy = { kind: 'tended', by: 'bed/any-type@abc1234', check: ['a.mjs', 'b.mjs'] } as const;
+const tendedBy = { kind: 'tended', by: 'tometo/any-type@abc1234', check: ['a.mjs', 'b.mjs'] } as const;
 
 test("a tended close of a class leaves its baselined weeds open and joins the check files in the event's check", () => {
   const events = [add('a1', 1, 'x'), add('a2', 2, 'y'), add('a3', 3, 'z')];
@@ -755,7 +755,7 @@ const tendedClose: TendedClose = {
   at,
   ids: ['x'],
   class: 'any-type',
-  by: 'bed/any-type@1a2b3c4',
+  by: 'tometo/any-type@1a2b3c4',
   kind: 'tended',
   check: 'eslint.config.mjs',
 };
@@ -1138,21 +1138,21 @@ test('a tend close event file parses back with its bed and check', () => {
 });
 
 test('a tend close event file naming a bed commit by its full SHA-256 id parses back', () => {
-  const event = { ...tend(uuid, 4, [weed]), by: `bed/any-type@${'a'.repeat(64)}` };
+  const event = { ...tend(uuid, 4, [weed]), by: `tometo/any-type@${'a'.repeat(64)}` };
 
   assert.deepEqual(parseEvent(eventPath(uuid), JSON.stringify(event)), event);
 });
 
 test('a tend close event file naming a bed commit longer than any object id is skipped', () => {
-  const event = { ...tend(uuid, 4, [weed]), by: `bed/any-type@${'a'.repeat(65)}` };
+  const event = { ...tend(uuid, 4, [weed]), by: `tometo/any-type@${'a'.repeat(65)}` };
 
-  assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'tend close names no bed/<class>@<commit>');
+  assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'tend close names no tometo/<class>@<commit>');
 });
 
 test('a tend close event file that names no bed of its own class is skipped', () => {
-  const event = { ...tend(uuid, 4, [weed]), by: 'bed/other@1a2b3c4' };
+  const event = { ...tend(uuid, 4, [weed]), by: 'tometo/other@1a2b3c4' };
 
-  assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'tend close names no bed/<class>@<commit>');
+  assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'tend close names no tometo/<class>@<commit>');
 });
 
 test('a tend close event file whose by holds a bed inside other text is skipped', () => {
@@ -1160,8 +1160,8 @@ test('a tend close event file whose by holds a bed inside other text is skipped'
     parseEvent(eventPath(uuid), JSON.stringify({ ...tend(uuid, 4, [weed]), by }));
 
   assert.deepEqual(
-    [parse('xbed/any-type@1a2b3c4'), parse('bed/any-type@1a2b3c4x')],
-    ['tend close names no bed/<class>@<commit>', 'tend close names no bed/<class>@<commit>'],
+    [parse('xtometo/any-type@1a2b3c4'), parse('tometo/any-type@1a2b3c4x')],
+    ['tend close names no tometo/<class>@<commit>', 'tend close names no tometo/<class>@<commit>'],
   );
 });
 

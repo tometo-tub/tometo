@@ -18,9 +18,9 @@ test('a census the label cannot read leaves a regrown weed queued and listed, it
     [back.status, back.stdout, listed.status, listed.stdout],
     [
       0,
-      `regrown ${id} after bed/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
+      `regrown ${id} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
       0,
-      `${id} any-type src/b.ts:1 [commit:ccc3333] [regrown after bed/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)] \n`,
+      `${id} any-type src/b.ts:1 [commit:ccc3333] [regrown after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)] \n`,
     ],
   );
 });
@@ -36,7 +36,7 @@ test('a bed commit the repository no longer holds reads base unknown, not as a c
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
   );
 });
 
@@ -68,7 +68,7 @@ test('a check that names no file at the bed commit gets no label, since nothing 
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: checks/any-type.test.mjs:1)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs:1)\n`,
   );
 });
 
@@ -82,7 +82,7 @@ test('a census whose commit is not a commit id reads base unknown, rather than r
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
   );
 });
 
@@ -102,7 +102,7 @@ test('a census commit that is a branch name, even one shaped like a commit id, r
     labels,
     branches.map(
       (_, line) =>
-        `regrown ${weedId('any-type', `src/b.ts:${String(line + 1)}`, 'commit:ccc3333')} after bed/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
+        `regrown ${weedId('any-type', `src/b.ts:${String(line + 1)}`, 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
     ),
   );
 });
@@ -115,6 +115,6 @@ test('a census commit the checkout does not hold reads base unknown, since nothi
 
   assert.equal(
     back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after bed/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
+    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
   );
 });
