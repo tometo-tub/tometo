@@ -31,7 +31,7 @@ import {
   readReplica,
   writeLogIfStill,
 } from './store-log.ts';
-import type { Located, LostToAnotherWriter, Repository } from './store-log.ts';
+import type { Located, LostToAnotherWriter, Clone } from './store-log.ts';
 
 const shareKey = 'tometo.share';
 
@@ -155,21 +155,21 @@ function refuseUnreadableSharedLog(repository: string, { shared, sharedFormatFil
   }
 }
 
-function mergeOnce(repository: Located, tips: Tips): Merged | LostToAnotherWriter {
-  refuseUnreadableSharedLog(repository.path, tips);
+function mergeOnce(checkout: Located, tips: Tips): Merged | LostToAnotherWriter {
+  refuseUnreadableSharedLog(checkout.path, tips);
   const { shared, local } = tips;
 
   if (shared === local) {
     return { upToDate: true, ...nothingMerged, leaving: [] };
   }
 
-  const changes = diffTree(repository.path, shared ?? emptyTreeLike(local), local);
+  const changes = diffTree(checkout.path, shared ?? emptyTreeLike(local), local);
   const leaving = changes
     .filter(({ status, path }) => status === 'A' && eventPathPattern.test(path))
     .map(({ path, localOid }) => ({ path, localOid }));
   const pushedEvents = leaving.length;
 
-  if (shared === undefined || isAncestor(repository.path, shared, local)) {
+  if (shared === undefined || isAncestor(checkout.path, shared, local)) {
     return { upToDate: false, ...nothingMerged, pushedEvents, leaving };
   }
 
@@ -180,13 +180,13 @@ function mergeOnce(repository: Located, tips: Tips): Merged | LostToAnotherWrite
   const localAddsNothing = !changes.some(({ status }) => status === 'A');
 
   if (copied.length === fromShared.length && localAddsNothing) {
-    return moveRefIfStill(repository.path, logRef, shared, local)
+    return moveRefIfStill(checkout.path, logRef, shared, local)
       ? { upToDate: true, pushedEvents: 0, conflicts, skipped, leaving: [] }
       : lostToAnotherWriter;
   }
 
   return writeLogIfStill(
-    repository,
+    checkout,
     local,
     copied.map(({ path, sharedOid }) => ({ path, oid: sharedOid })),
     shared,
@@ -199,11 +199,11 @@ function mergeOnce(repository: Located, tips: Tips): Merged | LostToAnotherWrite
 const mergeTries = 50;
 
 export function mergeShared(
-  repository: Located,
+  checkout: Located,
   tries = mergeTries,
 ): Merged & { readonly census: CensusTips; readonly sharedTip: string | undefined } {
   for (let attempt = 1; ; attempt += 1) {
-    const [shared, local, sharedFormatFile, localFormatFile, localCensus, sharedCensus] = objectIds(repository.path, [
+    const [shared, local, sharedFormatFile, localFormatFile, localCensus, sharedCensus] = objectIds(checkout.path, [
       sharedLogRef,
       logRef,
       `${sharedLogRef}^{commit}:garden.json`,
@@ -213,10 +213,10 @@ export function mergeShared(
     ]);
 
     if (local === undefined) {
-      throw noLogAt(repository.path);
+      throw noLogAt(checkout.path);
     }
 
-    const merged = mergeOnce(repository, { shared, local, sharedFormatFile, localFormatFile });
+    const merged = mergeOnce(checkout, { shared, local, sharedFormatFile, localFormatFile });
 
     if (merged !== lostToAnotherWriter) {
       return { ...merged, census: { local: localCensus, shared: sharedCensus }, sharedTip: shared };
@@ -263,11 +263,11 @@ export function isShared(result: SyncResult): boolean {
   return result.state === 'synced' || result.state === 'local';
 }
 
-export function sync(repository: Repository, options: SyncOptions, now = new Date()): SyncResult {
-  const { result, recorded, givenBack, unpushedBeds } = syncWithOrigin(repository, options, now);
+export function sync(clone: Clone, options: SyncOptions, now = new Date()): SyncResult {
+  const { result, recorded, givenBack, unpushedBeds } = syncWithOrigin(clone, options, now);
 
   const stillPending =
-    options.census === undefined || finishPendingCensus(repository, options.census, recorded) !== lostToAnotherWriter
+    options.census === undefined || finishPendingCensus(clone, options.census, recorded) !== lostToAnotherWriter
       ? []
       : [`another sync moved the census first; the census of ${options.census} stays pending for the next sync`];
 
@@ -324,13 +324,13 @@ function shared(checkout: string): boolean {
 type Tried = SyncResult & Learned & { readonly recorded?: Recorded | undefined };
 
 function syncWithOrigin(
-  repository: Repository,
+  clone: Clone,
   { attempts, wait = sleep, timeoutMs = networkTimeoutMs, census: pendingSha }: SyncOptions,
   now: Date,
 ): Learned & { readonly result: SyncResult; readonly recorded: Recorded | undefined } {
-  const urls = originUrls(repository.path);
+  const urls = originUrls(clone.path);
 
-  if (urls === undefined || !shared(repository.path)) {
+  if (urls === undefined || !shared(clone.path)) {
     return { result: { state: 'local', ...nothingShared }, recorded: undefined, ...nothingLearned };
   }
 
@@ -345,7 +345,7 @@ function syncWithOrigin(
       givenBack: givenBackThisTry,
       unpushedBeds,
       ...result
-    } = syncOnce(repository, { fetchUrl, pushUrl, timeoutMs, pendingSha, now });
+    } = syncOnce(clone, { fetchUrl, pushUrl, timeoutMs, pendingSha, now });
     givenBack = [...givenBack, ...givenBackThisTry];
     conflicts = [...conflicts, ...result.conflicts];
     skipped = [...new Set([...skipped, ...result.skipped])];
@@ -372,7 +372,7 @@ interface GivenBack {
 }
 
 function giveBackLosingClaims(
-  repository: Repository,
+  clone: Clone,
   sharedTip: string | undefined,
   leaving: readonly Leaving[],
   now: Date,
@@ -381,7 +381,7 @@ function giveBackLosingClaims(
     return { lost: [], released: 0 };
   }
 
-  const events = catFileBatch(repository.path, leaving, ({ localOid }) => localOid).flatMap(([{ path }, object]) => {
+  const events = catFileBatch(clone.path, leaving, ({ localOid }) => localOid).flatMap(([{ path }, object]) => {
     if (object.kind !== 'blob') {
       return [];
     }
@@ -392,8 +392,8 @@ function giveBackLosingClaims(
   });
   const lost = planGiveBack(
     events,
-    () => (sharedTip === undefined ? [] : readReplica(repository.path, sharedTip).events),
-    repository.writer,
+    () => (sharedTip === undefined ? [] : readReplica(clone.path, sharedTip).events),
+    clone.writer,
     now,
   );
 
@@ -401,16 +401,16 @@ function giveBackLosingClaims(
     return { lost, released: 0 };
   }
 
-  const { drafts } = append(repository, (replica) => ({ drafts: releasesOfLostClaims(replica.events, lost) }), now);
+  const { drafts } = append(clone, (replica) => ({ drafts: releasesOfLostClaims(replica.events, lost) }), now);
 
   return { lost, released: drafts.length };
 }
 
 // A try lost to another writer ends behind, which the next try, if any, takes up.
-function syncOnce(repository: Repository, attempt: Attempt): Tried {
+function syncOnce(clone: Clone, attempt: Attempt): Tried {
   const { fetchUrl, pushUrl, timeoutMs, pendingSha } = attempt;
   const fetched = networkGit(
-    repository,
+    clone,
     [
       'fetch',
       '--prune',
@@ -436,14 +436,14 @@ function syncOnce(repository: Repository, attempt: Attempt): Tried {
     };
   }
 
-  const { upToDate, census: censusTips, sharedTip, leaving, ...mergedLog } = mergeShared(repository);
-  const given = giveBackLosingClaims(repository, sharedTip, leaving, attempt.now);
+  const { upToDate, census: censusTips, sharedTip, leaving, ...mergedLog } = mergeShared(clone);
+  const given = giveBackLosingClaims(clone, sharedTip, leaving, attempt.now);
   const found = {
     conflicts: mergedLog.conflicts,
     skipped: mergedLog.skipped,
     givenBack: given.lost.map(({ claim, owner }) => `gave back the claim of ${claim.class}; ${owner.holder} holds it`),
   };
-  const settledCensus = settleCensus(repository, censusTips, pendingSha);
+  const settledCensus = settleCensus(clone, censusTips, pendingSha);
 
   if (settledCensus === lostToAnotherWriter) {
     return {
@@ -458,7 +458,7 @@ function syncOnce(repository: Repository, attempt: Attempt): Tried {
   const { recorded, ...settled } = settledCensus;
   const pushedEvents = mergedLog.pushedEvents + given.released;
   const newerCensus = settled.local === censusTips.shared ? undefined : settled.local;
-  const localCensus = newerCensus === undefined ? undefined : localCensusOf(repository, newerCensus);
+  const localCensus = newerCensus === undefined ? undefined : localCensusOf(clone, newerCensus);
   const censusAhead = localCensus === 'to push';
   const merged = {
     ...mergedLog,
@@ -481,19 +481,19 @@ function syncOnce(repository: Repository, attempt: Attempt): Tried {
     ],
   };
 
-  const beds = markUnpushed(repository, planBeds(repository, leaving));
+  const beds = markUnpushed(clone, planBeds(clone, leaving));
 
   if (upToDate && !censusAhead) {
     return {
       state: 'synced',
       ...merged,
-      unpushedBeds: pushBeds(repository, beds, attempt).map(escapeUnprintable),
+      unpushedBeds: pushBeds(clone, beds, attempt).map(escapeUnprintable),
       recorded,
     };
   }
 
   const pushed = networkGit(
-    repository,
+    clone,
     [
       'push',
       '--porcelain',
@@ -517,7 +517,7 @@ function syncOnce(repository: Repository, attempt: Attempt): Tried {
     return {
       state: 'synced',
       ...merged,
-      unpushedBeds: pushBeds(repository, beds, attempt).map(escapeUnprintable),
+      unpushedBeds: pushBeds(clone, beds, attempt).map(escapeUnprintable),
       recorded,
     };
   }

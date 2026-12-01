@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { claimLifetimeMs, replay } from './log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
-import { openRepository, readLog } from './store-log.ts';
+import { openClone, readLog } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { commit, git, now } from './test-repo.ts';
 import { bareRemote, planted, sharedPair, runGarden } from './test-garden.ts';
@@ -99,7 +99,7 @@ test('close --id --keep by the holder leaves the class claimed on the origin', (
 
   const kept = cli(dir, ['close', '--id', id, '--keep', 'on purpose'], process.env, now);
 
-  assert.deepEqual([kept.stdout, ownerOn(remote)], ['kept 1; synced\n', openRepository(dir).writer]);
+  assert.deepEqual([kept.stdout, ownerOn(remote)], ['kept 1; synced\n', openClone(dir).writer]);
 });
 
 function tendedClose(dir: string, tip: string, at = now): ReturnType<typeof cli> {
@@ -266,7 +266,7 @@ test('claim names on stderr a bed its first sync could not share', (t) => {
   );
 });
 
-test('close names a shared census on origin that is not a census, as repository does', (t) => {
+test('close names a shared census on origin that is not a census, as garden.ts does', (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
   const id = addWeed(dir, 'src/a.ts:1');

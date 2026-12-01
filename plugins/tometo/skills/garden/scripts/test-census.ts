@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { censusAt, revisionNamed, run } from './census.ts';
 import type { PatternSet } from './census.ts';
 import { gitEnv, inRun } from './store-git.ts';
-import { openRepository } from './store-log.ts';
+import { openClone } from './store-log.ts';
 import type { Census } from './store-census.ts';
 import { sync } from './store-sync.ts';
 import { capturingIo, now, scriptRun, summaryOf } from './test-repo.ts';
@@ -61,7 +61,7 @@ export async function takeAndRecord(dir: string, args: readonly string[] = []): 
   assert.equal(result.status, 0, result.stderr);
   const sha = summaryOf(result.stdout).get('sha');
   assert.equal(typeof sha, 'string');
-  sync(openRepository(dir), { attempts: 1, census: String(sha) });
+  sync(openClone(dir), { attempts: 1, census: String(sha) });
 
   return result;
 }

@@ -6,7 +6,7 @@ import { existsSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { test } from 'node:test';
-import { logRef, openRepository } from './store-log.ts';
+import { logRef, openClone } from './store-log.ts';
 import { sync } from './store-sync.ts';
 import { commit, git, startedCommands, startedGits } from './test-repo.ts';
 import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
@@ -73,7 +73,7 @@ test("a sync that shares a tended close puts its bed commit on the origin's refs
   const place = withBed(t);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, bedRef(place.remote)], ['synced', tip]);
 });
@@ -81,15 +81,15 @@ test("a sync that shares a tended close puts its bed commit on the origin's refs
 test("a tended close whose bed descends from the origin's bed moves that bed forward", (t) => {
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   const later = tend(place, { 'checks/any-type.mjs': 'export const later = 1;\n' }, 'src/b.ts:1');
 
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
 
   assert.equal(bedRef(place.remote), later);
 });
 
-test("a tended close made in another clone is not pushed from this repository's own bed of the class", (t) => {
+test("a tended close made in another clone is not pushed from this clone's own bed of the class", (t) => {
   const place = withBed(t);
   const other = planted(t);
   git(other, ['remote', 'add', 'origin', place.remote]);
@@ -98,7 +98,7 @@ test("a tended close made in another clone is not pushed from this repository's 
   const theirs = tend({ dir: other, bed: otherBed, remote: place.remote }, { 'checks/any-type.mjs': 'export {};\n' });
   commit(place.bed, { 'src/mine.ts': 'export const mine = 1;\n' });
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes, bedRef(place.remote)], ['synced', [], theirs]);
 });
@@ -112,7 +112,7 @@ test('a bed branch moved past the commit its close names pushes nothing', (t) =>
   commit(place.bed, { 'src/later.ts': 'export const later = 1;\n' });
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes, bedRef(place.remote)], ['synced', [], '']);
 });
@@ -120,10 +120,10 @@ test('a bed branch moved past the commit its close names pushes nothing', (t) =>
 test('a bed ref deleted on the origin after its close was shared is not pushed back', (t) => {
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes, bedRef(place.remote)], ['synced', [], '']);
 });
@@ -131,13 +131,13 @@ test('a bed ref deleted on the origin after its close was shared is not pushed b
 test('a bed whose ref on origin is not a commit stays local and is named, and the log still lands', (t) => {
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   git(place.remote, ['update-ref', 'refs/tometo/beds/any-type', `${logRef}^{tree}`]);
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export const later = 1;\n' }, 'src/b.ts:1');
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, git(place.remote, ['rev-parse', logRef])],
@@ -174,7 +174,7 @@ test("a bed the origin refuses leaves the log synced and is named with git's rea
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote), git(place.remote, ['rev-parse', logRef])],
@@ -201,7 +201,7 @@ function originBack(place: Tended): void {
 test("a bed whose push fails before git names its ref is named with git's reason", (t) => {
   const place = bedPushFails(t);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
 
   assert.deepEqual(
@@ -213,22 +213,22 @@ test("a bed whose push fails before git names its ref is named with git's reason
 
 test('a later sync pushes a bed whose push failed, though its close is already on origin', (t) => {
   const place = bedPushFails(t);
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes, bedRef(place.remote)], ['synced', [], place.tip]);
 });
 
 test('a bed a later sync pushed is not pushed back once origin deletes it', (t) => {
   const place = bedPushFails(t);
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes, bedRef(place.remote)], ['synced', [], '']);
 });
@@ -236,19 +236,19 @@ test('a bed a later sync pushed is not pushed back once origin deletes it', (t) 
 test('a bed that landed unseen is not pushed back once origin deletes it', (t) => {
   const place = withBed(t);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   git(place.dir, ['update-ref', 'refs/tometo-local/unpushed/beds/any-type', tip]);
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
 
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
 
   assert.equal(bedRef(place.remote), '');
 });
 
 test('a bed that lands keeps a mark another sync moved to another commit while it pushed', (t) => {
   const place = bedPushFails(t);
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
   const moved = git(place.bed, ['rev-parse', 'HEAD~1']);
   remoteHook(
@@ -257,7 +257,7 @@ test('a bed that lands keeps a mark another sync moved to another commit while i
     `unset GIT_DIR GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES\ngit -C '${place.dir}' update-ref refs/tometo-local/unpushed/beds/any-type ${moved}`,
   );
 
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [bedRef(place.remote), git(place.dir, ['for-each-ref', '--format=%(objectname)', 'refs/tometo-local/unpushed/'])],
@@ -267,12 +267,12 @@ test('a bed that lands keeps a mark another sync moved to another commit while i
 
 test('a bed whose push takes longer than the time allowed is named as timed out', async (t) => {
   const place = bedPushFails(t);
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
   const port = await serve(t, silentServer);
   git(place.dir, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
 
-  const result = sync(openRepository(place.dir), { attempts: 1, timeoutMs: silentPushAllowedMs });
+  const result = sync(openClone(place.dir), { attempts: 1, timeoutMs: silentPushAllowedMs });
 
   assert.deepEqual([result.state, result.notes], ['synced', ['any-type: timed out']]);
 });
@@ -296,7 +296,7 @@ test('a later sync pushes the bed of a close whose sync process stopped once its
   const landed = git(place.remote, ['rev-parse', logRef]) === git(place.dir, ['rev-parse', logRef]);
   const before = bedRef(place.remote);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([landed, before, result.state, bedRef(place.remote)], [true, '', 'synced', tip]);
 });
@@ -310,7 +310,7 @@ test('a bed made from a commit only a local branch holds stays local and is name
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
@@ -334,7 +334,7 @@ test('a bed made from a commit only a tag holds stays local and is named', (t) =
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
@@ -357,7 +357,7 @@ test("a bed stays local, and says why, while a worktree's branch with no commit 
   git(place.dir, ['worktree', 'add', '-q', '--detach', other, 'main']);
   git(other, ['checkout', '-q', '--orphan', 'fresh']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
@@ -395,7 +395,7 @@ test("a sync reads a signed bed's commits without starting the program that chec
   git(place.dir, ['config', 'log.showSignature', 'true']);
   git(place.dir, ['config', 'gpg.program', gpg]);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, bedRef(place.remote), existsSync(checked)], ['synced', tip, false]);
 });
@@ -406,7 +406,7 @@ test("a bed that adds a line holding the repository's path stays local and is na
   tend(place, { 'checks/any-type.mjs': `// made in ${realpathSync.native(place.dir)}\nexport {};\n` });
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
@@ -420,7 +420,7 @@ function keptLocalForAPath(t: TestContext, make: (place: Tended) => void): reado
   make(place);
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   return [result.state, result.notes, bedRef(place.remote)];
 }
@@ -565,7 +565,7 @@ test("a bed that edits a file beside a line holding the repository's path, a lin
   const tip = tend(place, { 'checks/notes.txt': `${held}new\n` });
   git(dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(dir), { attempts: 1 });
+  const result = sync(openClone(dir), { attempts: 1 });
 
   assert.deepEqual([result.notes, bedRef(remote)], [[], tip]);
 });
@@ -574,7 +574,7 @@ test('a bed with no line holding the home folder is pushed when the home folder 
   const place = tendedWhileLocal(t);
   homeAt(t, 'here');
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.notes, bedRef(place.remote)], [[], place.tip]);
 });
@@ -583,17 +583,17 @@ test('a bed that adds the line here is pushed when the home folder is the relati
   const place = tendedWhileLocal(t, { 'checks/notes.txt': 'here\n' });
   homeAt(t, '+here');
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.notes, bedRef(place.remote)], [[], place.tip]);
 });
 
 test("a sync reads a bed's commits, and what else holds them, without fetching what a partial clone lacks", (t) => {
   const place = tendedWhileLocal(t);
-  const repository = openRepository(place.dir);
+  const clone = openClone(place.dir);
   const started = startedGits(t);
 
-  sync(repository, { attempts: 1 });
+  sync(clone, { attempts: 1 });
 
   assert.deepEqual(
     started()
@@ -614,20 +614,20 @@ test('a bed the origin already holds is not pushed again', (t) => {
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   const started = startedCommands(t);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, started.includes('push'), bedRef(place.remote)], ['synced', false, tip]);
 });
 
 test('a bed whose push failed is pushed by a later sync, though a sync between them found its branch past the close', (t) => {
   const place = bedPushFails(t);
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
   commit(place.bed, { 'src/later.ts': 'export const later = 1;\n' });
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   git(place.bed, ['reset', '-q', '--hard', place.tip]);
 
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
 
   assert.equal(bedRef(place.remote), place.tip);
 });
@@ -641,7 +641,7 @@ test('a sync that shares the tended closes of two classes puts both beds on the 
   const other = tend({ ...place, bed: otherBed }, { 'checks/other.mjs': 'export {};\n' }, 'src/b.ts:1', 'other');
   git(place.dir, ['config', 'tometo.share', 'true']);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.notes, bedRef(place.remote), bedRef(place.remote, 'other')], [[], anyType, other]);
 });
@@ -730,12 +730,12 @@ test("a regrown weed in a second clone reads not on the base from the first clon
 test("a bed that does not descend from the origin's bed is left out and named, and the log is still synced", (t) => {
   const place = withBed(t);
   const shared = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  sync(openRepository(place.dir), { attempts: 1 });
+  sync(openClone(place.dir), { attempts: 1 });
   git(place.bed, ['reset', '-q', '--hard', 'HEAD~1']);
   const rewritten = tend(place, { 'checks/any-type.mjs': 'export const other = 1;\n' }, 'src/b.ts:1');
   assert.notEqual(rewritten, shared);
 
-  const result = sync(openRepository(place.dir), { attempts: 1 });
+  const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],

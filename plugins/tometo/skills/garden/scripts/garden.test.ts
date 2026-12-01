@@ -184,7 +184,7 @@ test('open plants the garden log, holding only its format file', (t) => {
   );
 });
 
-test('open gives a new repository a writer id of its own, which a second open keeps', (t) => {
+test('open gives a new clone a writer id of its own, which a second open keeps', (t) => {
   const dir = planted(t);
   const writer = git(dir, ['config', 'tometo.writer']);
   const other = repo(t);
@@ -198,7 +198,7 @@ test('open gives a new repository a writer id of its own, which a second open ke
   assert.notEqual(git(other, ['config', 'tometo.writer']), writer);
 });
 
-test('open plants the garden log on a repository planted before the repository held one', (t) => {
+test('open plants the garden log in a garden planted before it held one', (t) => {
   const dir = planted(t);
   git(dir, ['update-ref', '-d', logRef]);
 
@@ -208,7 +208,7 @@ test('open plants the garden log on a repository planted before the repository h
   assert.equal(git(dir, ['show', `${logRef}:garden.json`]), '{"format":1}');
 });
 
-test('open gives a writer id to a repository whose log has lost it, and keeps the log', (t) => {
+test('open gives a writer id to a clone whose log has lost it, and keeps the log', (t) => {
   const dir = planted(t);
   const log = git(dir, ['rev-parse', logRef]);
   git(dir, ['config', '--unset', 'tometo.writer']);
@@ -243,7 +243,7 @@ test("open leaves the repository's branches, HEAD, index and files as they were"
   );
 });
 
-test('open on a repository whose config git cannot read exits 2 with the error git gives, not as a repository to move away', (t) => {
+test('open on a repository whose config git cannot read exits 2 with the error git gives', (t) => {
   const dir = planted(t);
   appendFileSync(join(dir, '.git', 'config'), '[core\n');
 
@@ -302,7 +302,7 @@ test('open pushes the events a run appended but never shared, as after a crash b
   );
 });
 
-test('a repository planted from a clone of depth 1 fetches and pushes the garden log', (t) => {
+test('a garden planted in a clone of depth 1 fetches and pushes the garden log', (t) => {
   const source = repo(t);
   commit(source, { 'src/a.ts': 'export const a = 1;\n' });
   commit(source, { 'src/b.ts': 'export const b = 1;\n' });
@@ -499,7 +499,7 @@ test('a mistyped flag is a usage error, not ignored', (t) => {
   assert.match(result.stderr, /--bsae/);
 });
 
-test('an unknown command is a usage error and plants no repository', (t) => {
+test('an unknown command is a usage error and plants no garden', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
@@ -605,7 +605,7 @@ test('open in a repository with master and a branch features/main uses master, n
 });
 
 for (const strategy of ['spawn', 'reader']) {
-  test(`open on a planted repository reads the base without reading the repository config first, reading through ${strategy}`, (t) => {
+  test(`open on a planted garden reads the base without reading the repository config first, reading through ${strategy}`, (t) => {
     const dir = planted(t);
     const started = startedCommands(t);
 
@@ -815,7 +815,7 @@ test('sync --census of a commit the garden census already covers records nothing
   assert.deepEqual([result.status, result.stderr, git(dir, ['rev-parse', censusRef])], [0, '', recorded]);
 });
 
-test('open reports the repository seeded once sync --census --seeded has run, and not before', (t) => {
+test('open reports the garden seeded once sync --census --seeded has run, and not before', (t) => {
   const dir = planted(t);
   const before = runGarden(dir, ['open', '--base', 'main']);
   const recorded = runGarden(dir, ['sync', '--census', pendCensus(dir).sha, '--seeded']);
@@ -835,7 +835,7 @@ test('a census that is not a census does not stop open, which takes the base it 
   assert.deepEqual([recorded.status, recorded.summary.get('base')], [0, 'main']);
 });
 
-test('the repository runs none of the user hooks and signs nothing, whatever the user set globally', (t) => {
+test('git commands of the garden run none of the user hooks and sign nothing, whatever the user set globally', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
   const hooks = join(dirname(dir), 'hooks');
@@ -862,7 +862,7 @@ test('the repository runs none of the user hooks and signs nothing, whatever the
   assert.equal(existsSync(ran) ? readFileSync(ran, 'utf8') : '', '');
 });
 
-test('the repository runs none of the hooks the user set up by name in their git config', (t) => {
+test('git commands of the garden run none of the hooks the user set up by name in their git config', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
   const ran = join(dirname(dir), 'hooks-ran.log').replaceAll('\\', '/');
@@ -890,7 +890,7 @@ for (const [holds, name] of [
   ['a line separator', `line${String.fromCodePoint(0x2028)}sep`],
   ['nothing at all', ''],
 ] as const) {
-  test(`the repository runs no hook set up by name whose name holds ${holds}`, (t) => {
+  test(`git commands of the garden run no hook set up by name whose name holds ${holds}`, (t) => {
     const dir = repo(t);
     commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
     const ran = join(dirname(dir), 'hooks-ran.log').replaceAll('\\', '/');
@@ -975,7 +975,7 @@ test('open on an existing garden plants nothing new', (t) => {
   assert.deepEqual([second.summary.get('created'), git(dir, ['rev-parse', logRef])], [false, log]);
 });
 
-test('open plants the garden in the repository itself and reports the repository as its repository', (t) => {
+test('open plants the garden in the repository itself and reports the main checkout as its checkout', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
@@ -1009,7 +1009,7 @@ test('open hides the beds from git status with a line in info/exclude, written o
   );
 });
 
-test('open on a planted repository writes no garden log', (t) => {
+test('open on a planted garden writes no garden log', (t) => {
   const dir = planted(t);
   const started = startedGits(t);
 

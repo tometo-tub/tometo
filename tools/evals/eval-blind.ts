@@ -5,7 +5,7 @@
 //   node tools/evals/eval-blind.ts unblind <iteration dir> <case> <judge 1|2|3>
 //
 // blind writes <iteration dir>/judge-<case>-<judge>/<letter>/ per run (calls.jsonl, final.md, eval_metadata.json and
-// run.json with the model, checkout and repository), in a random order, with the plugin paths and configuration names
+// run.json with the model, checkout and garden), in a random order, with the plugin paths and configuration names
 // replaced; the letter key goes beside the folder, where the judge's brief keeps it out of reach. unblind copies each
 // letter's llm-grades.json back to its run as that judge's verdict file.
 import { randomUUID } from 'node:crypto';

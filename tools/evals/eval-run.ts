@@ -181,7 +181,7 @@ export function scaffold(sample: Sample, origin: string, patterns: string): void
   mkdirSync(dirname(bare), { recursive: true });
   runOrThrow('git', ['clone', '-q', '--bare', '--single-branch', '--branch', 'main', origin, bare], dirname(bare));
   runOrThrow('git', ['clone', '-q', bare, clone], dirname(clone));
-  // An older plugin text names the script site.ts.
+  // A plugin text from before the rename names the script site.ts; drop this once no compared text predates garden.ts.
   const scripts = `${sample.plugin}/skills/garden/scripts`;
   const opener = existsSync(`${scripts}/garden.ts`) ? `${scripts}/garden.ts` : `${scripts}/site.ts`;
   runOrThrow(process.execPath, [opener, 'open'], clone);

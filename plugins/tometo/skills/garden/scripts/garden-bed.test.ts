@@ -387,7 +387,7 @@ test('bed for a class another writer holds exits 1 and names the holder', (t) =>
   );
 });
 
-test("bed after this repository's claim expired exits 1 and makes no branch", (t) => {
+test("bed after this clone's claim expired exits 1 and makes no branch", (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, new Date('2026-01-01T00:00:00.000Z')).status, 0);
@@ -912,7 +912,7 @@ test('bed asks for an install, and links nothing, in a pnpm workspace', (t) => {
   assert.throws(() => lstatSync(linked), { code: 'ENOENT' });
 });
 
-test('bed before the repository exists says to open it first and makes nothing', (t) => {
+test('bed before the garden exists says to open it first and makes nothing', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 

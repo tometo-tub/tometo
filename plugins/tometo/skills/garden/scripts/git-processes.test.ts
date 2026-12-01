@@ -51,7 +51,7 @@ function startCounts(
 }
 
 startCounts(
-  'open that plants a new repository in a repository with no origin',
+  'open that plants a new garden in a repository with no origin',
   { spawn: 16, reader: 12 },
   (t, strategy) => {
     const dir = repo(t);
@@ -61,14 +61,14 @@ startCounts(
   },
 );
 
-startCounts('open on a planted repository in a repository with no origin', { spawn: 11, reader: 7 }, (t, strategy) => {
+startCounts('open on a planted garden in a repository with no origin', { spawn: 11, reader: 7 }, (t, strategy) => {
   const dir = planted(t);
 
   return gitStarts(t, (env) => runGardenProcess(dir, ['open', '--base', 'main'], env).status, strategy);
 });
 
 startCounts(
-  'open on a planted repository whose origin holds its log, pushing nothing,',
+  'open on a planted garden whose origin holds its log, pushing nothing,',
   { spawn: 14, reader: 9 },
   (t, strategy) => {
     const dir = planted(t);

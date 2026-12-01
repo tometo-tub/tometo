@@ -1,5 +1,5 @@
 // Run: node --test census-cli.test.ts
-// The census command line against a garden repository: what it records, reads back and prints.
+// The census command line against a garden: what it records, reads back and prints.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';

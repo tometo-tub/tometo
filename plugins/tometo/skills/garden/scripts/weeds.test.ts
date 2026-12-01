@@ -1244,7 +1244,7 @@ test('an unknown command prints the usage line', (t) => {
   );
 });
 
-test('a usage error in a repository with no repository names the usage error, not the missing repository', (t) => {
+test('a usage error in a repository with no garden names the usage error, not the missing garden', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
 
@@ -1275,7 +1275,7 @@ test('add takes a note that only looks like a path of this machine: a longer fol
   assert.deepEqual([longer, root], [0, 0]);
 });
 
-test("close-class refuses a reason holding the checkout's or the repository's path, in any case and with either slash", (t) => {
+test("close-class refuses a reason holding the checkout's path, in any case and with either slash", (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type']).status, 0);

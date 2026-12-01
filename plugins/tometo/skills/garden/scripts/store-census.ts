@@ -15,7 +15,7 @@ import {
   refsUnder,
 } from './store-git.ts';
 import { commitStream, lostToAnotherWriter } from './store-log.ts';
-import type { Located, LostToAnotherWriter, Repository } from './store-log.ts';
+import type { Located, LostToAnotherWriter, Clone } from './store-log.ts';
 
 export const censusRef = `${sharedNamespace}census`;
 
@@ -66,13 +66,13 @@ export interface StoredCensus {
   readonly patterns: string | undefined;
 }
 
-export function writePendingCensus(repository: Located, sha: string, text: string, patterns?: string): void {
+export function writePendingCensus(checkout: Located, sha: string, text: string, patterns?: string): void {
   const files = [
     { path: 'census.json', text },
     ...(patterns === undefined ? [] : [{ path: 'patterns.json', text: patterns }]),
   ];
-  git(repository.path, ['fast-import', '--quiet', '--done', '--force', '--date-format=rfc2822'], {
-    input: commitStream(repository, pendingCensusRef(sha), 'garden: census\n', files),
+  git(checkout.path, ['fast-import', '--quiet', '--done', '--force', '--date-format=rfc2822'], {
+    input: commitStream(checkout, pendingCensusRef(sha), 'garden: census\n', files),
   });
 }
 
@@ -108,37 +108,37 @@ export interface Recorded {
   readonly sha: string | undefined;
 }
 
-export function holdsCensusCovering(repository: Located, pendingSha: string): boolean {
-  const [pending, local] = objectIds(repository.path, [pendingCensusRef(pendingSha), censusRef]);
+export function holdsCensusCovering(checkout: Located, pendingSha: string): boolean {
+  const [pending, local] = objectIds(checkout.path, [pendingCensusRef(pendingSha), censusRef]);
 
-  return pending !== undefined || covers(repository, censusAt(repository, local), pendingSha);
+  return pending !== undefined || covers(checkout, censusAt(checkout, local), pendingSha);
 }
 
-function censusAt(repository: Pick<Repository, 'path'>, local: string | undefined): Census | undefined {
-  return local === undefined ? undefined : readableCensus(repository.path, local);
+function censusAt(checkout: Pick<Clone, 'path'>, local: string | undefined): Census | undefined {
+  return local === undefined ? undefined : readableCensus(checkout.path, local);
 }
 
-function covers(repository: Located, held: Census | undefined, pendingSha: string): boolean {
-  return held !== undefined && isKnownAncestor(repository.path, pendingSha, held.sha);
+function covers(checkout: Located, held: Census | undefined, pendingSha: string): boolean {
+  return held !== undefined && isKnownAncestor(checkout.path, pendingSha, held.sha);
 }
 
-function recordPendingCensus(repository: Located, pendingSha: string): Recorded | LostToAnotherWriter {
-  const [pending, local] = objectIds(repository.path, [pendingCensusRef(pendingSha), censusRef]);
-  const held = censusAt(repository, local);
+function recordPendingCensus(checkout: Located, pendingSha: string): Recorded | LostToAnotherWriter {
+  const [pending, local] = objectIds(checkout.path, [pendingCensusRef(pendingSha), censusRef]);
+  const held = censusAt(checkout, local);
 
-  if (pending === undefined || covers(repository, held, pendingSha)) {
+  if (pending === undefined || covers(checkout, held, pendingSha)) {
     return { local, sha: held?.sha };
   }
 
-  return moveRefIfStill(repository.path, censusRef, pending, local)
+  return moveRefIfStill(checkout.path, censusRef, pending, local)
     ? { local: pending, sha: pendingSha }
     : lostToAnotherWriter;
 }
 
-function localCensusIsNewer(repository: Located, local: string | undefined, theirs: Census): boolean {
-  const mine = censusAt(repository, local);
+function localCensusIsNewer(checkout: Located, local: string | undefined, theirs: Census): boolean {
+  const mine = censusAt(checkout, local);
 
-  return mine !== undefined && mine.sha !== theirs.sha && isKnownAncestor(repository.path, theirs.sha, mine.sha);
+  return mine !== undefined && mine.sha !== theirs.sha && isKnownAncestor(checkout.path, theirs.sha, mine.sha);
 }
 
 export interface CensusTips {
@@ -152,11 +152,11 @@ interface Settled {
 }
 
 export function settleCensus(
-  repository: Located,
+  checkout: Located,
   tips: CensusTips,
   pendingSha: string | undefined,
 ): (Settled & { readonly recorded: Recorded | undefined }) | LostToAnotherWriter {
-  const adopted = adoptSharedCensus(repository, tips);
+  const adopted = adoptSharedCensus(checkout, tips);
 
   if (adopted === lostToAnotherWriter) {
     return adopted;
@@ -166,37 +166,37 @@ export function settleCensus(
     return { ...adopted, recorded: undefined };
   }
 
-  const recorded = recordPendingCensus(repository, pendingSha);
+  const recorded = recordPendingCensus(checkout, pendingSha);
 
   return recorded === lostToAnotherWriter ? recorded : { ...adopted, local: recorded.local, recorded };
 }
 
-function adoptSharedCensus(repository: Located, { local, shared }: CensusTips): Settled | LostToAnotherWriter {
+function adoptSharedCensus(checkout: Located, { local, shared }: CensusTips): Settled | LostToAnotherWriter {
   if (shared === undefined || shared === local) {
     return { local, ignored: false };
   }
 
-  const theirs = readableCensus(repository.path, shared);
+  const theirs = readableCensus(checkout.path, shared);
 
   if (theirs === undefined) {
     return { local, ignored: true };
   }
 
-  if (localCensusIsNewer(repository, local, theirs)) {
+  if (localCensusIsNewer(checkout, local, theirs)) {
     return { local, ignored: false };
   }
 
-  return moveRefIfStill(repository.path, censusRef, shared, local)
+  return moveRefIfStill(checkout.path, censusRef, shared, local)
     ? { local: shared, ignored: false }
     : lostToAnotherWriter;
 }
 
 export function finishPendingCensus(
-  repository: Located,
+  checkout: Located,
   pendingSha: string,
   triedRecord: Recorded | undefined,
 ): LostToAnotherWriter | undefined {
-  const recorded = triedRecord ?? recordPendingCensus(repository, pendingSha);
+  const recorded = triedRecord ?? recordPendingCensus(checkout, pendingSha);
 
   if (recorded === lostToAnotherWriter) {
     return recorded;
@@ -204,14 +204,14 @@ export function finishPendingCensus(
 
   const pendingPrefix = pendingCensusRef('');
   // Stryker disable next-line ArrayDeclaration: with no prefix git lists every ref, and a ref outside the pending ones leaves a commit id or an ancestor of the census after the prefix's length only by a name made for it
-  const deletes = [...refsUnder(repository.path, [pendingPrefix])].filter(([name]) => {
+  const deletes = [...refsUnder(checkout.path, [pendingPrefix])].filter(([name]) => {
     const sha = name.slice(pendingPrefix.length);
 
-    return sha === pendingSha || (recorded.sha !== undefined && isKnownAncestor(repository.path, sha, recorded.sha));
+    return sha === pendingSha || (recorded.sha !== undefined && isKnownAncestor(checkout.path, sha, recorded.sha));
   });
 
   if (deletes.length > 0) {
-    gitSucceeds(repository.path, ['update-ref', '--stdin'], {
+    gitSucceeds(checkout.path, ['update-ref', '--stdin'], {
       input: deletes.map(([name, oid]) => `delete ${name} ${oid}\n`).join(''),
     });
   }
@@ -221,15 +221,15 @@ export function finishPendingCensus(
 
 export type LocalCensus = 'to push' | 'unreadable' | { readonly keptLocal: string };
 
-export function localCensusOf(repository: Located, ref: string): LocalCensus {
-  const sha = readableCensus(repository.path, ref)?.sha;
+export function localCensusOf(checkout: Located, ref: string): LocalCensus {
+  const sha = readableCensus(checkout.path, ref)?.sha;
 
   if (sha === undefined) {
     return 'unreadable';
   }
 
   const holders = optionalGit(
-    repository.path,
+    checkout.path,
     ['for-each-ref', '--count=1', '--format=%(refname)', `--contains=${sha}`, 'refs/remotes/origin/'],
     { readsOnly: true },
   );

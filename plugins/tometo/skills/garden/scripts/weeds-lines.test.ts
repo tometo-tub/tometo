@@ -1,7 +1,7 @@
 // Run: node --test weeds-lines.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openRepository } from './store-log.ts';
+import { openClone } from './store-log.ts';
 import { logFiles } from './test-log.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { cli, readToken, seedListed } from './test-weeds.ts';
@@ -46,14 +46,14 @@ test('decline refuses a token lines printed for another census, and records noth
   const dir = seedListed(t);
   const stale = readToken(dir, 'any-type');
   writeCensusText(
-    openRepository(dir).path,
+    openClone(dir).path,
     censusText('b'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }),
   );
 
   const declined = cli(dir, ['decline', '--class', 'any-type', '--reason', 'typed fixtures', '--read', stale]);
 
   assert.deepEqual(
-    [declined.status, declined.stderr, logFiles(openRepository(dir).path).size],
+    [declined.status, declined.stderr, logFiles(openClone(dir).path).size],
     [
       2,
       `weeds decline: --read ${stale} is not the token weeds lines --class any-type --census ${'b'.repeat(40)} prints; run it again and read every line it prints\n`,
@@ -157,7 +157,7 @@ test("decline of every line of a class the census's seed list does not hold is r
   const declined = cli(dir, ['decline', '--class', 'ts-ignore', '--reason', 'generated code']);
 
   assert.deepEqual(
-    [declined.status, declined.stderr, logFiles(openRepository(dir).path).size],
+    [declined.status, declined.stderr, logFiles(openClone(dir).path).size],
     [2, 'weeds decline: no line of the seed list is ts-ignore; census:seed is for those lines alone\n', 0],
   );
 });
@@ -228,7 +228,7 @@ test('decline of a pattern class without --read is refused and records nothing',
       declined.status,
       declined.stderr,
       cli(dir, ['lines', '--class', 'any-type']).status,
-      logFiles(openRepository(dir).path).size,
+      logFiles(openClone(dir).path).size,
     ],
     [
       2,

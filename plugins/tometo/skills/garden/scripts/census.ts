@@ -26,8 +26,8 @@ import type { Io } from './cli.ts';
 import { classPattern, escapeUnprintable, firstReason } from './log-fields.ts';
 import type { GardenEvent } from './log.ts';
 import { gitAsync, gitEnv, inRun, runGitAsync } from './store-git.ts';
-import { openRepository } from './store-log.ts';
-import type { Repository } from './store-log.ts';
+import { openClone } from './store-log.ts';
+import type { Clone } from './store-log.ts';
 import { censusRef, pendingCensusRef, readableCensus, readCensusAt, writePendingCensus } from './store-census.ts';
 import type { Census, StoredCensus } from './store-census.ts';
 
@@ -530,22 +530,22 @@ function formatDelta(deltas: readonly PatternDelta[]): readonly string[] {
 }
 
 function readRepository(cwd: string): {
-  readonly repository: Repository;
+  readonly repository: Clone;
   readonly recorded: StoredCensus | null;
   readonly extraFile: PatternsFile | undefined;
 } {
-  const repository = openRepository(cwd);
-  const read = readCensusAt(repository.path, censusRef);
+  const clone = openClone(cwd);
+  const read = readCensusAt(clone.path, censusRef);
 
   if (read.kind === 'not a census') {
     throw new Error(
-      `${censusRef} in ${repository.path} is not a census; delete it (git -C "${repository.path}" update-ref -d ${censusRef}), and the next tick records a new one`,
+      `${censusRef} in ${clone.path} is not a census; delete it (git -C "${clone.path}" update-ref -d ${censusRef}), and the next tick records a new one`,
     );
   }
 
   const recorded = read.kind === 'census' ? read : null;
 
-  return { repository, recorded, extraFile: extraPatterns(repository.path, recorded) };
+  return { repository: clone, recorded, extraFile: extraPatterns(clone.path, recorded) };
 }
 
 function repositoryPatternLine({ id, regex, paths }: Pattern): string {

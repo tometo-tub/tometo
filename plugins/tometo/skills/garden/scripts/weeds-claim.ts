@@ -2,21 +2,16 @@ import { claimRefusal, replay } from './log.ts';
 import type { ClaimEvent } from './log.ts';
 import { reasonOf } from './cli.ts';
 import { readLog } from './store-log.ts';
-import type { Repository } from './store-log.ts';
+import type { Clone } from './store-log.ts';
 import { isShared } from './store-sync.ts';
 import type { SyncResult } from './store-sync.ts';
 
-export function claimRefusalLine(
-  repository: Repository,
-  weedClass: string,
-  pre: SyncResult,
-  now: Date,
-): string | undefined {
+export function claimRefusalLine(clone: Clone, weedClass: string, pre: SyncResult, now: Date): string | undefined {
   if (!isShared(pre)) {
     return `cannot check the claim of ${weedClass}: ${pre.state}${reasonOf(pre)}`;
   }
 
-  const refusal = claimRefusal(replay(readLog(repository).events, now), weedClass, repository.writer);
+  const refusal = claimRefusal(replay(readLog(clone).events, now), weedClass, clone.writer);
 
   switch (refusal?.kind) {
     case undefined: {

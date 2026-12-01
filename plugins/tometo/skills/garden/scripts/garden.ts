@@ -1,12 +1,12 @@
 // The garden, kept in the repository itself: refs/tometo/log holds the queue and refs/tometo/census the census (see
 // store-log.ts and store-census.ts), both shared with origin under the same refs, as are the beds of tended closes
 // under refs/tometo/beds/<class>. A bed is a worktree of the repository at .claude/worktrees/tometo-<class> on
-// tometo/<class>. The repository the summaries name is the repository's main checkout.
+// tometo/<class>. The checkout the summaries name is the repository's main checkout.
 // Usage, from the repository or any of its worktrees:
 //   node garden.ts open [--base <branch>]     plant the garden log and the writer id if missing, hide the beds' folder
 //                                           from git status, sync once, and resolve the base: --base, else the base of the
 //                                           census after the sync, else origin's default branch (not asked of an
-//                                           origin on a local path), else main, else master; prints {repository, created,
+//                                           origin on a local path), else main, else master; prints {checkout, created,
 //                                           base, seeded, shared} and reason when there is one, seeded once the log
 //                                           holds a seed event, shared being the share state: local, synced,
 //                                           offline, read-only or behind
@@ -42,17 +42,8 @@ import { isMainModule, printableReason, processIo, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 import { claimRefusalLine } from './weeds-claim.ts';
 import { git, gitSucceeds, optionalGit, refTip, runGit } from './store-git.ts';
-import {
-  append,
-  logRef,
-  plantWriter,
-  readLog,
-  requireGarden,
-  repositoryOf,
-  startLog,
-  withWriter,
-} from './store-log.ts';
-import type { Located, Repository } from './store-log.ts';
+import { append, logRef, plantWriter, readLog, requireGarden, checkoutOf, startLog, withWriter } from './store-log.ts';
+import type { Located, Clone } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
 import { seedLinesIn, seedLinesLeft } from './census.ts';
 import { makeBed } from './garden-bed.ts';
@@ -228,23 +219,23 @@ function checkBed(repository: string, bedClass: string, base: string): void {
   requireGarden(repository);
 }
 
-function bedRefusal(io: Io, repository: Repository, bedClass: string, now: Date): string | undefined {
-  const shared = sync(repository, { attempts: syncTries.quick }, now);
+function bedRefusal(io: Io, clone: Clone, bedClass: string, now: Date): string | undefined {
+  const shared = sync(clone, { attempts: syncTries.quick }, now);
   reportSync(io, shared);
 
-  return claimRefusalLine(repository, bedClass, shared, now);
+  return claimRefusalLine(clone, bedClass, shared, now);
 }
 
 /** Appends the seed event once every line of the seed list is queued or declined; returns the lines left. */
-function recordSeed(repository: Repository, sha: string, now: Date): readonly string[] {
+function recordSeed(clone: Clone, sha: string, now: Date): readonly string[] {
   return append(
-    repository,
+    clone,
     (replica) => {
       if (replay(replica.events, now).seeded) {
         return { drafts: [], left: [] };
       }
 
-      const left = seedLinesLeft(seedLinesIn(repository.path, sha), replica.events).map((seed) => seed.line);
+      const left = seedLinesLeft(seedLinesIn(clone.path, sha), replica.events).map((seed) => seed.line);
 
       return { drafts: left.length > 0 ? [] : [{ op: 'seed', sha }], left };
     },
@@ -321,7 +312,7 @@ function main(argv: readonly string[], io: Io): number {
     return 2;
   }
 
-  const located = repositoryOf(io.cwd);
+  const located = checkoutOf(io.cwd);
   const now = new Date();
 
   switch (parsed.command) {
@@ -380,8 +371,8 @@ function openCommand(io: Io, located: Located, requested: string | undefined, no
 }
 
 function syncCommand(io: Io, located: Located, census: string | undefined, now: Date): SyncSummary {
-  const repository = withWriter(located);
-  const shared = sync(repository, { attempts: syncTries.sharing, census }, now);
+  const clone = withWriter(located);
+  const shared = sync(clone, { attempts: syncTries.sharing, census }, now);
   reportSync(io, shared);
   shared.skipped.forEach((path) => {
     io.err(`garden: skipped ${escapeUnprintable(path)}: not an event file\n`);

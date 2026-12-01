@@ -51,7 +51,7 @@ export function runGardenProcess(
   return gardenRun(result.status, result.stdout, result.stderr);
 }
 
-// A repository with one commit on main and its repository, planted once per test process and outside every test. A child
+// A repository with one commit on main and its garden, planted once per test process and outside every test. A child
 // process plants it, so a mutation-test runner does not count what garden.ts open reaches as reached by every test.
 // Each test plants a copy.
 const template = plantTemplate();

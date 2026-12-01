@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { test } from 'node:test';
 import { eventPath, replay } from './log.ts';
-import { logRef, openRepository, readLog } from './store-log.ts';
+import { logRef, openClone, readLog } from './store-log.ts';
 import { sleep, sync } from './store-sync.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { git, now } from './test-repo.ts';
@@ -145,7 +145,7 @@ test('claim --class whose push the origin takes after the time is up releases th
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  assert.equal(sync(openRepository(dir), { attempts: 1 }).state, 'synced');
+  assert.equal(sync(openClone(dir), { attempts: 1 }).state, 'synced');
   remoteHook(
     remote,
     'post-receive',
@@ -205,7 +205,7 @@ test('claim --class of a class another writer holds prints taken with the holder
   );
 });
 
-// Another writer's claim of each of the classes reaches origin after this repository claims the class and before the repository's
+// Another writer's claim of each of the classes reaches origin after this clone claims the class and before the clone's
 // next fetch, so the sync that shares the repository's claim finds the class lost.
 function anotherWriterClaimsFirst(t: TestContext, garden: string, remote: string, classes: readonly string[]): void {
   const { spawnSync } = childProcess;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { replay, weedId } from './log.ts';
 import type { GardenEvent } from './log.ts';
-import { openRepository, readLog } from './store-log.ts';
+import { openClone, readLog } from './store-log.ts';
 import { sync } from './store-sync.ts';
 import { now } from './test-repo.ts';
 import { configEnv, sharedPair } from './test-garden.ts';
@@ -138,13 +138,13 @@ for (const scenario of scenarios) {
     const { first, second } = sharedPair(t);
     const share = (): void => {
       [first, second, first].forEach((dir) => {
-        assert.equal(sync(openRepository(dir), { attempts: 1 }).state, 'synced');
+        assert.equal(sync(openClone(dir), { attempts: 1 }).state, 'synced');
       });
     };
     scenario.act({ a: first, b: second, share });
     const union = [
       ...new Map(
-        [first, second].flatMap((dir) => readLog(openRepository(dir)).events).map((event) => [event.uuid, event]),
+        [first, second].flatMap((dir) => readLog(openClone(dir)).events).map((event) => [event.uuid, event]),
       ).values(),
     ];
 
@@ -152,8 +152,8 @@ for (const scenario of scenarios) {
 
     assert.deepEqual(
       [
-        status(readLog(openRepository(first)).events, scenario.weedOf),
-        status(readLog(openRepository(second)).events, scenario.weedOf),
+        status(readLog(openClone(first)).events, scenario.weedOf),
+        status(readLog(openClone(second)).events, scenario.weedOf),
         status(union, scenario.weedOf),
       ],
       [scenario.expected, scenario.expected, scenario.expected],

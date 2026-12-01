@@ -443,7 +443,7 @@ test('--in goes with a duplicate-function decline of one file only', (t) => {
   );
 });
 
-test('a stray --in in a repository with no repository names the usage error, not the missing repository', (t) => {
+test('a stray --in in a repository with no garden names the usage error, not the missing garden', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a: any = 1;\n' });
 

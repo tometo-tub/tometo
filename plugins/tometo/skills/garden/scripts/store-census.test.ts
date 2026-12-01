@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
-import { openRepository } from './store-log.ts';
+import { openClone } from './store-log.ts';
 import { censusRef, parseCensus, pendingCensusRef, readCensusAt, writePendingCensus } from './store-census.ts';
 import type { StoredCensus } from './store-census.ts';
 import { sync } from './store-sync.ts';
@@ -142,7 +142,7 @@ test('a sync of a garden with no origin records the pending census as its census
   writePendingCensus({ path: dir }, sha, censusText(sha));
   const pending = git(dir, ['rev-parse', pendingCensusRef(sha)]);
 
-  sync(openRepository(dir), { attempts: 1, census: sha });
+  sync(openClone(dir), { attempts: 1, census: sha });
 
   assert.equal(censusRefs(dir), `${censusRef} ${pending}`);
 });
@@ -162,7 +162,7 @@ test('a sync --census of a commit the repository holds no census of, pending or 
 function record(place: string, sha: string): string {
   writePendingCensus({ path: place }, sha, censusText(sha));
   const pending = git(place, ['rev-parse', pendingCensusRef(sha)]);
-  sync(openRepository(place), { attempts: 1, census: sha });
+  sync(openClone(place), { attempts: 1, census: sha });
 
   return pending;
 }
@@ -224,7 +224,7 @@ test('a sync --census that finds no pending census to drop starts no git to dele
   record(place, sha);
   const started = startedCommands(t);
 
-  sync(openRepository(place), { attempts: 1, census: sha });
+  sync(openClone(place), { attempts: 1, census: sha });
 
   assert.deepEqual([started.includes('for-each-ref'), started.includes('update-ref')], [true, false]);
 });
@@ -232,7 +232,7 @@ test('a sync --census that finds no pending census to drop starts no git to dele
 test('a sync whose log the origin already holds still pushes the census it records', (t) => {
   const place = planted(t);
   const remote = bareRemote(place);
-  assert.equal(sync(openRepository(place), { attempts: 1 }).state, 'synced');
+  assert.equal(sync(openClone(place), { attempts: 1 }).state, 'synced');
 
   const recorded = record(place, git(place, ['rev-parse', 'HEAD']));
 
@@ -246,7 +246,7 @@ test('a sync asks a git that only reads for the first branch fetched from origin
   writePendingCensus({ path: place }, sha, censusText(sha));
   const started = startedGits(t);
 
-  sync(openRepository(place), { attempts: 1, census: sha });
+  sync(openClone(place), { attempts: 1, census: sha });
 
   assert.deepEqual(
     started()
@@ -282,7 +282,7 @@ test('a census deleted on the origin is pushed back by the next sync', (t) => {
   const recorded = record(place, git(place, ['rev-parse', 'HEAD']));
   git(remote, ['update-ref', '-d', censusRef]);
 
-  sync(openRepository(place), { attempts: 1 });
+  sync(openClone(place), { attempts: 1 });
 
   assert.equal(remoteCensus(remote), recorded);
 });
@@ -291,7 +291,7 @@ test('a repository with no census takes the shared census as its own', (t) => {
   const { first, second } = sharedPair(t);
   const shared = record(first, git(first, ['rev-parse', 'HEAD']));
 
-  sync(openRepository(second), { attempts: 1 });
+  sync(openClone(second), { attempts: 1 });
 
   assert.equal(censusRefs(second), `${censusRef} ${shared}`);
 });
@@ -300,16 +300,16 @@ test('a sync that takes the shared census as its own does not say it left it out
   const { first, second } = sharedPair(t);
   record(first, git(first, ['rev-parse', 'HEAD']));
 
-  assert.equal(sync(openRepository(second), { attempts: 1 }).notes.includes(sharedCensusLeftOut), false);
+  assert.equal(sync(openClone(second), { attempts: 1 }).notes.includes(sharedCensusLeftOut), false);
 });
 
 test('a repository takes a shared census of a newer base commit in place of its own, and leaves it on the origin', (t) => {
   const { first, second, remote } = sharedPair(t);
   record(first, git(first, ['rev-parse', 'HEAD']));
-  sync(openRepository(second), { attempts: 1 });
+  sync(openClone(second), { attempts: 1 });
   const newer = record(first, onOrigin(first, commit(first, { 'src/b.ts': 'export const b = 2;\n' })));
 
-  sync(openRepository(second), { attempts: 1 });
+  sync(openClone(second), { attempts: 1 });
 
   assert.deepEqual([censusRefs(second), remoteCensus(remote)], [`${censusRef} ${newer}`, newer]);
 });
@@ -332,7 +332,7 @@ function newerCensusRecordedWhileLocal(t: TestContext): {
 test('a census of a newer base commit recorded while the garden was local is kept over the shared one, and pushed', (t) => {
   const { place, remote, newer } = newerCensusRecordedWhileLocal(t);
 
-  sync(openRepository(place), { attempts: 1 });
+  sync(openClone(place), { attempts: 1 });
 
   assert.deepEqual([censusRefs(place), remoteCensus(remote)], [`${censusRef} ${newer}`, newer]);
 });
@@ -340,7 +340,7 @@ test('a census of a newer base commit recorded while the garden was local is kep
 test('a sync that keeps its census of a newer base commit over the shared one does not say it left the shared one out', (t) => {
   const { place } = newerCensusRecordedWhileLocal(t);
 
-  assert.equal(sync(openRepository(place), { attempts: 1 }).notes.includes(sharedCensusLeftOut), false);
+  assert.equal(sync(openClone(place), { attempts: 1 }).notes.includes(sharedCensusLeftOut), false);
 });
 
 function pushNotACensus(place: string, remote: string): string {
@@ -358,7 +358,7 @@ test('a shared census that is not a census is not taken in place of the local on
   const recorded = record(place, git(place, ['rev-parse', 'HEAD']));
   pushNotACensus(place, remote);
 
-  sync(openRepository(place), { attempts: 1 });
+  sync(openClone(place), { attempts: 1 });
 
   assert.equal(censusRefs(place), `${censusRef} ${recorded}`);
 });
@@ -367,7 +367,7 @@ test('a sync says when it left out a shared census that is not a census', (t) =>
   const place = planted(t);
   pushNotACensus(place, bareRemote(place));
 
-  assert.equal(sync(openRepository(place), { attempts: 1 }).notes.includes(sharedCensusLeftOut), true);
+  assert.equal(sync(openClone(place), { attempts: 1 }).notes.includes(sharedCensusLeftOut), true);
 });
 
 test('a sync whose origin cannot be reached records the pending census as its census', (t) => {
@@ -380,7 +380,7 @@ test('a sync whose origin cannot be reached records the pending census as its ce
 });
 
 function eachHolds(places: readonly string[], remote: string): readonly string[] {
-  places.forEach((place) => sync(openRepository(place), { attempts: 1 }));
+  places.forEach((place) => sync(openClone(place), { attempts: 1 }));
 
   return [...places.map((place) => censusRefs(place)), `${censusRef} ${remoteCensus(remote)}`];
 }
@@ -400,7 +400,7 @@ test('a clone that recorded a census while local takes the shared census of the 
   const base = git(first, ['rev-parse', 'HEAD']);
   git(second, ['config', 'tometo.share', 'false']);
   writePendingCensus({ path: second }, base, censusText(base, { rev: 'HEAD' }));
-  sync(openRepository(second), { attempts: 1, census: base });
+  sync(openClone(second), { attempts: 1, census: base });
   git(second, ['config', 'tometo.share', 'true']);
   const shared = record(first, base);
 
@@ -463,7 +463,7 @@ test('a census push whose lease another clone took first is decided again agains
   const pending = git(second, ['rev-parse', pendingCensusRef(sha)]);
   const waits: number[] = [];
 
-  const result = sync(openRepository(second), {
+  const result = sync(openClone(second), {
     attempts: 2,
     census: sha,
     wait: (ms) => {
@@ -485,7 +485,7 @@ test('a sync whose move to the shared census another sync in this repository bea
   writePendingCensus({ path: second }, sha, censusText(sha));
   anotherSyncMovesTheCensusFirst(t, second, git(second, ['rev-parse', pendingCensusRef(sha)]));
 
-  const result = sync(openRepository(second), { attempts: 1 });
+  const result = sync(openClone(second), { attempts: 1 });
 
   assert.deepEqual([result.state, result.reason], ['behind', 'another sync in this repository moved the census first']);
 });
@@ -499,7 +499,7 @@ test('a sync whose record of its pending census another sync in this repository 
   writePendingCensus({ path: place }, other, censusText(other));
   anotherSyncMovesTheCensusFirst(t, place, git(place, ['rev-parse', pendingCensusRef(other)]));
 
-  assert.equal(sync(openRepository(place), { attempts: 1, census: sha }).state, 'behind');
+  assert.equal(sync(openClone(place), { attempts: 1, census: sha }).state, 'behind');
 });
 
 test('a sync --census whose last record another sync in this repository beat keeps the pending census', (t) => {
@@ -512,7 +512,7 @@ test('a sync --census whose last record another sync in this repository beat kee
   const theirs = git(place, ['rev-parse', pendingCensusRef(other)]);
   anotherSyncMovesTheCensusFirst(t, place, theirs);
 
-  sync(openRepository(place), { attempts: 1, census: sha });
+  sync(openClone(place), { attempts: 1, census: sha });
 
   assert.deepEqual(
     [
@@ -564,10 +564,7 @@ test('a census move that fails while the census is as it was stops the sync with
   mkdirSync(join(place, '.git', 'refs', 'tometo'), { recursive: true });
   writeFileSync(join(place, '.git', 'refs', 'tometo', 'census.lock'), '');
 
-  assert.throws(
-    () => sync(openRepository(place), { attempts: 1, census: sha }),
-    /cannot lock ref 'refs\/tometo\/census'/,
-  );
+  assert.throws(() => sync(openClone(place), { attempts: 1, census: sha }), /cannot lock ref 'refs\/tometo\/census'/);
 });
 
 test('a census of a commit no branch fetched from origin holds stays local, and the sync says so on stderr', (t) => {
@@ -598,7 +595,7 @@ test('a repository census that is not a census stays local and is never pushed t
   const remote = bareRemote(place);
   writeUnreadableCensus(place);
 
-  sync(openRepository(place), { attempts: 1 });
+  sync(openClone(place), { attempts: 1 });
 
   assert.equal(remoteCensus(remote), '');
 });
@@ -625,7 +622,7 @@ test('a sync of a repository whose census, not a census, is the one the origin h
   writeUnreadableCensus(place);
   git(place, ['push', '-q', remote, `${censusRef}:${censusRef}`]);
 
-  assert.equal(sync(openRepository(place), { attempts: 1 }).notes.includes(sharedCensusLeftOut), false);
+  assert.equal(sync(openClone(place), { attempts: 1 }).notes.includes(sharedCensusLeftOut), false);
 });
 
 test('a census of a commit only a tag and another remote hold stays local', (t) => {
@@ -654,7 +651,7 @@ test('a census of a commit the checkout lacks stays local', (t) => {
   const missing = 'f'.repeat(40);
   writePendingCensus({ path: place }, missing, censusText(missing));
 
-  const result = sync(openRepository(place), { attempts: 1, census: missing });
+  const result = sync(openClone(place), { attempts: 1, census: missing });
 
   assert.deepEqual(
     [
