@@ -118,7 +118,7 @@ export type Located = Pick<Site, 'checkout' | 'path'>;
 
 export function requireSite(path: string): void {
   if (refTip(path, logRef) === undefined) {
-    throw new Error(`no garden in ${path}; run site.ts open first`);
+    throw noLogAt(path);
   }
 }
 
@@ -228,7 +228,7 @@ export function readReplica(site: string, tip: string): Replica {
 }
 
 export function noLogAt(site: string): Error {
-  return new Error(`no garden log at ${site}; run site.ts open first`);
+  return new Error(`no garden in ${site}; run site.ts open first`);
 }
 
 export function readLog(site: Pick<Site, 'path'>): Replica {
