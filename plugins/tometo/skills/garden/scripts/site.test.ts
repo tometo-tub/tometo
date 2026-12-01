@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { bedsNotes, resolveBase } from './site.ts';
@@ -7,7 +16,7 @@ import { readStrategyVariable } from './store-git-objects.ts';
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import type { BaseFacts } from './site.ts';
-import { commit, git, repo, startedCommands } from './test-repo.ts';
+import { commit, git, repo, startedCommands, startedGits } from './test-repo.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import {
   bareRemote,
@@ -998,6 +1007,41 @@ test('open hides the beds from git status with a line in info/exclude, written o
   );
 });
 
+test('open on a planted site writes no garden log', (t) => {
+  const { dir } = planted(t);
+  const started = startedGits(t);
+
+  const opened = site(dir, ['open', '--base', 'main']);
+
+  assert.deepEqual(
+    [opened.status, started().filter(({ args }) => args.includes('fast-import')).length],
+    [0, 0],
+    opened.stderr,
+  );
+});
+
+test('open puts the exclude line right after an exclude file that ends its last line', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
+  const exclude = join(dir, '.git', 'info', 'exclude');
+  writeFileSync(exclude, '# kept\n*.log\n');
+
+  site(dir, ['open', '--base', 'main']);
+
+  assert.equal(readFileSync(exclude, 'utf8'), '# kept\n*.log\n/.claude/worktrees/\n');
+});
+
+test('open writes an exclude file holding only its line when the repository has none', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
+  const exclude = join(dir, '.git', 'info', 'exclude');
+  rmSync(exclude, { force: true });
+
+  site(dir, ['open', '--base', 'main']);
+
+  assert.equal(readFileSync(exclude, 'utf8'), '/.claude/worktrees/\n');
+});
+
 test("open adds no exclude line when the repository's own ignore rules already hide the beds", (t) => {
   const dir = repo(t);
   commit(dir, { '.gitignore': '.claude/worktrees/\n' });
@@ -1065,7 +1109,7 @@ test("open says nothing of .gitignore when the repository's root .gitignore hide
 
   const opened = site(dir, ['open', '--base', 'main']);
 
-  assert.doesNotMatch(opened.stderr, /\.gitignore/);
+  assert.equal(opened.stderr, '');
 });
 
 test('open still says to add the beds folder to the root .gitignore when only a nested one hides it', (t) => {

@@ -322,6 +322,13 @@ test('settings in GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT reach git in a run 
   );
 });
 
+test('a setting read from a repository whose config git cannot parse fails, naming git config', (t) => {
+  const dir = repo(t);
+  appendFileSync(join(dir, '.git', 'config'), '[broken\n');
+
+  assert.throws(() => configValue(dir, 'tometo.share'), { message: /git config --list/ });
+});
+
 test('outside a run, a setting reads as git holds it now, not as an earlier read found it', (t) => {
   const dir = repo(t);
   const before = configValue(dir, 'tometo.share');

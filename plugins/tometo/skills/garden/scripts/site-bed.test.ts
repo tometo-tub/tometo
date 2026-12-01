@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { writeToLogByHand } from './test-log.ts';
-import { commit, git, init, repo, startedCommands } from './test-repo.ts';
+import { commit, git, init, repo, startedCommands, startedGits } from './test-repo.ts';
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { bareRemote, planted, sharedPair, site } from './test-site.ts';
@@ -282,6 +282,75 @@ test('bed in a repository with no user.name and user.email exits 1, names both, 
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /user\.name and user\.email/);
   assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+});
+
+test('bed refuses while only the committer would get an identity git makes up, and says why', (t) => {
+  const { dir, garden } = claimed(t);
+  git(dir, ['config', '--unset', 'user.name']);
+  git(dir, ['config', '--unset', 'user.email']);
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com' };
+
+  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main'], env);
+
+  assert.deepEqual(
+    [result.status, result.stderr, git(garden, ['branch', '--list', 'tometo/*'])],
+    [
+      1,
+      'site: bed: set user.name and user.email first (git config user.email <address>): ' +
+        "git would make the bed's commits an identity from this machine's login and host name\n",
+      '',
+    ],
+  );
+});
+
+test('open and bed ask git about ignore rules, the exclude file and the identity with the hooks setting left alone', (t) => {
+  const { dir } = claimed(t);
+  writeFileSync(join(dir, '.git', 'info', 'exclude'), '');
+  const started = startedGits(t);
+
+  const results = [site(dir, ['open', '--base', 'main']), site(dir, ['bed', '--class', 'any-type', '--base', 'main'])];
+
+  assert.deepEqual(
+    results.map(({ status }) => status),
+    [0, 0],
+  );
+  const reads = started()
+    .map(({ args }) => args)
+    .filter((args) => ['check-ignore', '--git-path', 'var'].some((read) => args.includes(read)));
+  assert.deepEqual(
+    [
+      ['check-ignore', '--git-path', 'var'].map((read) => reads.some((args) => args.includes(read))),
+      reads.filter((args) => args.some((arg) => arg.startsWith('core.hooksPath='))),
+    ],
+    [[true, true, true], []],
+  );
+});
+
+test('bed before open says to run open first, before anything about the identity', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
+  git(dir, ['config', '--unset', 'user.name']);
+  git(dir, ['config', '--unset', 'user.email']);
+
+  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.deepEqual(
+    [result.status, /^site: no garden in .*; run site\.ts open first\n$/.test(result.stderr)],
+    [2, true],
+    result.stderr,
+  );
+});
+
+test('bed with a base that names no commit exits 2 and names the base', (t) => {
+  const { dir } = claimed(t);
+
+  const result = site(dir, ['bed', '--class', 'any-type', '--base', 'no-such-branch']);
+
+  assert.deepEqual(
+    [result.status, result.stderr.includes('the base no-such-branch names no commit in the repository')],
+    [2, true],
+    result.stderr,
+  );
 });
 
 test('bed for a class this clone holds no claim of exits 1, names weeds claim, and makes no branch or worktree', (t) => {
