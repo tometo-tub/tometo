@@ -110,7 +110,16 @@ function bedStaysLocal(site: Site, tip: string, shared: string | undefined): str
       noLazyFetch,
     ),
   );
-  const own = new Set(ownCommits(site.checkout, tip));
+  const owned = ownCommits(site.checkout, tip);
+
+  if (owned === undefined) {
+    return (
+      'stays local: a HEAD here is on a branch with no commit yet, and git cannot read the reflog it keeps, so the ' +
+      'commits it holds are unknown'
+    );
+  }
+
+  const own = new Set(owned);
 
   if (commits.some((commit) => !own.has(commit))) {
     return 'stays local: it would bring origin a commit this repository holds outside the garden';

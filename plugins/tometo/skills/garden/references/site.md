@@ -60,7 +60,8 @@ the next sync. A bed that does not descend from `origin`'s is named on stderr an
 (`timed out` for a push that took longer than a minute), and the next sync pushes it again. The only commits a bed may
 bring `origin` are its own, made in the bed: a bed that would bring any commit something outside the garden holds (a
 base on an unpushed branch, a tag, a reflog entry, a stash, another worktree's `HEAD` or another remote's branch) stays
-here and is named too. So is a bed whose commits add a line, or hold a message, with this machine's home folder or the
+here and is named too. So is every bed while a `HEAD` here is on a branch with no commit yet and keeps a reflog,
+which git refuses to read. So is a bed whose commits add a line, or hold a message, with this machine's home folder or the
 checkout's path in it, spelled as the event check below reads them; merges and files git reads as binary count. A bed
 ref deleted on `origin` after a sync saw it there (in its push report or a later fetch) stays deleted.
 

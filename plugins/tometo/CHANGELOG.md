@@ -57,8 +57,9 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `site.ts` command, the first sync of `weeds.ts claim`, and the last sync of `weeds.ts close`, `close-class` and
     `release`.
   - Privacy: events take repository-relative paths only, and an event that holds this machine's paths is refused. A
-    bed that holds them, or that would bring `origin` a commit other than its own, stays local, as does a
-    census of a commit no branch on `origin` holds. Each census carries the checkout's `.tometo/patterns.json` as
+    bed that holds them, or that would bring `origin` a commit other than its own, stays local, as does every bed
+    while a `HEAD` is on a branch with no commit yet and keeps a reflog git cannot read, and a census of a commit no
+    branch on `origin` holds. Each census carries the checkout's `.tometo/patterns.json` as
     it is. The garden log's and the census's commits are authored as `tometo <>`, or as `tometo.name` and
     `tometo.email` when both are set, and dated in UTC, so none names the machine's time zone.
   - Permissions: carries its own rules, for reading its own files and running its own scripts and read-only git

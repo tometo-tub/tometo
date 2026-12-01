@@ -10,7 +10,8 @@ const gardenPrefixes = [bedBranches, 'refs/tometo/', 'refs/tometo-local/'];
 // The HEAD of each linked worktree that is not a bed, by the name the repository reads it under: the repository
 // keeps a worktree's HEAD and its reflog, so both are there when the worktree's folder is gone. Undefined when the
 // checkout's HEAD or a user worktree's is on a branch with no commit yet but keeps a reflog, which git refuses to read,
-// so the commits it holds are unknown.
+// so the commits it holds are unknown. A record whose HEAD file is gone names no branch and is passed over, its reflog
+// with it.
 function userWorktreeHeads(repository: string): readonly string[] | undefined {
   const commonDir = git(repository, ['rev-parse', '--path-format=absolute', '--git-common-dir'], noLazyFetch);
   const admin = join(commonDir, 'worktrees');
@@ -67,14 +68,14 @@ function reflogCommits(repository: string, worktreeHeads: readonly string[]): re
 }
 
 // The commits from tip that no ref outside the garden's namespaces reaches, newest first. Every worktree that is not
-// a bed holds commits, by its HEAD and its HEAD's reflog alike. None when a holder cannot be read, so the bed stays
-// local.
-export function ownCommits(repository: string, tip: string): readonly string[] {
+// a bed holds commits, by its HEAD and its HEAD's reflog alike. Undefined when a HEAD on a branch with no commit yet
+// keeps a reflog git refuses to read, as the commits it holds are then unknown.
+export function ownCommits(repository: string, tip: string): readonly string[] | undefined {
   const excluded = gardenPrefixes.map((prefix) => `--exclude=${prefix}*`);
   const worktreeHeads = userWorktreeHeads(repository);
 
   if (worktreeHeads === undefined) {
-    return [];
+    return undefined;
   }
   // On stdin, as a long reflog would pass Windows' limit on a command line's length.
   const holders = [...worktreeHeads, ...reflogCommits(repository, worktreeHeads)]

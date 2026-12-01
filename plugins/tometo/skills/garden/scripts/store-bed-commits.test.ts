@@ -53,7 +53,7 @@ test("a branch, tag, remote ref or stash holding a commit takes it from the bed;
       const { dir, tip } = bedRepo(t);
       git(dir, ['update-ref', holder, tip]);
 
-      return ownCommits(dir, tip).length;
+      return ownCommits(dir, tip)?.length;
     }),
     [0, 0, 0, 0, 1, 1, 1],
   );
@@ -146,21 +146,21 @@ test("a worktree record without a HEAD is passed over, and the bed's HEAD still 
   assert.deepEqual(ownCommits(dir, tip), [tip]);
 });
 
-test("a user's worktree on an unborn branch, whose HEAD reflog git cannot read, leaves the bed no commit of its own", (t) => {
+test("a user's worktree on an unborn branch, whose HEAD reflog git cannot read, leaves the bed's own commits unknown", (t) => {
   const { dir, tip } = bedRepo(t);
   const other = join(dir, '..', 'other');
   git(dir, ['worktree', 'add', '-q', '--detach', other, tip]);
   git(other, ['checkout', '-q', '--orphan', 'fresh']);
 
-  assert.deepEqual(ownCommits(dir, tip), []);
+  assert.equal(ownCommits(dir, tip), undefined);
 });
 
-test('a checkout on an unborn branch, whose HEAD reflog git cannot read, leaves the bed no commit of its own', (t) => {
+test("a checkout on an unborn branch, whose HEAD reflog git cannot read, leaves the bed's own commits unknown", (t) => {
   const { dir, tip } = bedRepo(t);
   git(dir, ['checkout', '-q', '--detach', tip]);
   git(dir, ['checkout', '-q', '--orphan', 'fresh']);
 
-  assert.deepEqual(ownCommits(dir, tip), []);
+  assert.equal(ownCommits(dir, tip), undefined);
 });
 
 test("a user's worktree on a branch of its own with no commit yet takes nothing from the bed's own commits", (t) => {

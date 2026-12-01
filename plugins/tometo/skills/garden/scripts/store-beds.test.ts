@@ -355,6 +355,30 @@ test('a bed made from a commit only a tag holds stays local and is named', (t) =
   );
 });
 
+test("a bed stays local, and says why, while a worktree's branch with no commit yet keeps a reflog git cannot read", (t) => {
+  const place = withBed(t);
+  git(place.dir, ['config', 'tometo.share', 'false']);
+  tend(place, { 'checks/any-type.mjs': 'export {};\n' });
+  git(place.dir, ['config', 'tometo.share', 'true']);
+  const other = join(place.dir, '..', 'other');
+  git(place.dir, ['worktree', 'add', '-q', '--detach', other, 'main']);
+  git(other, ['checkout', '-q', '--orphan', 'fresh']);
+
+  const result = sync(openSite(place.dir), { attempts: 1 });
+
+  assert.deepEqual(
+    [result.state, result.notes, bedRef(place.remote)],
+    [
+      'synced',
+      [
+        'any-type: tometo/any-type stays local: a HEAD here is on a branch with no commit yet, and git cannot read ' +
+          'the reflog it keeps, so the commits it holds are unknown',
+      ],
+      '',
+    ],
+  );
+});
+
 function signTipByHand(bed: string): void {
   const text = git(bed, ['cat-file', 'commit', 'HEAD']);
   const signed = spawnSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], {
