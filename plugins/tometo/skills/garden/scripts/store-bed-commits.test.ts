@@ -146,6 +146,30 @@ test("a worktree record without a HEAD is passed over, and the bed's HEAD still 
   assert.deepEqual(ownCommits(dir, tip), [tip]);
 });
 
+test("a user's worktree on an unborn branch, whose HEAD reflog git cannot read, leaves the bed no commit of its own", (t) => {
+  const { dir, tip } = bedRepo(t);
+  const other = join(dir, '..', 'other');
+  git(dir, ['worktree', 'add', '-q', '--detach', other, tip]);
+  git(other, ['checkout', '-q', '--orphan', 'fresh']);
+
+  assert.deepEqual(ownCommits(dir, tip), []);
+});
+
+test('a checkout on an unborn branch, whose HEAD reflog git cannot read, leaves the bed no commit of its own', (t) => {
+  const { dir, tip } = bedRepo(t);
+  git(dir, ['checkout', '-q', '--detach', tip]);
+  git(dir, ['checkout', '-q', '--orphan', 'fresh']);
+
+  assert.deepEqual(ownCommits(dir, tip), []);
+});
+
+test("a user's worktree on a branch of its own with no commit yet takes nothing from the bed's own commits", (t) => {
+  const { dir, tip } = bedRepo(t);
+  git(dir, ['worktree', 'add', '-q', '--orphan', '-b', 'fresh', join(dir, '..', 'other')]);
+
+  assert.deepEqual(ownCommits(dir, tip), [tip]);
+});
+
 test('a checkout with more reflogs than a command line holds still tells the bed its own commits', (t) => {
   const { dir, tip } = bedRepo(t);
   const refs = Array.from({ length: 400 }, (_, index) => `refs/remotes/other/${'b'.repeat(80)}-${String(index)}`);

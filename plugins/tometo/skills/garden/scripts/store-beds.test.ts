@@ -580,13 +580,11 @@ test("a sync reads a bed's commits, and what else holds them, without fetching w
 
   assert.deepEqual(
     started()
-      .filter(({ args }) =>
-        ['log', 'reflog', '--symbolic-full-name', 'rev-list'].some((command) => args.includes(command)),
-      )
+      .filter(({ args }) => ['log', 'reflog', 'symbolic-ref', 'rev-list'].some((command) => args.includes(command)))
       .map(({ args, env }) => [args.find((arg) => /^[a-z][a-z-]*$/.test(arg)), env?.['GIT_NO_LAZY_FETCH']]),
     [
       ['log', '1'],
-      ['rev-parse', '1'],
+      ['symbolic-ref', '1'],
       ['reflog', '1'],
       ['log', '1'],
       ['rev-list', '1'],

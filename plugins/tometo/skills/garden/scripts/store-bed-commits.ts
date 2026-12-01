@@ -1,31 +1,48 @@
 // Which of a bed's commits are its own: made in the bed, so that sharing the bed brings origin nothing else.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { git, noLazyFetch, optionalGit, runGit } from './store-git.ts';
+import { git, gitSucceeds, noLazyFetch, optionalGit } from './store-git.ts';
 
 const bedBranches = 'refs/heads/tometo/';
 
 const gardenPrefixes = [bedBranches, 'refs/tometo/', 'refs/tometo-local/'];
 
 // The HEAD of each linked worktree that is not a bed, by the name the repository reads it under: the repository
-// keeps a worktree's HEAD and its reflog, so both are there when the worktree's folder is gone.
-function userWorktreeHeads(repository: string): readonly string[] {
+// keeps a worktree's HEAD and its reflog, so both are there when the worktree's folder is gone. Undefined when the
+// checkout's HEAD or a user worktree's is on a branch with no commit yet but keeps a reflog, which git refuses to read,
+// so the commits it holds are unknown.
+function userWorktreeHeads(repository: string): readonly string[] | undefined {
   const commonDir = git(repository, ['rev-parse', '--path-format=absolute', '--git-common-dir'], noLazyFetch);
   const admin = join(commonDir, 'worktrees');
-  const heads = (existsSync(admin) ? readdirSync(admin) : []).map((id) => `worktrees/${id}/HEAD`);
+  const heads: string[] = [];
 
-  if (heads.length === 0) {
-    return [];
+  if (unbornWithReflog(repository, 'HEAD')) {
+    return undefined;
   }
 
-  // One rev-parse names every HEAD's branch, a detached one by itself; it fails as a whole on a record with no HEAD.
-  const named = runGit(repository, ['rev-parse', '--symbolic-full-name', ...heads], noLazyFetch);
-  const branches =
-    named.status === 0
-      ? named.stdout.split('\n')
-      : heads.map((head) => optionalGit(repository, ['symbolic-ref', '-q', head], noLazyFetch) ?? head);
+  for (const id of existsSync(admin) ? readdirSync(admin) : []) {
+    const head = `worktrees/${id}/HEAD`;
+    const branch = optionalGit(repository, ['symbolic-ref', '-q', head], noLazyFetch);
 
-  return heads.filter((_, index) => branches[index]?.startsWith(bedBranches) !== true);
+    if (branch?.startsWith(bedBranches) === true) {
+      continue;
+    }
+
+    if (branch !== undefined && unbornWithReflog(repository, head)) {
+      return undefined;
+    }
+
+    heads.push(head);
+  }
+
+  return heads;
+}
+
+function unbornWithReflog(repository: string, head: string): boolean {
+  return (
+    optionalGit(repository, ['rev-parse', '-q', '--verify', head], noLazyFetch) === undefined &&
+    gitSucceeds(repository, ['reflog', 'exists', head], noLazyFetch)
+  );
 }
 
 // Every commit a reflog outside the garden's namespaces names: the repository's own and each user worktree's HEAD's.
@@ -50,10 +67,15 @@ function reflogCommits(repository: string, worktreeHeads: readonly string[]): re
 }
 
 // The commits from tip that no ref outside the garden's namespaces reaches, newest first. Every worktree that is not
-// a bed holds commits, by its HEAD and its HEAD's reflog alike.
+// a bed holds commits, by its HEAD and its HEAD's reflog alike. None when a holder cannot be read, so the bed stays
+// local.
 export function ownCommits(repository: string, tip: string): readonly string[] {
   const excluded = gardenPrefixes.map((prefix) => `--exclude=${prefix}*`);
   const worktreeHeads = userWorktreeHeads(repository);
+
+  if (worktreeHeads === undefined) {
+    return [];
+  }
   // On stdin, as a long reflog would pass Windows' limit on a command line's length.
   const holders = [...worktreeHeads, ...reflogCommits(repository, worktreeHeads)]
     .map((holder) => `^${holder}\n`)
