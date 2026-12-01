@@ -49,7 +49,10 @@ a resume), the same with `tend`, which runs on the gardens the seed pass filled.
 yet. A seed pass takes up to 14 minutes and a tend pass up to 40; run them in the background. On a shared machine,
 run a case in parts: `--limit <n>` with `--concurrency <n>` starts one wave of `n` runs per call, so each call holds
 the heavy-run lock for one wave and other sessions get in between (Lars, 2026-11-30, as a peer session relayed it:
-"Heavy work should be in chunks of at most 30 minutes"). Never stop `eval-run` while its runs are going: the runs
+"Heavy work should be in chunks of at most 30 minutes"). A seed wave of two fits; a tend run does not (23 minutes at
+the median in iteration 12, up to 40), so run tend with `--concurrency 1 --limit 1`, one run per call, under the
+exception Lars allowed on 2026-12-01 for one unsplittable eval run per slot of at most 45 minutes, and say so in the
+lock's "starting" message. Never stop `eval-run` while its runs are going: the runs
 die with it, and each one then starts over from its seed run (iteration 13, two tend runs).
 
 A run that did not exit 0 has its cause in its newest `outputs/result*.json`: `status`, `stderr` and the last
