@@ -848,6 +848,13 @@ test("a start of the log that fails while there is still no log throws git's mes
   );
 });
 
+test('openClone refuses a repository whose garden log is gone, before anything reads it', (t) => {
+  const dir = planted(t);
+  git(dir, ['update-ref', '-d', logRef]);
+
+  assert.throws(() => openClone(dir), { message: /^no garden in .*repo; run garden\.ts open first$/ });
+});
+
 test('a repository whose garden log is gone is refused, naming the repository and the fix', (t) => {
   const dir = planted(t);
   git(dir, ['update-ref', '-d', logRef]);

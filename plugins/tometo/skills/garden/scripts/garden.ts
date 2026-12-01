@@ -99,10 +99,12 @@ export const bedsNotes = {
 // one (info/exclude, a nested or the global file), or none. Any other refusal, such as for a path past a link when
 // .claude is one, counts as the root .gitignore: git lists nothing behind a link, so there is nothing to do.
 function bedsHiddenBy(top: string): 'root-gitignore' | 'other' | 'none' {
+  // Stryker disable next-line StringLiteral: the class name only makes a bed's path; the rules that hide one bed hide them all
+  const aBed = bedFolder('bed');
   // -z keeps a source path unquoted; it needs --stdin.
   const result = runGit(top, ['check-ignore', '-z', '-v', '--no-index', '--stdin'], {
     readsOnly: true,
-    input: `${bedFolder('bed')}/\0`,
+    input: `${aBed}/\0`,
   });
 
   if (result.status === 1) {
