@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { resolveBase } from './site.ts';
+import { bedsNotes, resolveBase } from './site.ts';
 import { readStrategyVariable } from './store-git-objects.ts';
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
@@ -1016,11 +1016,20 @@ test("open writes the exclude line once when the repository's .gitignore lets th
   writeFileSync(exclude, '');
 
   site(dir, ['open', '--base', 'main']);
-  const again = site(dir, ['open', '--base', 'main']);
+  site(dir, ['open', '--base', 'main']);
+
+  assert.equal(readFileSync(exclude, 'utf8'), '/.claude/worktrees/\n');
+});
+
+test("open says on every run that the repository's .gitignore lets the beds back in", (t) => {
+  const dir = repo(t);
+  commit(dir, { '.gitignore': '!/.claude/worktrees/\n' });
+
+  const opened = [site(dir, ['open', '--base', 'main']), site(dir, ['open', '--base', 'main'])];
 
   assert.deepEqual(
-    [readFileSync(exclude, 'utf8'), /lets \/\.claude\/worktrees\/ back in/.test(again.stderr)],
-    ['/.claude/worktrees/\n', true],
+    opened.map(({ stderr }) => stderr.includes(`site: ${bedsNotes.letBackIn}\n`)),
+    [true, true],
   );
 });
 
@@ -1034,6 +1043,20 @@ test('open says to add the beds folder to .gitignore when only info/exclude hide
     opened.map(({ stderr }) => /add \/\.claude\/worktrees\/ to \.gitignore/.test(stderr)),
     [true, true],
   );
+});
+
+test('open in a repository whose .claude folder is a link writes no exclude line, as git lists nothing past a link', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
+  const target = join(dirname(dir), 'claude-elsewhere');
+  mkdirSync(target);
+  symlinkSync(target, join(dir, '.claude'), 'dir');
+  const exclude = join(dir, '.git', 'info', 'exclude');
+  writeFileSync(exclude, '');
+
+  const opened = site(dir, ['open', '--base', 'main']);
+
+  assert.deepEqual([opened.status, readFileSync(exclude, 'utf8')], [0, ''], opened.stderr);
 });
 
 test("open says nothing of .gitignore when the repository's root .gitignore hides the beds", (t) => {

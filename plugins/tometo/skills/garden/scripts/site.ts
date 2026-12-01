@@ -41,7 +41,7 @@ import { parseArgs } from 'node:util';
 import { isMainModule, printableReason, processIo, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 import { claimRefusalLine } from './weeds-claim.ts';
-import { git, gitReason, gitSucceeds, optionalGit, refTip, runGit } from './store-git.ts';
+import { git, gitSucceeds, optionalGit, refTip, runGit } from './store-git.ts';
 import { append, logRef, plantWriter, readLog, requireSite, siteOf, startLog, withWriter } from './store-log.ts';
 import type { Located, Site } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
@@ -95,7 +95,8 @@ export const bedsNotes = {
 } as const;
 
 // Which ignore rule hides the beds from git: the root .gitignore, which tools such as Prettier also read, another
-// one (info/exclude, a nested or the global file), or none.
+// one (info/exclude, a nested or the global file), or none. git refuses the question for a path past a link, such
+// as a .claude folder that is one, and lists nothing there, so that counts as the root .gitignore: nothing to do.
 function bedsHiddenBy(top: string): 'root-gitignore' | 'other' | 'none' {
   // -z keeps a source path unquoted; it needs --stdin.
   const result = runGit(top, ['check-ignore', '-z', '-v', '--no-index', '--stdin'], {
@@ -107,11 +108,7 @@ function bedsHiddenBy(top: string): 'root-gitignore' | 'other' | 'none' {
     return 'none';
   }
 
-  if (result.status !== 0) {
-    throw new Error(`git check-ignore failed: ${gitReason(result.stderr)}`);
-  }
-
-  return result.stdout.split('\0')[0] === '.gitignore' ? 'root-gitignore' : 'other';
+  return result.status !== 0 || result.stdout.split('\0')[0] === '.gitignore' ? 'root-gitignore' : 'other';
 }
 
 // The beds' worktrees sit in the checkout, so git status must not list them: the repository's ignore rules, or else
