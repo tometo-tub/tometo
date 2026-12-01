@@ -89,6 +89,44 @@ test("a checkout that keeps no reflog takes nothing from the bed's own commits",
   assert.deepEqual(ownCommits(dir, tip), [tip]);
 });
 
+const handedName = /^\^?(?:HEAD|refs\/\S+|worktrees\/[^\s/]+\/HEAD|[0-9a-f]{40})$/;
+
+// The bed's own commits, and each line ownCommits handed a git on stdin that is not one reflog, ref or commit name.
+function ownCommitsAndOddLines(
+  t: TestContext,
+  dir: string,
+  tip: string,
+): readonly [readonly string[] | undefined, readonly string[]] {
+  const started = startedGits(t);
+  const own = ownCommits(dir, tip);
+
+  return [
+    own,
+    started()
+      .flatMap(({ input }) => (input === undefined ? [] : input.split('\n').slice(0, -1)))
+      .filter((line) => !handedName.test(line)),
+  ];
+}
+
+test("a bed's own commits are told from one reflog or holder name a line, never an empty or made-up one", (t) => {
+  const { dir, tip } = bedRepo(t);
+  git(dir, ['worktree', 'add', '-q', '--detach', join(dir, '..', 'other'), 'main']);
+  git(dir, ['reflog', 'expire', '--expire=all', '--all']);
+
+  assert.deepEqual(ownCommitsAndOddLines(t, dir, tip), [[tip], []]);
+});
+
+test('a repository with no linked worktree tells the bed its own commits from its reflogs and refs alone', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'a.txt': 'a\n' });
+  git(dir, ['checkout', '-q', '-b', 'tometo/x']);
+  const tip = commit(dir, { 'b.txt': 'b\n' });
+  git(dir, ['checkout', '-q', 'main']);
+  git(dir, ['reflog', 'expire', '--expire=all', '--all']);
+
+  assert.deepEqual(ownCommitsAndOddLines(t, dir, tip), [[tip], []]);
+});
+
 test("telling a bed's own commits starts only gits that read", (t) => {
   const { dir, tip } = bedRepo(t);
   const started = startedGits(t);

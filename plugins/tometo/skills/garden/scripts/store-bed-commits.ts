@@ -52,16 +52,10 @@ function reflogCommits(repository: string, worktreeHeads: readonly string[]): re
   const own = git(repository, ['reflog', 'list'], noLazyFetch)
     .split('\n')
     .filter((ref) => ref !== '' && !gardenPrefixes.some((prefix) => ref.startsWith(prefix)));
-  const reflogs = [...own, ...worktreeHeads];
-
-  if (reflogs.length === 0) {
-    return [];
-  }
-
   // On stdin, as many reflogs would pass Windows' limit on a command line's length.
-  return git(repository, ['log', '-g', '--ignore-missing', '--format=%H', '--stdin', '--'], {
+  return git(repository, ['log', '-g', '--ignore-missing', '--format=%H', '--stdin'], {
     ...noLazyFetch,
-    input: reflogs.map((ref) => `${ref}\n`).join(''),
+    input: [...own, ...worktreeHeads].map((ref) => `${ref}\n`).join(''),
   })
     .split('\n')
     .filter((line) => line !== '');

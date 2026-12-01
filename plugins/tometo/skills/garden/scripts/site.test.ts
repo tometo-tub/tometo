@@ -1100,7 +1100,7 @@ test('open in a repository whose .claude folder is a link writes no exclude line
 
   const opened = site(dir, ['open', '--base', 'main']);
 
-  assert.deepEqual([opened.status, readFileSync(exclude, 'utf8')], [0, ''], opened.stderr);
+  assert.deepEqual([opened.status, readFileSync(exclude, 'utf8'), opened.stderr], [0, '', '']);
 });
 
 test("open says nothing of .gitignore when the repository's root .gitignore hides the beds", (t) => {
