@@ -149,7 +149,9 @@ function baseFacts(top: string, site: string, base: string | undefined): BaseFac
   return {
     originIsLocal: originUrl !== undefined && (originUrl.startsWith('file:') || existsSync(resolve(top, originUrl))),
     base,
+    // Stryker disable ConditionalExpression: with --base the census goes unread; reading it costs one git process, which only git-processes.test.ts counts, in a child process mutation testing cannot see
     censusRev: base === undefined ? readableCensus(site, censusRef)?.rev : undefined,
+    // Stryker restore ConditionalExpression
     originHead: originHeadTarget?.startsWith(originPrefix) ? originHeadTarget.slice(originPrefix.length) : undefined,
     branches: under('refs/heads/'),
     originBranchNames: under(originPrefix).filter((name) => name !== 'HEAD'),
