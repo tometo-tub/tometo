@@ -46,7 +46,11 @@ refs, or, for a plugin text from before the garden moved into the repository, in
 `node tools/evals/eval-run.ts run <iteration dir> garden-seed`, then, once every seed run exited 0 (itself or through
 a resume), the same with `tend`, which runs on the gardens the seed pass filled. Each prints one
 `<run dir> exit <status>` line per run and exits 1 when any run failed. `run` starts only the runs that have no result
-yet. A seed pass takes up to 14 minutes and a tend pass up to 40; run them in the background.
+yet. A seed pass takes up to 14 minutes and a tend pass up to 40; run them in the background. On a shared machine,
+run a case in parts: `--limit <n>` with `--concurrency <n>` starts one wave of `n` runs per call, so each call holds
+the heavy-run lock for one wave and other sessions get in between (Lars, 2026-11-30, as a peer session relayed it:
+"Heavy work should be in chunks of at most 30 minutes"). Never stop `eval-run` while its runs are going: the runs
+die with it, and each one then starts over from its seed run (iteration 13, two tend runs).
 
 A run that did not exit 0 has its cause in its newest `outputs/result*.json`: `status`, `stderr` and the last
 `result` line of `stdout`. Resume a tend run a usage limit or the time limit stopped with

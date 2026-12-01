@@ -286,6 +286,26 @@ test('newRuns keeps the planned runs with no result, so raising the runs of an i
   );
 });
 
+test('newRuns with a limit keeps that many of the runs with no result, in plan order, so a call runs one part', () => {
+  const iteration = mkdtempSync(join(tmpdir(), 'eval-run-')).replaceAll('\\', '/');
+  const plan = runPlan({
+    evalCase: gardenCase(),
+    iterationDir: iteration,
+    samplesRoot: 'S:/samples',
+    configs: { new_skill: 'P:/new' },
+    models: ['sonnet'],
+    runs: 4,
+  });
+  const outputs = `${iteration}/eval-garden-seed-sonnet/new_skill/run-1/outputs`;
+  mkdirSync(outputs, { recursive: true });
+  writeFileSync(`${outputs}/result.json`, '{}');
+
+  assert.deepEqual(
+    newRuns(plan, 2).map((run) => run.runDir),
+    [`${iteration}/eval-garden-seed-sonnet/new_skill/run-2`, `${iteration}/eval-garden-seed-sonnet/new_skill/run-3`],
+  );
+});
+
 test('unscaffolded gives the samples that do not exist yet and keeps every sample that does', () => {
   const root = mkdtempSync(join(tmpdir(), 'eval-run-')).replaceAll('\\', '/');
   const [kept, fresh] = [sampleAt(`${root}/kept`), sampleAt(`${root}/fresh`)];

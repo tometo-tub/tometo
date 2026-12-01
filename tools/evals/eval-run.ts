@@ -2,7 +2,7 @@
 // runner. Repository-only; nothing here ships with the plugin.
 //
 //   node tools/evals/eval-run.ts scaffold <iteration dir>              a fresh sample with its garden per new run
-//   node tools/evals/eval-run.ts run <iteration dir> <eval name> [--concurrency 4] [--evals <dir>]
+//   node tools/evals/eval-run.ts run <iteration dir> <eval name> [--concurrency 4] [--limit <n>] [--evals <dir>]
 //   node tools/evals/eval-run.ts resume <iteration dir> <eval name> <run dir>... [--concurrency 4] [--evals <dir>]
 //   node tools/evals/eval-run.ts rerun <iteration dir> <eval name> <run dir>... [--concurrency 4] [--evals <dir>]
 //
@@ -220,9 +220,10 @@ export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun)
   return { args: [...args, '--resume', session] };
 }
 
-// A run with a result is done; `run` starts the others, so raising an iteration's runs keeps the runs done.
-export function newRuns(plan: readonly PlannedRun[]): PlannedRun[] {
-  return plan.filter((run) => !existsSync(`${run.runDir}/outputs/result.json`));
+// A run with a result is done; `run` starts the others, so raising an iteration's runs keeps the runs done. A limit
+// takes the first of them, so a long case runs in parts that each hold the heavy-run lock for one wave.
+export function newRuns(plan: readonly PlannedRun[], limit = Infinity): PlannedRun[] {
+  return plan.filter((run) => !existsSync(`${run.runDir}/outputs/result.json`)).slice(0, limit);
 }
 
 // Why the planned runs cannot start: none is left, the case they follow has not run on the same samples, or they
@@ -395,6 +396,7 @@ if (isMainModule(import.meta.url)) {
     options: {
       evals: { type: 'string', default: '.claude/evals/tometo' },
       concurrency: { type: 'string', default: '4' },
+      limit: { type: 'string' },
     },
   });
   const [command, iterationDir, evalName, ...runDirs] = positionals;
@@ -433,11 +435,17 @@ if (isMainModule(import.meta.url)) {
       throw new Error(`--concurrency must be a whole number of at least 1, not ${values.concurrency}`);
     }
 
+    const limit = values.limit === undefined ? Infinity : Number(values.limit);
+
+    if (limit !== Infinity && (!Number.isInteger(limit) || limit < 1 || command !== 'run')) {
+      throw new Error(`--limit takes a whole number of at least 1, and only with run, not ${String(values.limit)}`);
+    }
+
     const evals = readJson(`${evalsDir}/evals.json`);
     const evalCase = findEvalCase(evals, evalName);
     const planned = runPlan({ ...input, evalCase });
     const wanted = runDirs.map((runDir) => resolve(runDir).replaceAll('\\', '/'));
-    const plan = command === 'run' ? newRuns(planned) : planned.filter(({ runDir }) => wanted.includes(runDir));
+    const plan = command === 'run' ? newRuns(planned, limit) : planned.filter(({ runDir }) => wanted.includes(runDir));
     const unknown = wanted.filter((runDir) => !plan.some((run) => run.runDir === runDir));
 
     if (unknown.length > 0) {
