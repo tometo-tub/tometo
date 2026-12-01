@@ -32,14 +32,14 @@ function holderOf(dir: string): string {
 function racedPair(t: TestContext) {
   const pair = sharedPair(t);
   const { first, second, remote } = pair;
-  addWeed(first.dir, 'src/a.ts:1');
-  sync(openSite(first.dir), { attempts: 1 });
-  sync(openSite(second.dir), { attempts: 1 });
-  const staleMirror = join(dirname(second.dir), 'mirror.git');
-  git(dirname(second.dir), ['init', '-q', '--bare', staleMirror]);
+  addWeed(first, 'src/a.ts:1');
+  sync(openSite(first), { attempts: 1 });
+  sync(openSite(second), { attempts: 1 });
+  const staleMirror = join(dirname(second), 'mirror.git');
+  git(dirname(second), ['init', '-q', '--bare', staleMirror]);
   git(remote, ['push', '-q', staleMirror, 'refs/tometo/*:refs/tometo/*']);
-  git(second.dir, ['remote', 'set-url', 'origin', staleMirror]);
-  git(second.dir, ['remote', 'set-url', '--push', 'origin', remote]);
+  git(second, ['remote', 'set-url', 'origin', staleMirror]);
+  git(second, ['remote', 'set-url', '--push', 'origin', remote]);
   const catchUp = (): void => {
     git(remote, ['push', '-q', '--force', staleMirror, 'refs/tometo/*:refs/tometo/*']);
   };
@@ -50,7 +50,7 @@ function racedPair(t: TestContext) {
 function racedTrio(t: TestContext) {
   const raced = racedPair(t);
   const third = planted(t);
-  git(third.dir, ['remote', 'add', 'origin', raced.remote]);
+  git(third, ['remote', 'add', 'origin', raced.remote]);
 
   return { ...raced, third };
 }
@@ -64,10 +64,10 @@ test('two claim processes started together against one origin: one prints claime
 
   for (let round = 0; round < 5; round += 1) {
     const { first, second, remote } = sharedPair(t);
-    addWeed(first.dir, 'src/a.ts:1');
-    sync(openSite(first.dir), { attempts: 1 });
+    addWeed(first, 'src/a.ts:1');
+    sync(openSite(first), { attempts: 1 });
 
-    const said = await Promise.all([claimProcess(first.dir), claimProcess(second.dir)]);
+    const said = await Promise.all([claimProcess(first), claimProcess(second)]);
 
     rounds.push([said.map((line) => line.split(' ')[0]).sort(), liveClaimWriters(remote, new Date()).length]);
   }
@@ -80,37 +80,37 @@ test('two claim processes started together against one origin: one prints claime
 
 test('a claim whose push loses to another writer that claimed first, on the merge path, yields and prints taken', (t) => {
   const { first, second, remote, catchUp } = racedPair(t);
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  addWeed(second.dir, 'src/b.ts:1');
+  assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
+  addWeed(second, 'src/b.ts:1');
 
-  const claimed = claimWith(second.dir, ['claim', '--class', 'any-type'], { wait: catchUp });
+  const claimed = claimWith(second, ['claim', '--class', 'any-type'], { wait: catchUp });
 
   assert.deepEqual(
     [claimed.status, claimed.stdout, liveClaimWriters(remote)],
-    [1, `taken any-type by ${holderOf(first.dir)} until 2026-11-07T18:00:00.000Z\n`, [writerOf(first.dir)]],
+    [1, `taken any-type by ${holderOf(first)} until 2026-11-07T18:00:00.000Z\n`, [writerOf(first)]],
   );
 });
 
 test('a claim that yields on its first attempt and lands on a later one prints taken, from the replay', (t) => {
   const { first, second, third, remote, catchUp } = racedTrio(t);
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
+  assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   const waits: number[] = [];
 
-  const claimed = claimWith(second.dir, ['claim', '--class', 'any-type'], {
+  const claimed = claimWith(second, ['claim', '--class', 'any-type'], {
     wait: (ms) => {
       waits.push(ms);
       catchUp();
 
       if (waits.length === 1) {
-        addWeed(third.dir, 'src/third.ts:1');
-        sync(openSite(third.dir), { attempts: 1 });
+        addWeed(third, 'src/third.ts:1');
+        sync(openSite(third), { attempts: 1 });
       }
     },
   });
 
   assert.deepEqual(
     [claimed.status, claimed.stdout, waits.length, liveClaimWriters(remote)],
-    [1, `taken any-type by ${holderOf(first.dir)} until 2026-11-07T18:00:00.000Z\n`, 2, [writerOf(first.dir)]],
+    [1, `taken any-type by ${holderOf(first)} until 2026-11-07T18:00:00.000Z\n`, 2, [writerOf(first)]],
   );
 });
 
@@ -126,50 +126,46 @@ function crashedClaim(dir: string, at: Date): void {
 
 test('a claim appended and never pushed is given back by the next open once another writer claimed the class', (t) => {
   const { first, second, remote } = sharedPair(t);
-  addWeed(first.dir, 'src/a.ts:1');
-  sync(openSite(first.dir), { attempts: 1 });
-  sync(openSite(second.dir), { attempts: 1 });
-  crashedClaim(second.dir, new Date());
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type']).status, 0);
+  addWeed(first, 'src/a.ts:1');
+  sync(openSite(first), { attempts: 1 });
+  sync(openSite(second), { attempts: 1 });
+  crashedClaim(second, new Date());
+  assert.equal(cli(first, ['claim', '--class', 'any-type']).status, 0);
 
-  const opened = site(second.dir, ['open', '--base', 'main']);
+  const opened = site(second, ['open', '--base', 'main']);
 
   assert.deepEqual(
     [opened.status, opened.stderr, liveClaimWriters(remote, new Date())],
-    [
-      0,
-      `${gitignoreNote}site: gave back the claim of any-type; ${holderOf(first.dir)} holds it\n`,
-      [writerOf(first.dir)],
-    ],
+    [0, `${gitignoreNote}site: gave back the claim of any-type; ${holderOf(first)} holds it\n`, [writerOf(first)]],
   );
 });
 
 test('a sync that gives back a claim counts the claim and its release as pushed', (t) => {
   const { first, second } = sharedPair(t);
-  addWeed(first.dir, 'src/a.ts:1');
-  sync(openSite(first.dir), { attempts: 1 });
-  sync(openSite(second.dir), { attempts: 1 });
-  crashedClaim(second.dir, new Date());
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type']).status, 0);
+  addWeed(first, 'src/a.ts:1');
+  sync(openSite(first), { attempts: 1 });
+  sync(openSite(second), { attempts: 1 });
+  crashedClaim(second, new Date());
+  assert.equal(cli(first, ['claim', '--class', 'any-type']).status, 0);
 
-  const result = sync(openSite(second.dir), { attempts: 1 });
+  const result = sync(openSite(second), { attempts: 1 });
 
   assert.deepEqual(
     [result.state, result.notes, result.pushedEvents],
-    ['synced', [`gave back the claim of any-type; ${holderOf(first.dir)} holds it`], 2],
+    ['synced', [`gave back the claim of any-type; ${holderOf(first)} holds it`], 2],
   );
 });
 
 test('a claim appended and never pushed of a class nobody else claimed is pushed by the next open', (t) => {
   const { first, remote } = sharedPair(t);
-  addWeed(first.dir, 'src/a.ts:1');
-  crashedClaim(first.dir, new Date());
+  addWeed(first, 'src/a.ts:1');
+  crashedClaim(first, new Date());
 
-  const opened = site(first.dir, ['open', '--base', 'main']);
+  const opened = site(first, ['open', '--base', 'main']);
 
   assert.deepEqual(
     [opened.status, opened.stderr, liveClaimWriters(remote, new Date())],
-    [0, gitignoreNote, [writerOf(first.dir)]],
+    [0, gitignoreNote, [writerOf(first)]],
   );
 });
 
@@ -184,49 +180,49 @@ function twoReadyClasses(dir: string): void {
 
 test('claim with no class, losing the first ready class to another writer in a race, claims the next ready one', (t) => {
   const { first, second, catchUp } = racedPair(t);
-  twoReadyClasses(first.dir);
-  sync(openSite(first.dir), { attempts: 1 });
+  twoReadyClasses(first);
+  sync(openSite(first), { attempts: 1 });
   catchUp();
-  sync(openSite(second.dir), { attempts: 1 });
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
+  sync(openSite(second), { attempts: 1 });
+  assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
 
-  const claimed = claimWith(second.dir, ['claim'], { wait: catchUp });
+  const claimed = claimWith(second, ['claim'], { wait: catchUp });
 
   assert.deepEqual([claimed.status, claimed.stdout], [0, 'claimed other until 2026-11-07T18:00:00.000Z\n']);
 });
 
 test("claim with no class whose first sync fetches another writer's claim of the first ready class claims the next one", (t) => {
   const { first, second } = sharedPair(t);
-  twoReadyClasses(first.dir);
-  sync(openSite(first.dir), { attempts: 1 });
-  sync(openSite(second.dir), { attempts: 1 });
-  assert.equal(cli(first.dir, ['claim'], process.env, now).stdout, 'claimed any-type until 2026-11-07T18:00:00.000Z\n');
+  twoReadyClasses(first);
+  sync(openSite(first), { attempts: 1 });
+  sync(openSite(second), { attempts: 1 });
+  assert.equal(cli(first, ['claim'], process.env, now).stdout, 'claimed any-type until 2026-11-07T18:00:00.000Z\n');
 
-  const claimed = cli(second.dir, ['claim'], process.env, now);
+  const claimed = cli(second, ['claim'], process.env, now);
 
   assert.deepEqual([claimed.status, claimed.stdout], [0, 'claimed other until 2026-11-07T18:00:00.000Z\n']);
 });
 
 test('a claim whose until has passed lets another writer claim the class', (t) => {
   const { first, second } = sharedPair(t);
-  addWeed(first.dir, 'src/a.ts:1');
-  sync(openSite(first.dir), { attempts: 1 });
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
+  addWeed(first, 'src/a.ts:1');
+  sync(openSite(first), { attempts: 1 });
+  assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   const afterUntil = new Date(now.getTime() + claimLifetimeMs);
 
-  const claimed = cli(second.dir, ['claim', '--class', 'any-type'], process.env, afterUntil);
+  const claimed = cli(second, ['claim', '--class', 'any-type'], process.env, afterUntil);
 
   assert.deepEqual([claimed.status, claimed.stdout], [0, 'claimed any-type until 2026-11-08T00:00:00.000Z\n']);
 });
 
 test('release --class by the holder pushes the release, says so, and another site can then claim the class', (t) => {
   const { first, second } = sharedPair(t);
-  addWeed(first.dir, 'src/a.ts:1');
-  sync(openSite(first.dir), { attempts: 1 });
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
+  addWeed(first, 'src/a.ts:1');
+  sync(openSite(first), { attempts: 1 });
+  assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
 
-  const released = cli(first.dir, ['release', '--class', 'any-type'], process.env, now);
-  const claimed = cli(second.dir, ['claim', '--class', 'any-type'], process.env, now);
+  const released = cli(first, ['release', '--class', 'any-type'], process.env, now);
+  const claimed = cli(second, ['claim', '--class', 'any-type'], process.env, now);
 
   assert.deepEqual(
     [released.status, released.stdout, claimed.stdout],

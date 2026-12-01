@@ -53,9 +53,9 @@ test('a check added to a file the base already has is not on the base until the 
 
 test('a new check file on the base is on the base, though its bed landed by squash and is no ancestor', (t) => {
   const check = { 'checks/any-type.test.mjs': 'export {};\n' };
-  const { dir, garden, tip } = tendedBed(t, check);
+  const { dir, tip } = tendedBed(t, check);
   const landed = commit(dir, check);
-  writeCensus(garden, landed);
+  writeCensus(dir, landed);
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
 
@@ -67,11 +67,11 @@ test('a new check file on the base is on the base, though its bed landed by squa
 
 test('a close with two checks is not on the base while one of its check files has not landed', (t) => {
   const landedCheck = { 'checks/a.test.mjs': 'export {};\n' };
-  const { dir, garden, tip } = tendedBed(t, { ...landedCheck, 'checks/b.test.mjs': 'export const b = 1;\n' }, [
+  const { dir, tip } = tendedBed(t, { ...landedCheck, 'checks/b.test.mjs': 'export const b = 1;\n' }, [
     'checks/a.test.mjs',
     'checks/b.test.mjs',
   ]);
-  writeCensus(garden, commit(dir, landedCheck));
+  writeCensus(dir, commit(dir, landedCheck));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
 
@@ -127,9 +127,9 @@ test('a regrown weed whose check git cannot judge exits 2 and is not added', (t)
 
 test('a check added to a file the base already has is on the base once its bed lands by squash', (t) => {
   const check = { 'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n" };
-  const { dir, garden, tip } = tendedBed(t, check);
+  const { dir, tip } = tendedBed(t, check);
   const landed = commit(dir, check);
-  writeCensus(garden, landed);
+  writeCensus(dir, landed);
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
 
@@ -152,7 +152,7 @@ test('a check the base already held when the bed was made is on the base, whatev
 
 test('a bed tended a second time, with the base merged in, is on the base once it lands by squash', (t) => {
   const check = { 'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n" };
-  const { dir, garden, bed } = tendedBed(t, check);
+  const { dir, bed } = tendedBed(t, check);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
   assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
@@ -161,7 +161,7 @@ test('a bed tended a second time, with the base merged in, is on the base once i
   cli(dir, ['claim', '--class', 'any-type']);
   cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
   const landed = commit(dir, { ...check, ...fix });
-  writeCensus(garden, landed);
+  writeCensus(dir, landed);
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
@@ -183,9 +183,9 @@ test('list names the check of a regrown weed as not on the base while its bed ha
 
 test('a bed that lands by squash after the base edited a line beside its check is on the base', (t) => {
   const rule = "{ 'no-explicit-any': 'error' }";
-  const { dir, garden, tip } = tendedBed(t, { 'eslint.config.mjs': eslintConfig("['src/**']", rule) });
+  const { dir, tip } = tendedBed(t, { 'eslint.config.mjs': eslintConfig("['src/**']", rule) });
   commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**/*.ts']", '{}') });
-  writeCensus(garden, commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**/*.ts']", rule) }));
+  writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**/*.ts']", rule) }));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
 
@@ -200,13 +200,13 @@ test('a bed that changed its check in two commits is on the base once both land 
   const second = {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error', 'no-unsafe-cast': 'error' }"),
   };
-  const { dir, garden, bed } = tendedBed(t, first);
+  const { dir, bed } = tendedBed(t, first);
   const tip = commit(bed, second);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
   cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
   commit(dir, first);
-  writeCensus(garden, commit(dir, second));
+  writeCensus(dir, commit(dir, second));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
@@ -221,12 +221,12 @@ test('a bed that changed its check in two commits is not on the base while only 
   const second = {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error', 'no-unsafe-cast': 'error' }"),
   };
-  const { dir, garden, bed } = tendedBed(t, first);
+  const { dir, bed } = tendedBed(t, first);
   const tip = commit(bed, second);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
   cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
-  writeCensus(garden, commit(dir, first));
+  writeCensus(dir, commit(dir, first));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
@@ -237,15 +237,15 @@ test('a bed that changed its check in two commits is not on the base while only 
 });
 
 test('the same tended close read again, as a retried append reads it, is judged once', (t) => {
-  const { dir, garden } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
-  const [path = '', event] = [...logFiles(garden)].find(([, file]) => file['kind'] === 'tended') ?? [];
+  const { dir } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
+  const [path = '', event] = [...logFiles(dir)].find(([, file]) => file['kind'] === 'tended') ?? [];
   const readAgain = (): TendedClose => {
     const read = parseEvent(path, JSON.stringify(event));
     assert.ok(typeof read !== 'string' && read.op === 'close' && read.kind === 'tended');
 
     return read;
   };
-  const offBase = offBaseIn(dir, garden, undefined);
+  const offBase = offBaseIn(dir, dir, undefined);
   const first = offBase(readAgain());
   const spawned = t.mock.method(childProcess, 'spawnSync');
   syncBuiltinESMExports();
@@ -260,10 +260,10 @@ test('the same tended close read again, as a retried append reads it, is judged 
 });
 
 test('judging a check starts every git as a read, with none of the settings a write takes', (t) => {
-  const { dir, garden } = tendedBed(t, {
+  const { dir } = tendedBed(t, {
     'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n",
   });
-  const [path = '', event] = [...logFiles(garden)].find(([, file]) => file['kind'] === 'tended') ?? [];
+  const [path = '', event] = [...logFiles(dir)].find(([, file]) => file['kind'] === 'tended') ?? [];
   const tended = parseEvent(path, JSON.stringify(event));
   assert.ok(typeof tended !== 'string' && tended.op === 'close' && tended.kind === 'tended');
   const spawned = t.mock.method(childProcess, 'spawnSync');
@@ -273,7 +273,7 @@ test('judging a check starts every git as a read, with none of the settings a wr
     syncBuiltinESMExports();
   });
 
-  const label = offBaseIn(dir, garden, undefined)(tended);
+  const label = offBaseIn(dir, dir, undefined)(tended);
 
   const started = spawned.mock.calls.map(({ arguments: [, args] }) =>
     Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : [],
@@ -285,15 +285,15 @@ test('judging a check starts every git as a read, with none of the settings a wr
 });
 
 test('two tended closes of one bed with different checks are judged each by its own check', (t) => {
-  const { dir, garden } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
-  const [path = '', event] = [...logFiles(garden)].find(([, file]) => file['kind'] === 'tended') ?? [];
+  const { dir } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
+  const [path = '', event] = [...logFiles(dir)].find(([, file]) => file['kind'] === 'tended') ?? [];
   const closeWith = (check: string): TendedClose => {
     const read = parseEvent(path, JSON.stringify({ ...event, check }));
     assert.ok(typeof read !== 'string' && read.op === 'close' && read.kind === 'tended');
 
     return read;
   };
-  const offBase = offBaseIn(dir, garden, undefined);
+  const offBase = offBaseIn(dir, dir, undefined);
 
   assert.deepEqual(
     [offBase(closeWith('checks/any-type.test.mjs')), offBase(closeWith('checks/not-in-the-bed.test.mjs'))],

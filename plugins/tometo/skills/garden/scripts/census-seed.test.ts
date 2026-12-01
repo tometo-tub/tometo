@@ -137,17 +137,13 @@ test('a weed takes census:seed only on a line of the seed list, else the refusal
 });
 
 test("the seed list comes from the census taken of a commit while it waits, else from the garden's census", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const sha = 'b'.repeat(40);
-  writeCensusText(garden, censusText('a'.repeat(40), { hits: { 'any-type': ['src/recorded.ts:1: x'] } }));
-  writePendingCensus(
-    { path: garden, checkout: dir },
-    sha,
-    censusText(sha, { hits: { 'any-type': ['src/taken.ts:1: x'] } }),
-  );
+  writeCensusText(dir, censusText('a'.repeat(40), { hits: { 'any-type': ['src/recorded.ts:1: x'] } }));
+  writePendingCensus({ path: dir }, sha, censusText(sha, { hits: { 'any-type': ['src/taken.ts:1: x'] } }));
 
   assert.deepEqual(
-    [seedLinesIn(garden, sha), seedLinesIn(garden, 'c'.repeat(40)), seedLinesIn(garden, undefined)].map((lines) =>
+    [seedLinesIn(dir, sha), seedLinesIn(dir, 'c'.repeat(40)), seedLinesIn(dir, undefined)].map((lines) =>
       lines.map(({ line }) => line),
     ),
     [['= [any-type] src/taken.ts 1'], ['= [any-type] src/recorded.ts 1'], ['= [any-type] src/recorded.ts 1']],
@@ -155,7 +151,7 @@ test("the seed list comes from the census taken of a commit while it waits, else
 });
 
 test('a garden with no census has no seed list', (t) => {
-  const { garden } = planted(t);
+  const dir = planted(t);
 
-  assert.deepEqual(seedLinesIn(garden, 'a'.repeat(40)), []);
+  assert.deepEqual(seedLinesIn(dir, 'a'.repeat(40)), []);
 });

@@ -23,7 +23,7 @@ function filesHolding(folder: string, needles: readonly string[]): string[] {
 
 // The CI recipe's layout: the action writes the job's token into the checkout's origin URL, and every sync reads it.
 test('a sync through an origin URL holding a token pushes the queue, and prints and stores none of the token', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const token = randomUUID();
   const credentials = `x-access-token:${token}`;
   git(dirname(dir), ['clone', '-q', '--bare', dir, 'remote.git']);
@@ -39,7 +39,7 @@ test('a sync through an origin URL holding a token pushes the queue, and prints 
   const needles = [token, Buffer.from(credentials).toString('base64')];
   assert.deepEqual(
     [status, summary, git(join(dirname(dir), 'remote.git'), ['for-each-ref', '--format=%(objectname)', logRef])],
-    [0, { shared: 'synced', events: 1 }, git(garden, ['rev-parse', logRef])],
+    [0, { shared: 'synced', events: 1 }, git(dir, ['rev-parse', logRef])],
     output,
   );
   // The token stays where the user put it, in the checkout's config, and nowhere else.
@@ -50,7 +50,7 @@ test('a sync through an origin URL holding a token pushes the queue, and prints 
 });
 
 test("a sync through an origin URL whose token origin refuses, with git's tracing on, prints git's reason and none of the token", async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const token = randomUUID();
   const credentials = `x-access-token:${token}`;
   git(dirname(dir), ['clone', '-q', '--bare', dir, 'remote.git']);

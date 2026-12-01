@@ -11,10 +11,11 @@ import { sync } from './store-sync.ts';
 import { commit, git, startedCommands, startedGits } from './test-repo.ts';
 import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
 import { bareRemote, planted, remoteHook, sharedPair, site, siteScript, writeCensus } from './test-site.ts';
-import type { Planted } from './test-site.ts';
 import { bedFromMain, cli, homeAt } from './test-weeds.ts';
+import { bedBranch, bedFolder } from './garden-names.ts';
 
-interface Tended extends Planted {
+interface Tended {
+  readonly dir: string;
   readonly bed: string;
   readonly remote: string;
 }
@@ -24,10 +25,10 @@ function bedRef(remote: string, weedClass = 'any-type'): string {
 }
 
 function withBed(t: TestContext): Tended {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
 
-  return { dir, garden, bed: bedFromMain(garden, 'any-type'), remote };
+  return { dir, bed: bedFromMain(dir, 'any-type'), remote };
 }
 
 function tend(
@@ -91,10 +92,10 @@ test("a tended close whose bed descends from the origin's bed moves that bed for
 test("a tended close made in another clone is not pushed from this site's own bed of the class", (t) => {
   const place = withBed(t);
   const other = planted(t);
-  git(other.dir, ['remote', 'add', 'origin', place.remote]);
-  git(other.dir, ['fetch', '-q', 'origin']);
-  const otherBed = bedFromMain(other.garden, 'any-type');
-  const theirs = tend({ ...other, bed: otherBed, remote: place.remote }, { 'checks/any-type.mjs': 'export {};\n' });
+  git(other, ['remote', 'add', 'origin', place.remote]);
+  git(other, ['fetch', '-q', 'origin']);
+  const otherBed = bedFromMain(other, 'any-type');
+  const theirs = tend({ dir: other, bed: otherBed, remote: place.remote }, { 'checks/any-type.mjs': 'export {};\n' });
   commit(place.bed, { 'src/mine.ts': 'export const mine = 1;\n' });
 
   const result = sync(openSite(place.dir), { attempts: 1 });
@@ -143,7 +144,7 @@ test('a bed whose ref on origin is not a commit stays local and is named, and th
     [
       'synced',
       ["any-type: tometo/any-type stays local: origin's refs/tometo/beds/any-type is not a commit"],
-      git(place.garden, ['rev-parse', logRef]),
+      git(place.dir, ['rev-parse', logRef]),
     ],
   );
 });
@@ -177,12 +178,7 @@ test("a bed the origin refuses leaves the log synced and is named with git's rea
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote), git(place.remote, ['rev-parse', logRef])],
-    [
-      'synced',
-      ['any-type: [remote rejected] (pre-receive hook declined)'],
-      '',
-      git(place.garden, ['rev-parse', logRef]),
-    ],
+    ['synced', ['any-type: [remote rejected] (pre-receive hook declined)'], '', git(place.dir, ['rev-parse', logRef])],
   );
 });
 
@@ -241,7 +237,7 @@ test('a bed that landed unseen is not pushed back once origin deletes it', (t) =
   const place = withBed(t);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openSite(place.dir), { attempts: 1 });
-  git(place.garden, ['update-ref', 'refs/tometo-local/unpushed/beds/any-type', tip]);
+  git(place.dir, ['update-ref', 'refs/tometo-local/unpushed/beds/any-type', tip]);
   sync(openSite(place.dir), { attempts: 1 });
   git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
 
@@ -258,16 +254,13 @@ test('a bed that lands keeps a mark another sync moved to another commit while i
   remoteHook(
     place.remote,
     'post-receive',
-    `unset GIT_DIR GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES\ngit -C '${place.garden}' update-ref refs/tometo-local/unpushed/beds/any-type ${moved}`,
+    `unset GIT_DIR GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES\ngit -C '${place.dir}' update-ref refs/tometo-local/unpushed/beds/any-type ${moved}`,
   );
 
   sync(openSite(place.dir), { attempts: 1 });
 
   assert.deepEqual(
-    [
-      bedRef(place.remote),
-      git(place.garden, ['for-each-ref', '--format=%(objectname)', 'refs/tometo-local/unpushed/']),
-    ],
+    [bedRef(place.remote), git(place.dir, ['for-each-ref', '--format=%(objectname)', 'refs/tometo-local/unpushed/'])],
     [place.tip, moved],
   );
 });
@@ -300,7 +293,7 @@ test('a later sync pushes the bed of a close whose sync process stopped once its
   const stopped = spawn(process.execPath, [siteScript, 'sync'], { cwd: place.dir, stdio: 'ignore' });
   writeFileSync(pidFile, String(stopped.pid));
   await once(stopped, 'exit');
-  const landed = git(place.remote, ['rev-parse', logRef]) === git(place.garden, ['rev-parse', logRef]);
+  const landed = git(place.remote, ['rev-parse', logRef]) === git(place.dir, ['rev-parse', logRef]);
   const before = bedRef(place.remote);
 
   const result = sync(openSite(place.dir), { attempts: 1 });
@@ -311,7 +304,7 @@ test('a later sync pushes the bed of a close whose sync process stopped once its
 test('a bed made from a commit only a local branch holds stays local and is named', (t) => {
   const place = withBed(t);
   const unpushed = commit(place.dir, { 'src/private.ts': 'export const unpushed = 1;\n' });
-  git(place.garden, ['fetch', '-q', 'origin', 'main']);
+  git(place.dir, ['fetch', '-q', 'origin', 'main']);
   git(place.bed, ['merge', '-q', '--ff-only', unpushed]);
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
@@ -410,7 +403,7 @@ test("a sync reads a signed bed's commits without starting the program that chec
 test("a bed that adds a line holding the site's path stays local and is named", (t) => {
   const place = withBed(t);
   git(place.dir, ['config', 'tometo.share', 'false']);
-  tend(place, { 'checks/any-type.mjs': `// made in ${realpathSync.native(place.garden)}\nexport {};\n` });
+  tend(place, { 'checks/any-type.mjs': `// made in ${realpathSync.native(place.dir)}\nexport {};\n` });
   git(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openSite(place.dir), { attempts: 1 });
@@ -441,7 +434,7 @@ const keptForAPath = [
 test("a bed that adds a line starting with ++ and holding the site's path stays local", (t) => {
   assert.deepEqual(
     keptLocalForAPath(t, (place) => {
-      tend(place, { 'checks/notes.txt': `++ built in ${realpathSync.native(place.garden)}\n` });
+      tend(place, { 'checks/notes.txt': `++ built in ${realpathSync.native(place.dir)}\n` });
     }),
     keptForAPath,
   );
@@ -451,7 +444,7 @@ test("a bed that edits a file with no final newline, adding the site's path as t
   assert.deepEqual(
     keptLocalForAPath(t, (place) => {
       commit(place.bed, { 'checks/notes.txt': 'old' });
-      tend(place, { 'checks/notes.txt': `new\nbuilt in ${realpathSync.native(place.garden)}\n` });
+      tend(place, { 'checks/notes.txt': `new\nbuilt in ${realpathSync.native(place.dir)}\n` });
     }),
     keptForAPath,
   );
@@ -460,7 +453,7 @@ test("a bed that edits a file with no final newline, adding the site's path as t
 test("a bed that adds a file git reads as binary, holding the site's path, stays local", (t) => {
   assert.deepEqual(
     keptLocalForAPath(t, (place) => {
-      tend(place, { 'checks/built.bin': `\0\0built in ${realpathSync.native(place.garden)}\0` });
+      tend(place, { 'checks/built.bin': `\0\0built in ${realpathSync.native(place.dir)}\0` });
     }),
     keptForAPath,
   );
@@ -474,7 +467,7 @@ test("a bed whose merge adds, in its resolution only, a line holding the site's 
       git(place.bed, ['switch', '-q', 'tometo/any-type']);
       commit(place.bed, { 'checks/main.txt': 'main\n' });
       git(place.bed, ['merge', '-q', '--no-commit', 'side']);
-      writeFileSync(join(place.bed, 'checks', 'merged.txt'), `built in ${realpathSync.native(place.garden)}\n`);
+      writeFileSync(join(place.bed, 'checks', 'merged.txt'), `built in ${realpathSync.native(place.dir)}\n`);
       git(place.bed, ['add', '-A']);
       git(place.bed, ['commit', '-q', '--no-edit']);
       git(place.bed, ['branch', '-q', '-D', 'side']);
@@ -487,7 +480,7 @@ test("a bed whose merge adds, in its resolution only, a line holding the site's 
 function notesNamingTheSite(place: Tended, notes = 'notes\n'): void {
   writeFileSync(join(place.bed, 'notes.txt'), notes);
   git(place.bed, ['add', 'notes.txt']);
-  git(place.bed, ['commit', '-q', '-m', 'notes', '-m', `built in ${realpathSync.native(place.garden)}`]);
+  git(place.bed, ['commit', '-q', '-m', 'notes', '-m', `built in ${realpathSync.native(place.dir)}`]);
 }
 
 test("a bed whose commit message holds the site's path stays local", (t) => {
@@ -514,7 +507,7 @@ test("a bed whose commit message ends, with no line break, in a line that is the
   assert.deepEqual(
     keptLocalForAPath(t, (place) => {
       commit(place.bed, { 'checks/notes.txt': 'notes\n' });
-      endTipMessageWithNoLineBreak(place.bed, realpathSync.native(place.garden));
+      endTipMessageWithNoLineBreak(place.bed, realpathSync.native(place.dir));
       tend(place, { 'checks/any-type.mjs': 'export {};\n' });
     }),
     keptForAPath,
@@ -546,7 +539,7 @@ test("a bed that adds a line holding the site's path past a file's ninth line, i
     keptLocalForAPath(t, (place) => {
       const lines = Array.from({ length: 30 }, (_, index) => `line ${String(index + 1)}`);
       commit(place.bed, { 'checks/notes.txt': `${lines.join('\n')}\n` });
-      const edited = lines.with(14, `built in ${realpathSync.native(place.garden)}`).with(20, 'edited');
+      const edited = lines.with(14, `built in ${realpathSync.native(place.dir)}`).with(20, 'edited');
       tend(place, { 'checks/notes.txt': `${edited.join('\n')}\n` });
     }),
     keptForAPath,
@@ -556,18 +549,18 @@ test("a bed that adds a line holding the site's path past a file's ninth line, i
 test("a bed that adds a line starting with the site's path stays local", (t) => {
   assert.deepEqual(
     keptLocalForAPath(t, (place) => {
-      tend(place, { 'checks/notes.txt': `${realpathSync.native(place.garden)}\n` });
+      tend(place, { 'checks/notes.txt': `${realpathSync.native(place.dir)}\n` });
     }),
     keptForAPath,
   );
 });
 
 test("a bed that edits a file beside a line holding the site's path, a line origin's main holds already, is pushed", (t) => {
-  const { dir, garden } = planted(t);
-  const held = `built in ${realpathSync.native(garden)}\n`;
+  const dir = planted(t);
+  const held = `built in ${realpathSync.native(dir)}\n`;
   commit(dir, { 'checks/notes.txt': `${held}old\n` });
   const remote = bareRemote(dir);
-  const place = { dir, garden, bed: bedFromMain(garden, 'any-type'), remote };
+  const place = { dir, bed: bedFromMain(dir, 'any-type'), remote };
   git(dir, ['config', 'tometo.share', 'false']);
   const tip = tend(place, { 'checks/notes.txt': `${held}new\n` });
   git(dir, ['config', 'tometo.share', 'true']);
@@ -643,8 +636,8 @@ test('a sync that shares the tended closes of two classes puts both beds on the 
   const place = withBed(t);
   git(place.dir, ['config', 'tometo.share', 'false']);
   const anyType = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  const otherBed = join(place.garden, '.claude', 'worktrees', 'tometo-other');
-  git(place.garden, ['worktree', 'add', '-q', '-b', 'tometo/other', otherBed, 'main']);
+  const otherBed = join(place.dir, bedFolder('other'));
+  git(place.dir, ['worktree', 'add', '-q', '-b', bedBranch('other'), otherBed, 'main']);
   const other = tend({ ...place, bed: otherBed }, { 'checks/other.mjs': 'export {};\n' }, 'src/b.ts:1', 'other');
   git(place.dir, ['config', 'tometo.share', 'true']);
 
@@ -657,20 +650,20 @@ function tendedInFirstClone(
   t: TestContext,
   files: Readonly<Record<string, string>> = {},
 ): {
-  readonly second: Planted;
+  readonly second: string;
   readonly tip: string;
   readonly remote: string;
 } {
   const { first, second, remote } = sharedPair(t);
-  const added = cli(first.dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
-  const claimed = cli(first.dir, ['claim', '--class', 'any-type']);
-  const made = site(first.dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const added = cli(first, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
+  const claimed = cli(first, ['claim', '--class', 'any-type']);
+  const made = site(first, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.deepEqual([added.status, claimed.status, made.status], [0, 0, 0], made.stderr);
-  const tip = commit(join(first.garden, '.claude', 'worktrees', 'tometo-any-type'), {
+  const tip = commit(join(first, bedFolder('any-type')), {
     'checks/any-type.mjs': 'export {};\n',
     ...files,
   });
-  const closed = cli(first.dir, [
+  const closed = cli(first, [
     'close-class',
     '--class',
     'any-type',
@@ -688,14 +681,14 @@ test("a bed continued from origin's bed reads only the commits origin lacks for 
   const home = 'Q:\\gardener-home';
   const { second, remote } = tendedInFirstClone(t, { 'checks/notes.txt': `built in ${home}\\src\n` });
   homeAt(t, home);
-  cli(second.dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
-  assert.equal(cli(second.dir, ['claim', '--class', 'any-type']).status, 0);
-  assert.equal(site(second.dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
-  const tip = commit(join(second.garden, '.claude', 'worktrees', 'tometo-any-type'), {
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+  assert.equal(site(second, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  const tip = commit(join(second, bedFolder('any-type')), {
     'checks/any-type.mjs': 'export const later = 1;\n',
   });
 
-  const closed = cli(second.dir, [
+  const closed = cli(second, [
     'close-class',
     '--class',
     'any-type',
@@ -710,21 +703,21 @@ test("a bed continued from origin's bed reads only the commits origin lacks for 
 
 test("a class tended in one clone and claimed in another continues the same bed from the first clone's bed", (t) => {
   const { second, tip } = tendedInFirstClone(t);
-  cli(second.dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
-  assert.equal(cli(second.dir, ['claim', '--class', 'any-type']).status, 0);
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
 
-  const made = site(second.dir, ['bed', '--class', 'any-type', '--base', 'main']);
+  const made = site(second, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(made.status, 0, made.stderr);
-  assert.equal(git(join(second.garden, '.claude', 'worktrees', 'tometo-any-type'), ['rev-parse', 'HEAD']), tip);
+  assert.equal(git(join(second, bedFolder('any-type')), ['rev-parse', 'HEAD']), tip);
 });
 
 test("a regrown weed in a second clone reads not on the base from the first clone's shared bed", (t) => {
   const { second, tip } = tendedInFirstClone(t);
-  assert.equal(site(second.dir, ['open']).status, 0);
-  writeCensus(second.garden, git(second.dir, ['rev-parse', 'main']));
+  assert.equal(site(second, ['open']).status, 0);
+  writeCensus(second, git(second, ['rev-parse', 'main']));
 
-  const back = cli(second.dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  const back = cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
 
   assert.match(
     back.stdout,

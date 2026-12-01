@@ -1,11 +1,10 @@
 // Which of a bed's commits are its own: made in the bed, so that sharing the bed brings origin nothing else.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { bedBranchRefs, localNamespace, sharedNamespace } from './garden-names.ts';
 import { git, gitSucceeds, noLazyFetch, optionalGit } from './store-git.ts';
 
-const bedBranches = 'refs/heads/tometo/';
-
-const gardenPrefixes = [bedBranches, 'refs/tometo/', 'refs/tometo-local/'];
+const gardenPrefixes = [bedBranchRefs, sharedNamespace, localNamespace];
 
 // The HEAD of each linked worktree that is not a bed, by the name the repository reads it under: the repository
 // keeps a worktree's HEAD and its reflog, so both are there when the worktree's folder is gone. Undefined when the
@@ -25,7 +24,7 @@ function userWorktreeHeads(repository: string): readonly string[] | undefined {
     const head = `worktrees/${id}/HEAD`;
     const branch = optionalGit(repository, ['symbolic-ref', '-q', head], noLazyFetch);
 
-    if (branch?.startsWith(bedBranches) === true) {
+    if (branch?.startsWith(bedBranchRefs) === true) {
       continue;
     }
 

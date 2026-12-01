@@ -1,5 +1,6 @@
 // Sharing with origin: fetch origin's garden refs, merge its log into the local one, give back claims a sync lost, settle
 // the census, and push the log, the census and the beds.
+import { fetchedNamespace, sharedNamespace } from './garden-names.ts';
 import { eventPathPattern, parseEvent, planGiveBack, releasesOfLostClaims } from './log.ts';
 import { escapeUnprintable } from './log-fields.ts';
 import type { LostClaim } from './log.ts';
@@ -34,9 +35,9 @@ import type { Located, LostToAnotherWriter, Site } from './store-log.ts';
 
 const shareKey = 'tometo.share';
 
-const sharedLogRef = 'refs/tometo-local/shared/log';
+const sharedLogRef = `${fetchedNamespace}log`;
 
-const sharedCensusRef = 'refs/tometo-local/shared/census';
+const sharedCensusRef = `${fetchedNamespace}census`;
 
 // git knows the empty tree of either object format without holding it.
 function emptyTreeLike(oid: string): string {
@@ -245,7 +246,7 @@ function declined(porcelain: string): boolean {
 }
 
 // A fetch lost to another sync of this site, which held or moved the shared ref first.
-const lostSharedRefLock = /cannot lock ref 'refs\/tometo-local\/shared\//;
+const lostSharedRefLock = `cannot lock ref '${fetchedNamespace}`;
 
 // How many tries a command's sync spends: one for a quick look at origin, before planning or after a share already
 // failed, and more, each after a longer wait, to share what the command wrote.
@@ -325,9 +326,9 @@ function syncWithOrigin(
   { attempts, wait = sleep, timeoutMs = networkTimeoutMs, census: pendingSha }: SyncOptions,
   now: Date,
 ): Learned & { readonly result: SyncResult; readonly recorded: Recorded | undefined } {
-  const urls = originUrls(site.checkout);
+  const urls = originUrls(site.path);
 
-  if (urls === undefined || !shared(site.checkout)) {
+  if (urls === undefined || !shared(site.path)) {
     return { result: { state: 'local', ...nothingShared }, recorded: undefined, ...nothingLearned };
   }
 
@@ -415,7 +416,7 @@ function syncOnce(site: Site, attempt: Attempt): Tried {
       '--no-write-fetch-head',
       '--end-of-options',
       fetchUrl,
-      '+refs/tometo/*:refs/tometo-local/shared/*',
+      `+${sharedNamespace}*:${fetchedNamespace}*`,
     ],
     timeoutMs,
   );
@@ -426,7 +427,7 @@ function syncOnce(site: Site, attempt: Attempt): Tried {
 
   if (fetched.status !== 0) {
     return {
-      state: lostSharedRefLock.test(fetched.stderr) ? 'behind' : 'offline',
+      state: fetched.stderr.includes(lostSharedRefLock) ? 'behind' : 'offline',
       reason: gitReason(fetched.stderr),
       ...nothingShared,
       ...nothingLearned,

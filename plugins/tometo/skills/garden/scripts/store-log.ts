@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { sharedNamespace } from './garden-names.ts';
 import { eventPath, maxClockOf, parseEvent, stamp } from './log.ts';
 import type { EventDraft, GardenEvent } from './log.ts';
 import { catFileBatch, configValue, forgetConfig, git, mainCheckout, refTip, runGit, treeAt } from './store-git.ts';
 
-export const logRef = 'refs/tometo/log';
+export const logRef = `${sharedNamespace}log`;
 
 export const logFormat = 1;
 
@@ -38,7 +39,7 @@ type CommitFile = { readonly path: string; readonly text: string } | { readonly 
 // A fast-import stream of one commit to ref, on the first parent given and merging the others, authored and
 // committed as the checkout's garden identity.
 export function commitStream(
-  { checkout }: Pick<Site, 'checkout'>,
+  { path }: Located,
   ref: string,
   message: string,
   files: readonly CommitFile[],
@@ -48,8 +49,8 @@ export function commitStream(
 
   return [
     `commit ${ref}\n`,
-    identity(checkout, 'author', nowInUtc),
-    identity(checkout, 'committer', nowInUtc),
+    identity(path, 'author', nowInUtc),
+    identity(path, 'committer', nowInUtc),
     data(message),
     ...parents.map((parent, index) => `${index === 0 ? 'from' : 'merge'} ${parent}\n`),
     ...files.map((file) =>
@@ -103,18 +104,15 @@ export function plantWriter(site: string): void {
 
 // The garden lives in the repository itself, so its path is the main checkout's, from a bed's worktree too.
 export function siteOf(cwd: string): Located {
-  const checkout = resolve(mainCheckout(cwd));
-
-  return { checkout, path: checkout };
+  return { path: resolve(mainCheckout(cwd)) };
 }
 
 export interface Site {
-  readonly checkout: string;
   readonly path: string;
   readonly writer: string;
 }
 
-export type Located = Pick<Site, 'checkout' | 'path'>;
+export type Located = Pick<Site, 'path'>;
 
 export function requireSite(path: string): void {
   if (refTip(path, logRef) === undefined) {
@@ -123,20 +121,20 @@ export function requireSite(path: string): void {
 }
 
 export function openSite(cwd: string): Site {
-  const { checkout, path } = siteOf(cwd);
-  requireSite(path);
+  const located = siteOf(cwd);
+  requireSite(located.path);
 
-  return withWriter({ checkout, path });
+  return withWriter(located);
 }
 
-export function withWriter({ checkout, path }: Located): Site {
+export function withWriter({ path }: Located): Site {
   const writer = configValue(path, writerKey);
 
   if (writer === undefined) {
     throw new Error(`no writer id (${writerKey}) at ${path}; run site.ts open first`);
   }
 
-  return { checkout, path, writer };
+  return { path, writer };
 }
 
 interface Skipped {
@@ -246,7 +244,7 @@ const appendTries = 50;
 
 export function machinePathTest(site: Located): (text: string) => boolean {
   const fold = (text: string): string => text.replaceAll(/[\\/]+/g, '/').toLowerCase();
-  const paths = [homedir(), site.checkout, site.path]
+  const paths = [homedir(), site.path]
     .map((path) => fold(path).replace(/\/$/, ''))
     .filter((path) => !/^(?:[a-z]:)?$/.test(path))
     // Git Bash writes d:/x as /d/x, WSL as /mnt/d/x and Cygwin as /cygdrive/d/x.

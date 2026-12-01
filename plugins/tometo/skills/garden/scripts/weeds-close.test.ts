@@ -12,14 +12,14 @@ import { addWeed, bedFromMain, cli } from './test-weeds.ts';
 
 test("close-class after the site's claim expired is refused once its first sync fetches another writer's newer claim", (t) => {
   const { first, second } = sharedPair(t);
-  addWeed(first.dir, 'src/a.ts:1');
-  assert.equal(cli(first.dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
+  addWeed(first, 'src/a.ts:1');
+  assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   const afterUntil = new Date(now.getTime() + claimLifetimeMs);
-  git(second.dir, ['config', 'tometo.name', 'test']);
-  assert.equal(cli(second.dir, ['claim', '--class', 'any-type'], process.env, afterUntil).status, 0);
+  git(second, ['config', 'tometo.name', 'test']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type'], process.env, afterUntil).status, 0);
 
   const closed = cli(
-    first.dir,
+    first,
     ['close-class', '--class', 'any-type', '--one-off', 'generated code'],
     process.env,
     afterUntil,
@@ -32,34 +32,34 @@ test("close-class after the site's claim expired is refused once its first sync 
 });
 
 test('close-class by a site that holds no claim of the class exits 1, says so and closes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
 
   const closed = cli(dir, ['close-class', '--class', 'any-type', '--one-off', 'generated code'], process.env, now);
 
   assert.deepEqual(
-    [closed.status, closed.stderr, replay(readLog({ path: garden }).events, now).open.length],
+    [closed.status, closed.stderr, replay(readLog({ path: dir }).events, now).open.length],
     [1, 'weeds close-class: this clone holds no claim of any-type; run weeds claim --class any-type\n', 1],
   );
 });
 
 test('close --id of a weed whose class another writer holds a claim of exits 1, names the holder and closes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const id = addWeed(dir, 'src/a.ts:1');
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const held = { op: 'claim', uuid, clock: 9, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
-  writeToLogByHand(garden, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
+  writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
 
   const closed = cli(dir, ['close', '--id', id, '--one-off', 'generated code'], process.env, now);
 
   assert.deepEqual(
-    [closed.status, closed.stdout, closed.stderr, logFiles(garden).size],
+    [closed.status, closed.stdout, closed.stderr, logFiles(dir).size],
     [1, '', 'weeds close: any-type is claimed by Bea until 2026-11-07T15:00:00.000Z\n', 2],
   );
 });
 
 test('close whose origin cannot be reached closes, exits 0, and says it planned offline and why it shared nothing', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
   const id = addWeed(dir, 'src/a.ts:1');
 
@@ -77,7 +77,7 @@ function ownerOn(remote: string): string | undefined {
 }
 
 test('close-class --one-off by the holder shares the close and the release of its claim', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
@@ -91,7 +91,7 @@ test('close-class --one-off by the holder shares the close and the release of it
 });
 
 test('close --id --keep by the holder leaves the class claimed on the origin', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   const id = addWeed(dir, 'src/a.ts:1');
   addWeed(dir, 'src/b.ts:1');
@@ -109,11 +109,11 @@ function tendedClose(dir: string, tip: string, at = now): ReturnType<typeof cli>
 }
 
 test('close-class --tended by the holder shares the close and the release, then the bed', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  const tip = commit(bedFromMain(garden, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
+  const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
 
   const closed = tendedClose(dir, tip);
 
@@ -124,10 +124,10 @@ test('close-class --tended by the holder shares the close and the release, then 
 });
 
 test('close-class --tended takes --check once per check file and records them all', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  const tip = commit(bedFromMain(garden, 'any-type'), { 'checks/a.mjs': 'export {};\n', 'eslint.config.mjs': '' });
+  const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n', 'eslint.config.mjs': '' });
 
   const closed = cli(
     dir,
@@ -147,17 +147,17 @@ test('close-class --tended takes --check once per check file and records them al
   );
 
   assert.deepEqual(
-    [closed.status, readLog({ path: garden }).events.flatMap((event) => (event.op === 'close' ? [event.check] : []))],
+    [closed.status, readLog({ path: dir }).events.flatMap((event) => (event.op === 'close' ? [event.check] : []))],
     [0, ['checks/a.mjs, eslint.config.mjs']],
     closed.stderr,
   );
 });
 
 test('close-class --tended whose --check file the tended commit does not hold exits 2 and closes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  const tip = commit(bedFromMain(garden, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
+  const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
   const by = `bed/any-type@${tip.slice(0, 7)}`;
 
   const closed = cli(
@@ -168,16 +168,16 @@ test('close-class --tended whose --check file the tended commit does not hold ex
   );
 
   assert.deepEqual(
-    [closed.status, closed.stderr, replay(readLog({ path: garden }).events, now).open.length],
+    [closed.status, closed.stderr, replay(readLog({ path: dir }).events, now).open.length],
     [2, `weeds close-class: --check checks/b.mjs is no file at ${by}\n`, 1],
   );
 });
 
 test('close-class --tended whose --check names a folder at the tended commit exits 2, as a folder is no check file', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  const tip = commit(bedFromMain(garden, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
+  const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
   const by = `bed/any-type@${tip.slice(0, 7)}`;
 
   const closed = cli(
@@ -191,12 +191,12 @@ test('close-class --tended whose --check names a folder at the tended commit exi
 });
 
 test('a tended close made with sharing off exits 0, and the next open pushes the close and then its bed', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   git(dir, ['config', 'tometo.share', 'false']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  const tip = commit(bedFromMain(garden, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
+  const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
   const closed = tendedClose(dir, tip);
   git(dir, ['config', 'tometo.share', 'true']);
 
@@ -214,7 +214,7 @@ test('a tended close made with sharing off exits 0, and the next open pushes the
 });
 
 test('close-class whose origin cannot be reached exits 1 and closes nothing, as the claim cannot be checked', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
@@ -222,14 +222,14 @@ test('close-class whose origin cannot be reached exits 1 and closes nothing, as 
 
   const closed = cli(dir, ['close-class', '--class', 'any-type', '--one-off', 'generated code'], process.env, now);
 
-  assert.deepEqual([closed.status, replay(readLog({ path: garden }).events, now).open.length], [1, 1]);
+  assert.deepEqual([closed.status, replay(readLog({ path: dir }).events, now).open.length], [1, 1]);
   assert.match(closed.stderr, /^weeds close-class: cannot check the claim of any-type: offline \(fatal: .*\)\n$/);
 });
 
 test('close-class --tended whose bed does not descend from the shared bed names it on stderr and exits 0', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   bareRemote(dir);
-  const bed = bedFromMain(garden, 'any-type');
+  const bed = bedFromMain(dir, 'any-type');
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   assert.equal(tendedClose(dir, commit(bed, { 'checks/a.mjs': 'export {};\n' })).status, 0);
@@ -246,9 +246,9 @@ test('close-class --tended whose bed does not descend from the shared bed names 
 });
 
 test('claim names on stderr a bed its first sync could not share', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   bareRemote(dir);
-  const bed = bedFromMain(garden, 'any-type');
+  const bed = bedFromMain(dir, 'any-type');
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   assert.equal(tendedClose(dir, commit(bed, { 'checks/a.mjs': 'export {};\n' })).status, 0);
@@ -267,12 +267,12 @@ test('claim names on stderr a bed its first sync could not share', (t) => {
 });
 
 test('close names a shared census on origin that is not a census, as site does', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   const id = addWeed(dir, 'src/a.ts:1');
-  writePendingCensus({ path: garden, checkout: dir }, 'bad', '{"rev":"main"}\n');
-  git(garden, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
-  git(garden, ['update-ref', '-d', pendingCensusRef('bad')]);
+  writePendingCensus({ path: dir }, 'bad', '{"rev":"main"}\n');
+  git(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
+  git(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
 
   const closed = cli(dir, ['close', '--id', id, '--one-off', 'generated code']);
 
@@ -286,7 +286,7 @@ test('close names a shared census on origin that is not a census, as site does',
 });
 
 test('close on a garden with no origin prints what it closed and the share state local', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const id = addWeed(dir, 'src/a.ts:1');
 
   const closed = cli(dir, ['close', '--id', id, '--one-off', 'generated code']);

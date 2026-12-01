@@ -327,7 +327,7 @@ function eventsReportingSkipped(io: Io, replica: Replica): readonly GardenEvent[
 }
 
 function holderOf(site: Site): string {
-  return escapeUnprintable(configValue(site.checkout, 'tometo.name') ?? `writer ${site.writer.slice(0, 8)}`);
+  return escapeUnprintable(configValue(site.path, 'tometo.name') ?? `writer ${site.writer.slice(0, 8)}`);
 }
 
 export type SyncSeams = Pick<SyncOptions, 'wait' | 'timeoutMs'>;

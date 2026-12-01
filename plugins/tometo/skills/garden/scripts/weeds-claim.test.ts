@@ -26,7 +26,7 @@ function claimsIn(gitDir: string): readonly (readonly unknown[])[] {
 }
 
 test('claim --class with an origin pushes the claim and prints the class and until', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
 
@@ -39,7 +39,7 @@ test('claim --class with an origin pushes the claim and prints the class and unt
 });
 
 test('claim with nothing ready prints nothing ready to tend, exits 1 and pushes no claim', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
 
@@ -49,11 +49,11 @@ test('claim with nothing ready prints nothing ready to tend, exits 1 and pushes 
 });
 
 test('claim --class of a class with nothing open prints nothing open for it and exits 1', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
-  assert.deepEqual([claimed.status, claimed.stdout, claimsIn(garden)], [1, 'nothing open for any-type\n', []]);
+  assert.deepEqual([claimed.status, claimed.stdout, claimsIn(dir)], [1, 'nothing open for any-type\n', []]);
 });
 
 function holders(gitDir: string): readonly unknown[] {
@@ -61,34 +61,34 @@ function holders(gitDir: string): readonly unknown[] {
 }
 
 test("a claim's holder is the checkout's tometo.name when it is set", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   git(dir, ['config', 'tometo.name', 'Ada']);
   addWeed(dir, 'src/a.ts:1');
 
   cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
-  assert.deepEqual(holders(garden), ['Ada']);
+  assert.deepEqual(holders(dir), ['Ada']);
 });
 
 test("a claim's holder has a control character in tometo.name escaped, so every reader parses the claim", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   git(dir, ['config', 'tometo.name', 'Ada\u0007']);
   addWeed(dir, 'src/a.ts:1');
 
   cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
-  assert.equal(replay(readLog({ path: garden }).events, now).claims.get('any-type')?.holder, 'Ada\\u{7}');
+  assert.equal(replay(readLog({ path: dir }).events, now).claims.get('any-type')?.holder, 'Ada\\u{7}');
 });
 
 test("a claim's holder is writer and the first 8 characters of the writer id, never user.name", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   git(dir, ['config', 'user.name', 'Ada Lovelace']);
-  git(garden, ['config', 'user.name', 'Ada Lovelace']);
+  git(dir, ['config', 'user.name', 'Ada Lovelace']);
   addWeed(dir, 'src/a.ts:1');
 
   cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
-  assert.deepEqual(holders(garden), [`writer ${git(garden, ['config', 'tometo.writer']).slice(0, 8)}`]);
+  assert.deepEqual(holders(dir), [`writer ${git(dir, ['config', 'tometo.writer']).slice(0, 8)}`]);
 });
 
 function releasedClaims(gitDir: string): readonly (readonly [unknown, boolean])[] {
@@ -101,7 +101,7 @@ function releasedClaims(gitDir: string): readonly (readonly [unknown, boolean])[
 }
 
 test('claim --class whose origin cannot be reached says it cannot claim, offline, with the release pending', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
   addWeed(dir, 'src/a.ts:1');
 
@@ -112,7 +112,7 @@ test('claim --class whose origin cannot be reached says it cannot claim, offline
     claimed.stdout,
     /^cannot claim any-type: offline \(fatal: '.*missing\.git' does not appear to be a git repository\); release pending\n$/,
   );
-  assert.deepEqual(releasedClaims(garden), [['any-type', true]]);
+  assert.deepEqual(releasedClaims(dir), [['any-type', true]]);
 });
 
 // A hook still sleeping holds the remote folder, so the test's clean-up waits for it to finish.
@@ -125,14 +125,14 @@ function waitFor(file: string): void {
 }
 
 test('claim --class whose origin declines the push says it cannot claim, read-only, with the reason, and releases', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   remoteHook(bareRemote(dir), 'pre-receive', 'echo "refs/tometo is closed here"\nexit 1');
   addWeed(dir, 'src/a.ts:1');
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
   assert.deepEqual(
-    [claimed.status, claimed.stdout, releasedClaims(garden)],
+    [claimed.status, claimed.stdout, releasedClaims(dir)],
     [
       1,
       'cannot claim any-type: read-only (remote: refs/tometo is closed here); release pending\n',
@@ -142,7 +142,7 @@ test('claim --class whose origin declines the push says it cannot claim, read-on
 });
 
 test('claim --class whose push the origin takes after the time is up releases the claim on the origin', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(sync(openSite(dir), { attempts: 1 }).state, 'synced');
@@ -170,7 +170,7 @@ test('claim --class whose push the origin takes after the time is up releases th
 });
 
 test("a holder that claims again renews: claimed with the later until, and the origin's owner is still the holder", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
@@ -184,23 +184,23 @@ test("a holder that claims again renews: claimed with the later until, and the o
     [
       0,
       'claimed any-type until 2026-11-07T19:00:00.000Z\n',
-      git(garden, ['config', 'tometo.writer']),
+      git(dir, ['config', 'tometo.writer']),
       '2026-11-07T19:00:00.000Z',
     ],
   );
 });
 
 test('claim --class of a class another writer holds prints taken with the holder, exits 1 and writes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const held = { op: 'claim', uuid, clock: 9, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
-  writeToLogByHand(garden, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
+  writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
   assert.deepEqual(
-    [claimed.status, claimed.stdout, claimsIn(garden)],
+    [claimed.status, claimed.stdout, claimsIn(dir)],
     [1, 'taken any-type by Bea until 2026-11-07T15:00:00.000Z\n', [['any-type', '2026-11-07T15:00:00.000Z']]],
   );
 });
@@ -239,11 +239,11 @@ function addReadyClass(dir: string, weedClass: string): void {
 }
 
 test('claim with no class claims the next ready class when another writer takes the first one first', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addReadyClass(dir, 'any-type');
   addReadyClass(dir, 'todo-marker');
-  anotherWriterClaimsFirst(t, garden, remote, ['any-type']);
+  anotherWriterClaimsFirst(t, dir, remote, ['any-type']);
 
   const claimed = cli(dir, ['claim'], process.env, now);
 
@@ -254,13 +254,13 @@ test('claim with no class claims the next ready class when another writer takes 
 });
 
 test('claim with no class gives up after three classes other writers took first, and says who took the third', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   const classes = ['any-type', 'double-cast', 'todo-marker'];
   classes.forEach((weedClass) => {
     addReadyClass(dir, weedClass);
   });
-  anotherWriterClaimsFirst(t, garden, remote, classes);
+  anotherWriterClaimsFirst(t, dir, remote, classes);
 
   const claimed = cli(dir, ['claim'], process.env, now);
 
@@ -268,11 +268,11 @@ test('claim with no class gives up after three classes other writers took first,
 });
 
 test('claim --class of a class another writer takes first says taken, exits 1 and plans once, naming a skipped event file once', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  writeToLogByHand(garden, 'events/ab/abc.json', '{}');
-  anotherWriterClaimsFirst(t, garden, remote, ['any-type']);
+  writeToLogByHand(dir, 'events/ab/abc.json', '{}');
+  anotherWriterClaimsFirst(t, dir, remote, ['any-type']);
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
@@ -298,7 +298,7 @@ function readyRows(dir: string): readonly unknown[] {
 }
 
 test('groups --ready lists the classes a claim would take, not stale-verification', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   ['any-type', 'stale-verification'].forEach((weedClass) => {
     addWeed(dir, 'src/a.ts:1', weedClass);
     addWeed(dir, 'src/b.ts:1', weedClass);
@@ -308,7 +308,7 @@ test('groups --ready lists the classes a claim would take, not stale-verificatio
 });
 
 test('groups --ready leaves out a class another writer holds and keeps one this writer holds', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   ['any-type', 'todo-marker'].forEach((weedClass) => {
     addWeed(dir, 'src/a.ts:1', weedClass);
     addWeed(dir, 'src/b.ts:1', weedClass);
@@ -316,13 +316,13 @@ test('groups --ready leaves out a class another writer holds and keeps one this 
   cli(dir, ['claim', '--class', 'todo-marker'], process.env, now);
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const held = { op: 'claim', uuid, clock: 99, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
-  writeToLogByHand(garden, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
+  writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
 
   assert.deepEqual(readyRows(dir), ['todo-marker']);
 });
 
 test('release --class by a site holding no claim of the class says so, exits 1 and pushes nothing', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
 
   const released = cli(dir, ['release', '--class', 'any-type'], process.env, now);
@@ -334,7 +334,7 @@ test('release --class by a site holding no claim of the class says so, exits 1 a
 });
 
 test('release whose origin can no longer be reached releases, exits 0, and says why it shared nothing', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
@@ -347,7 +347,7 @@ test('release whose origin can no longer be reached releases, exits 0, and says 
 });
 
 test('claim and release with a class that is not a kebab-case class id are usage errors', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
 
   const results = [
     cli(dir, ['claim', '--class', 'Any Type'], process.env, now),
@@ -366,7 +366,7 @@ test('claim and release with a class that is not a kebab-case class id are usage
 });
 
 test('groups shows the holder of a claimed class in a last tending column and a dash for the others', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   git(dir, ['config', 'tometo.name', 'test']);
   addWeed(dir, 'src/a.ts:1');
   addWeed(dir, 'src/b.ts:1', 'todo-marker');
@@ -381,13 +381,13 @@ test('groups shows the holder of a claimed class in a last tending column and a 
 });
 
 test('claim --class with no origin claims in the local log', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
   assert.deepEqual(
-    [claimed.status, claimed.stdout, claimsIn(garden)],
+    [claimed.status, claimed.stdout, claimsIn(dir)],
     [0, 'claimed any-type until 2026-11-07T18:00:00.000Z\n', [['any-type', '2026-11-07T18:00:00.000Z']]],
   );
 });

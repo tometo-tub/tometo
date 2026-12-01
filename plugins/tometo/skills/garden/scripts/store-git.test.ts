@@ -373,7 +373,7 @@ function networkGitStarted(t: TestContext, env: NodeJS.ProcessEnv): StartedGit {
   const dir = repo(t);
   const gits = gitsStarted(t);
 
-  inRun(env, () => networkGit({ path: dir, checkout: dir }, ['rev-parse', '--git-dir'], 60_000));
+  inRun(env, () => networkGit({ path: dir }, ['rev-parse', '--git-dir'], 60_000));
   const started = gits().at(-1);
   assert.ok(started !== undefined, 'the run started a git');
 

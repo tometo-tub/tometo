@@ -10,9 +10,9 @@ import { logFiles } from './test-log.ts';
 import { bedFromMain, cli, readToken, seedListed } from './test-weeds.ts';
 
 test('decline takes --where once: a second one is refused and nothing is recorded', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   writeCensusText(
-    garden,
+    dir,
     censusText('a'.repeat(40), {
       hits: { 'any-type': ['src/a.ts:1: const a: any = 1;', 'src/b.ts:1: const b: any = 1;'] },
     }),
@@ -31,7 +31,7 @@ test('decline takes --where once: a second one is refused and nothing is recorde
   ]);
 
   assert.deepEqual(
-    [declined.status, declined.stderr, logFiles(garden).size],
+    [declined.status, declined.stderr, logFiles(dir).size],
     [2, 'weeds decline: --where goes once with decline\n', 0],
   );
 });
@@ -91,13 +91,13 @@ test('decline refuses a --where through a parent folder as given, though its pla
 });
 
 test('a duplicate-function decline of a file on no duplicate line is refused as off the seed list', (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const declined = cli(dir, ['decline', '--class', 'duplicate-function', '--where', 'src/z.ts', '--reason', 'r']);
 
   assert.deepEqual(
-    [declined.status, declined.stderr, logFiles(garden).size],
+    [declined.status, declined.stderr, logFiles(dir).size],
     [
       2,
       'weeds decline: no line of the seed list is duplicate-function in src/z.ts; census:seed is for those lines alone\n',
@@ -107,9 +107,9 @@ test('a duplicate-function decline of a file on no duplicate line is refused as 
 });
 
 test('decline without --where keeps every seed line of its class that is neither queued nor declined', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   writeCensusText(
-    garden,
+    dir,
     censusText('a'.repeat(40), {
       hits: {
         'any-type': ['src/a.ts:1: const a: any = 1;', 'src/b.ts:1: const b: any = 1;', 'src/c.ts:1: let c: any;'],
@@ -144,13 +144,13 @@ test('decline without --where keeps every seed line of its class that is neither
 });
 
 test('decline without --where refuses duplicate-function: each documented copy is declined on its own words', (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const declined = cli(dir, ['decline', '--class', 'duplicate-function', '--reason', 'generated pairs']);
 
   assert.deepEqual(
-    [declined.status, declined.stderr, logFiles(garden).size],
+    [declined.status, declined.stderr, logFiles(dir).size],
     [
       2,
       'weeds decline: decline duplicate-function one file at a time, --where <path>, on the words that keep that copy\n',
@@ -160,15 +160,12 @@ test('decline without --where refuses duplicate-function: each documented copy i
 });
 
 test('a duplicate-function decline whose reason the file does not hold at the census commit is refused', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   commit(dir, {
     'src/x.ts': 'export function foo() {}\n',
     'src/y.ts': '// Generated from src/x.ts; edit that file.\nexport function foo() {}\n',
   });
-  writeCensusText(
-    garden,
-    censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }),
-  );
+  writeCensusText(dir, censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const declined = cli(dir, [
     'decline',
@@ -181,7 +178,7 @@ test('a duplicate-function decline whose reason the file does not hold at the ce
   ]);
 
   assert.deepEqual(
-    [declined.status, declined.stderr, logFiles(garden).size],
+    [declined.status, declined.stderr, logFiles(dir).size],
     [
       2,
       "weeds decline: --reason must quote the words that keep this copy, as src/y.ts holds them at the census's commit\n",
@@ -191,14 +188,14 @@ test('a duplicate-function decline whose reason the file does not hold at the ce
 });
 
 test('a duplicate-function decline may quote a comment that wraps across lines, on one line', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   commit(dir, {
     'src/x.ts': 'export function foo() {}\n',
     'src/y.ts': '/**\n * Generated from src/x.ts;\n * edit that file.\n */\nexport function foo() {}\n',
     'src/z.ts': '// Kept apart: the browser bundle\n//   cannot import src/x.ts.\nexport function foo() {}\n',
   });
   writeCensusText(
-    garden,
+    dir,
     censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts', 'src/z.ts'] } }),
   );
 
@@ -219,10 +216,10 @@ test('a duplicate-function decline may quote a comment that wraps across lines, 
 });
 
 function declinedOnWords(t: TestContext, files: Readonly<Record<string, string>>, reasons: readonly string[]) {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const paths = Object.keys(files);
   commit(dir, { 'src/x.ts': 'export function foo() {}\n', ...files });
-  writeCensusText(garden, censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', ...paths] } }));
+  writeCensusText(dir, censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', ...paths] } }));
 
   return paths.map((where, index) =>
     cli(dir, ['decline', '--class', 'duplicate-function', '--where', where, '--reason', reasons[index] ?? '']),
@@ -255,13 +252,13 @@ test('a duplicate-function decline matches a quote across lines that open with /
 });
 
 test("a duplicate-function decline reads the census's commit from a bed, though the checked-out branch lacks it", (t) => {
-  const { dir, garden } = planted(t);
-  const bed = bedFromMain(garden, 'any-type');
+  const dir = planted(t);
+  const bed = bedFromMain(dir, 'any-type');
   const onlyInBed = commit(bed, {
     'src/x.ts': 'export function foo() {}\n',
     'src/y.ts': '// Kept apart: the worker loads no shared module.\nexport function foo() {}\n',
   });
-  writeCensusText(garden, censusText(onlyInBed, { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  writeCensusText(dir, censusText(onlyInBed, { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const declined = cli(dir, [
     'decline',
@@ -284,8 +281,8 @@ test("a duplicate-function decline reads the census's commit from a bed, though 
 });
 
 test('a duplicate-function decline refuses an --in path holding a control character, which its refusal would print raw', (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const declined = cli(dir, [
     'decline',
@@ -385,16 +382,13 @@ test('a duplicate-function decline is taken on a quote of two whole words', (t) 
 });
 
 test('a duplicate-function decline may quote a record instead, named with --in, as it stood at the census commit', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   commit(dir, {
     'src/x.ts': 'export function foo() {}\n',
     'src/y.ts': 'export function foo() {}\n',
     'docs/adr/0001-copies.md': '# Copies\n\nThe worker keeps its own foo, so it\nloads no shared module.\n',
   });
-  writeCensusText(
-    garden,
-    censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }),
-  );
+  writeCensusText(dir, censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
   const decline = (...extra: string[]) =>
     cli(dir, [
       'decline',
@@ -422,9 +416,9 @@ test('a duplicate-function decline may quote a record instead, named with --in, 
 });
 
 test('--in goes with a duplicate-function decline of one file only', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   writeCensusText(
-    garden,
+    dir,
     censusText('a'.repeat(40), {
       hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] },
       duplicates: { foo: ['src/x.ts', 'src/y.ts'] },
@@ -438,7 +432,7 @@ test('--in goes with a duplicate-function decline of one file only', (t) => {
   ].map((args) => cli(dir, ['decline', ...args, '--reason', 'r', '--in', 'docs/adr/0001.md']));
 
   assert.deepEqual(
-    [results.map(({ status, stderr }) => [status, stderr]), logFiles(garden).size],
+    [results.map(({ status, stderr }) => [status, stderr]), logFiles(dir).size],
     [
       Array.from({ length: 3 }, () => [
         2,
@@ -471,7 +465,7 @@ test('decline without --where names one seed line in the singular', (t) => {
 });
 
 test('decline needs a reason and a seed line to keep, and records nothing without them', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   const results = [
     cli(dir, ['decline', '--class', 'any-type', '--where', 'src/a.ts']),
@@ -485,7 +479,7 @@ test('decline needs a reason and a seed line to keep, and records nothing withou
   ].map(({ status, stderr }) => [status, stderr]);
 
   assert.deepEqual(
-    [results, logFiles(garden).size],
+    [results, logFiles(dir).size],
     [
       [
         [2, 'weeds decline: --reason must not be empty\n'],

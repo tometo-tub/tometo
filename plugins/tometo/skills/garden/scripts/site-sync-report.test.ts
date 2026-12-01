@@ -15,10 +15,10 @@ import {
 import { addWeed, cli, tendedBed } from './test-weeds.ts';
 
 test('sync --census says the census stays local when no branch fetched from origin holds its commit', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   bareRemote(dir);
   const sha = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-  writePendingCensus({ path: garden, checkout: dir }, sha, censusText(sha));
+  writePendingCensus({ path: dir }, sha, censusText(sha));
 
   const synced = site(dir, ['sync', '--census', sha]);
 
@@ -29,9 +29,9 @@ test('sync --census says the census stays local when no branch fetched from orig
 });
 
 test('sync says a site census that is not a census stays local, and how to replace it', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   bareRemote(dir);
-  writeCensusText(garden, '{"rev":"main"}\n');
+  writeCensusText(dir, '{"rev":"main"}\n');
 
   const synced = site(dir, ['sync']);
 
@@ -45,12 +45,12 @@ test('sync says a site census that is not a census stays local, and how to repla
 });
 
 test('sync --census says the census stays pending when another sync in this repository moved the census first', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
-  writePendingCensus({ path: garden, checkout: dir }, sha, censusText(sha));
+  writePendingCensus({ path: dir }, sha, censusText(sha));
   const other = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-  writePendingCensus({ path: garden, checkout: dir }, other, censusText(other));
-  anotherSyncMovesTheCensusFirst(t, garden, git(garden, ['rev-parse', pendingCensusRef(other)]));
+  writePendingCensus({ path: dir }, other, censusText(other));
+  anotherSyncMovesTheCensusFirst(t, dir, git(dir, ['rev-parse', pendingCensusRef(other)]));
 
   const synced = site(dir, ['sync', '--census', sha]);
 
@@ -68,13 +68,13 @@ function claimAnyType(dir: string): void {
 
 test('open says which claim its sync gave back, and who holds the class', (t) => {
   const { first, second } = sharedPair(t);
-  git(second.dir, ['config', 'tometo.share', 'false']);
-  claimAnyType(second.dir);
-  git(second.dir, ['config', 'tometo.share', 'true']);
-  claimAnyType(first.dir);
-  const holder = `writer ${git(first.garden, ['config', 'tometo.writer']).slice(0, 8)}`;
+  git(second, ['config', 'tometo.share', 'false']);
+  claimAnyType(second);
+  git(second, ['config', 'tometo.share', 'true']);
+  claimAnyType(first);
+  const holder = `writer ${git(first, ['config', 'tometo.writer']).slice(0, 8)}`;
 
-  const opened = site(second.dir, ['open', '--base', 'main']);
+  const opened = site(second, ['open', '--base', 'main']);
 
   assert.deepEqual(
     [opened.status, opened.stderr],

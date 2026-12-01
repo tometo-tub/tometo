@@ -53,7 +53,7 @@ function idOf(status: string): string {
 }
 
 function checkout(t: TestContext): string {
-  return planted(t).dir;
+  return planted(t);
 }
 
 test('add prints added for a new weed and seen for the same class, place and source', () => {
@@ -255,8 +255,8 @@ test('through the CLI a weed is added, seen, regrown after a close, and kept out
 });
 
 test('add takes --where more than once and adds one weed per path, a line each, in one append', (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const added = cli(dir, [
     'add',
@@ -273,7 +273,7 @@ test('add takes --where more than once and adds one weed per path, a line each, 
   ]);
 
   assert.deepEqual(
-    [added.status, added.stdout, logFiles(garden).size],
+    [added.status, added.stdout, logFiles(dir).size],
     [
       0,
       `added ${weedId('duplicate-function', 'src/x.ts', 'census:seed')}\n` +
@@ -284,8 +284,8 @@ test('add takes --where more than once and adds one weed per path, a line each, 
 });
 
 test('add takes a --where spelled two ways as the one weed, in its plain form, on the seed list', (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
 
   const added = cli(dir, [
     'add',
@@ -300,25 +300,25 @@ test('add takes a --where spelled two ways as the one weed, in its plain form, o
   ]);
 
   assert.deepEqual(
-    [added.status, added.stdout, logFiles(garden).size],
+    [added.status, added.stdout, logFiles(dir).size],
     [0, `added ${weedId('any-type', 'src/a.ts:1', 'census:seed')}\n`, 1],
   );
 });
 
 test('add refuses a --where through a parent folder as given, though its plain form would stay inside', (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
 
   const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src/x/../a.ts:1', '--source', 'census:seed']);
 
   assert.deepEqual(
-    [added.status, added.stderr, logFiles(garden).size],
+    [added.status, added.stderr, logFiles(dir).size],
     [2, 'weeds add: --where must be a repository-relative path\n', 0],
   );
 });
 
 test('add refuses a --where whose plain form is a drive or home path, though ./ or .\\ hid it as given', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const wheres = [
     './c:/Users/ada/a.ts:1',
     './~/a.ts:1',
@@ -332,14 +332,14 @@ test('add refuses a --where whose plain form is a drive or home path, though ./ 
   );
 
   assert.deepEqual(
-    [results.map(({ status, stderr }) => [status, stderr]), logFiles(garden).size],
+    [results.map(({ status, stderr }) => [status, stderr]), logFiles(dir).size],
     [wheres.map(() => [2, 'weeds add: --where must be a repository-relative path\n']), 0],
   );
 });
 
 test('add with several --where refuses them all when a later one is off the seed list, and queues none', (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
 
   const added = cli(dir, [
     'add',
@@ -354,7 +354,7 @@ test('add with several --where refuses them all when a later one is off the seed
   ]);
 
   assert.deepEqual(
-    [added.status, added.stderr, logFiles(garden).size],
+    [added.status, added.stderr, logFiles(dir).size],
     [
       2,
       'weeds add: no line of the seed list is duplicate-function in src/z.ts; census:seed is for those lines alone\n',
@@ -364,7 +364,7 @@ test('add with several --where refuses them all when a later one is off the seed
 });
 
 test('add refuses a single-value flag given twice rather than keep the last, and records nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   const added = cli(dir, [
     'add',
@@ -378,10 +378,7 @@ test('add refuses a single-value flag given twice rather than keep the last, and
     'commit:aaa1111',
   ]);
 
-  assert.deepEqual(
-    [added.status, added.stderr, logFiles(garden).size],
-    [2, 'weeds add: --class goes once with add\n', 0],
-  );
+  assert.deepEqual([added.status, added.stderr, logFiles(dir).size], [2, 'weeds add: --class goes once with add\n', 0]);
 });
 
 test('close takes --check at most once, as it never closes a class as tended', (t) => {
@@ -418,7 +415,7 @@ test('add takes census:seed only for a line of the seed list, and records nothin
 });
 
 test('through the CLI a tend close records its bed and check, and a weed of the class elsewhere names both', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'commit:aaa1111']);
   const by = tendedBy(dir, 'any-type', { 'eslint.config.mjs': 'export default [];\n' });
 
@@ -433,7 +430,7 @@ test('through the CLI a tend close records its bed and check, and a weed of the 
   ]);
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:4', '--source', 'commit:ccc3333']);
 
-  const close = [...logFiles(garden).values()].find((event) => event['op'] === 'close');
+  const close = [...logFiles(dir).values()].find((event) => event['op'] === 'close');
 
   assert.equal(closed.stdout, 'closed 1; local\n');
   assert.match(
@@ -447,7 +444,7 @@ test('through the CLI a tend close records its bed and check, and a weed of the 
 });
 
 test('through the CLI a one-off close and a keep each record their reason and kind', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'commit:aaa1111']);
   const oneOff = closeUnderClaim(dir, ['close-class', '--class', 'any-type', '--one-off', 'generated code']);
   cli(dir, ['add', '--class', 'todo-marker', '--where', 'src/b.ts:2', '--source', 'commit:aaa1111']);
@@ -461,7 +458,7 @@ test('through the CLI a one-off close and a keep each record their reason and ki
 
   assert.deepEqual([oneOff.stdout, kept.stdout], ['closed 1; local\n', 'kept 1; local\n']);
   assert.deepEqual(
-    [...logFiles(garden).values()]
+    [...logFiles(dir).values()]
       .filter((event) => event['op'] === 'close')
       .toSorted((a, b) => Number(a['clock']) - Number(b['clock']))
       .map((event) => [event['by'], event['kind'], event['check']]),
@@ -647,7 +644,7 @@ test('close takes one weed by id and leaves the rest of its class open', (t) => 
 });
 
 test('a close needs its target and exactly one non-blank kind of close, and writes nothing without them', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const target = idOf(
     cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']).stdout,
   );
@@ -670,11 +667,11 @@ test('a close needs its target and exactly one non-blank kind of close, and writ
       [2, 'weeds close-class: needs --class and exactly one of --tended, --one-off or --keep\n'],
     ],
   );
-  assert.equal(logFiles(garden).size, 1);
+  assert.equal(logFiles(dir).size, 1);
 });
 
 test('a tend close needs a bed of the class it closes and a check, and a check goes with a tend close only', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   const closeClass = ['close-class', '--class', 'any-type'];
 
@@ -694,11 +691,11 @@ test('a tend close needs a bed of the class it closes and a check, and a check g
       [2, 'weeds close-class: --tended must be bed/any-type@<commit>, got any-type@1a2b3c4\n'],
     ],
   );
-  assert.equal(logFiles(garden).size, 1);
+  assert.equal(logFiles(dir).size, 1);
 });
 
 test('a tend close refuses a bed with anything in front of bed/<class>@<commit>', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
 
   const result = cli(dir, [
@@ -715,11 +712,11 @@ test('a tend close refuses a bed with anything in front of bed/<class>@<commit>'
     [result.status, result.stderr],
     [2, 'weeds close-class: --tended must be bed/any-type@<commit>, got xbed/any-type@1a2b3c4\n'],
   );
-  assert.equal(logFiles(garden).size, 1);
+  assert.equal(logFiles(dir).size, 1);
 });
 
 test('a tend close refuses a bed with anything after bed/<class>@<commit>', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
 
   const result = cli(dir, [
@@ -736,11 +733,11 @@ test('a tend close refuses a bed with anything after bed/<class>@<commit>', (t) 
     [result.status, result.stderr],
     [2, 'weeds close-class: --tended must be bed/any-type@<commit>, got bed/any-type@1a2b3c4-extra\n'],
   );
-  assert.equal(logFiles(garden).size, 1);
+  assert.equal(logFiles(dir).size, 1);
 });
 
 test('a tend close refuses a check of only spaces, which names no place', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
 
   const result = cli(dir, ['close-class', '--class', 'any-type', '--tended', 'bed/any-type@1a2b3c4', '--check', '   ']);
@@ -749,11 +746,11 @@ test('a tend close refuses a check of only spaces, which names no place', (t) =>
     [result.status, result.stderr],
     [2, 'weeds close-class: --tended needs --check <where the check lives>\n'],
   );
-  assert.equal(logFiles(garden).size, 1);
+  assert.equal(logFiles(dir).size, 1);
 });
 
 test('a tend close refuses a check that is not repository-relative and writes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   const tended = ['close-class', '--class', 'any-type', '--tended', 'bed/any-type@1a2b3c4', '--check'];
 
@@ -765,7 +762,7 @@ test('a tend close refuses a check that is not repository-relative and writes no
     results.map((result) => [result.status, result.stderr]),
     Array.from({ length: 3 }, () => [2, 'weeds close-class: --check must be a repository-relative path\n']),
   );
-  assert.equal(logFiles(garden).size, 1);
+  assert.equal(logFiles(dir).size, 1);
 });
 
 test('a tend close takes a whole class: close by id refuses --tended and leaves the class untended', (t) => {
@@ -785,7 +782,7 @@ test('a tend close takes a whole class: close by id refuses --tended and leaves 
 });
 
 test('a close refuses a reason or check holding a control character, which later output would print raw', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   const closeClass = ['close-class', '--class', 'any-type'];
 
@@ -801,7 +798,7 @@ test('a close refuses a reason or check holding a control character, which later
       [2, 'weeds close-class: --one-off must be one line of text without control characters\n'],
     ],
   );
-  assert.equal(logFiles(garden).size, 1);
+  assert.equal(logFiles(dir).size, 1);
 });
 
 test('close-class refuses a class that is not kebab-case, so its control characters never reach the output', () => {
@@ -940,7 +937,7 @@ test('a close by id that finds nothing open exits 1 and names the id', (t) => {
 });
 
 test('closing a class of several weeds appends one close event naming each weed', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
 
@@ -948,7 +945,7 @@ test('closing a class of several weeds appends one close event naming each weed'
 
   assert.equal(closed.stdout, 'closed 2; local\n');
   assert.deepEqual(
-    [...logFiles(garden).values()].flatMap((event) => (event['op'] === 'close' ? [event['ids']] : [])),
+    [...logFiles(dir).values()].flatMap((event) => (event['op'] === 'close' ? [event['ids']] : [])),
     [[weedId('any-type', 'src/a.ts:1', 'census:any-type'), weedId('any-type', 'src/b.ts:1', 'census:any-type')]],
   );
 });
@@ -1138,17 +1135,17 @@ test('list prints each open weed as id, class, place, source and note, and --cla
 });
 
 test('a word after the command is a usage error and queues nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   const result = cli(dir, ['add', 'any-type', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /^usage: weeds\.ts/);
-  assert.equal(logFiles(garden).size, 0);
+  assert.equal(logFiles(dir).size, 0);
 });
 
 test('a weed added in one process is seen in another, run from anywhere in the checkout', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const add = [script, 'add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type'];
 
   const first = spawnSync(process.execPath, add, { cwd: dir, encoding: 'utf8' });
@@ -1164,9 +1161,9 @@ test('a weed added in one process is seen in another, run from anywhere in the c
 });
 
 test('an event file the log cannot read is skipped and named, and the rest of the queue still lists', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const id = idOf(cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']).stdout);
-  writeToLogByHand(garden, 'events/ab/abc.json', 'not json');
+  writeToLogByHand(dir, 'events/ab/abc.json', 'not json');
 
   const listed = cli(dir, ['list']);
 
@@ -1177,8 +1174,8 @@ test('an event file the log cannot read is skipped and named, and the rest of th
 });
 
 test('a skipped event file whose path breaks or reorders a line is named with those characters escaped', (t) => {
-  const { dir, garden } = planted(t);
-  writeToLogByHand(garden, 'events/ab/a b‮.json', 'not json');
+  const dir = planted(t);
+  writeToLogByHand(dir, 'events/ab/a b‮.json', 'not json');
 
   const listed = cli(dir, ['list']);
 
@@ -1186,9 +1183,9 @@ test('a skipped event file whose path breaks or reorders a line is named with th
 });
 
 test('a command that fails after reading the log still names the event files it skipped', (t) => {
-  const { dir, garden } = planted(t);
-  writeToLogByHand(garden, 'events/ab/abc.json', 'not json');
-  writeFileSync(join(garden, '.git', 'refs', 'tometo', 'log.lock'), '');
+  const dir = planted(t);
+  writeToLogByHand(dir, 'events/ab/abc.json', 'not json');
+  writeFileSync(join(dir, '.git', 'refs', 'tometo', 'log.lock'), '');
 
   const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
 
@@ -1200,19 +1197,19 @@ test('a command that fails after reading the log still names the event files it 
 });
 
 test('a log in a newer format is refused with exit 2, and nothing is added to it', (t) => {
-  const { dir, garden } = planted(t);
-  writeToLogByHand(garden, 'garden.json', '{"format":2}');
+  const dir = planted(t);
+  writeToLogByHand(dir, 'garden.json', '{"format":2}');
 
   const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
 
   assert.deepEqual(
-    [added.status, added.stderr, logFiles(garden).size],
+    [added.status, added.stderr, logFiles(dir).size],
     [2, 'weeds: refs/tometo/log is in format 2, which this version cannot read; update tometo\n', 0],
   );
 });
 
 test('a close of a class another writer holds a claim on exits 1, names the holder and writes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const at = new Date();
@@ -1227,12 +1224,12 @@ test('a close of a class another writer holds a claim on exits 1, names the hold
     holder: 'ci on runner',
     until,
   };
-  writeToLogByHand(garden, `events/0f/${uuid}.json`, JSON.stringify(claim));
+  writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify(claim));
 
   const result = cli(dir, ['close-class', '--class', 'any-type', '--one-off', 'generated code']);
 
   assert.deepEqual(
-    [result.status, result.stderr, logFiles(garden).size],
+    [result.status, result.stderr, logFiles(dir).size],
     [1, `weeds close-class: any-type is claimed by ci on runner until ${until}\n`, 2],
   );
 });
@@ -1266,7 +1263,7 @@ test('a usage error in a repository with no site names the usage error, not the 
 });
 
 test('add takes a note that only looks like a path of this machine: a longer folder name, or a home folder at the root', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const add = (where: string, note: string) =>
     cli(dir, ['add', '--class', 'any-type', '--where', where, '--source', 'census:any-type', '--note', note]).status;
 
@@ -1279,14 +1276,14 @@ test('add takes a note that only looks like a path of this machine: a longer fol
 });
 
 test("close-class refuses a reason holding the checkout's or the site's path, in any case and with either slash", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type']).status, 0);
   const flipped = (path: string): string =>
     path.includes('\\') ? path.replaceAll('\\', '/') : path.replaceAll('/', '\\');
 
   const checkoutPath = flipped(realpathSync.native(dir)).toUpperCase();
-  const sitePath = flipped(realpathSync.native(garden)).toLowerCase();
+  const sitePath = flipped(realpathSync.native(dir)).toLowerCase();
   // A home folder that holds neither, as the temporary folders may lie in the real one.
   homeAt(t, join(sep, 'elsewhere'));
 
@@ -1296,7 +1293,7 @@ test("close-class refuses a reason holding the checkout's or the site's path, in
   ];
 
   assert.deepEqual(
-    [...results.map((result) => [result.status, result.stderr]), logFiles(garden).size],
+    [...results.map((result) => [result.status, result.stderr]), logFiles(dir).size],
     [
       ...Array.from({ length: 2 }, () => [
         2,
@@ -1308,7 +1305,7 @@ test("close-class refuses a reason holding the checkout's or the site's path, in
 });
 
 test("add refuses a note holding the checkout's path with its backslashes escaped, as JSON writes it", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   homeAt(t, join(sep, 'elsewhere'));
   const escaped = realpathSync.native(dir).replaceAll(/[\\/]/g, '\\\\');
 
@@ -1325,7 +1322,7 @@ test("add refuses a note holding the checkout's path with its backslashes escape
   ]);
 
   assert.deepEqual(
-    [result.status, result.stderr, logFiles(garden).size],
+    [result.status, result.stderr, logFiles(dir).size],
     [
       2,
       'weeds: the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative\n',
@@ -1335,7 +1332,7 @@ test("add refuses a note holding the checkout's path with its backslashes escape
 });
 
 test("add refuses a note holding a drive's folder in Git Bash's form, /<drive>/ in place of <drive>:\\", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   homeAt(t, 'Q:\\Users\\gardener');
 
   const result = cli(dir, [
@@ -1351,7 +1348,7 @@ test("add refuses a note holding a drive's folder in Git Bash's form, /<drive>/ 
   ]);
 
   assert.deepEqual(
-    [result.status, result.stderr, logFiles(garden).size],
+    [result.status, result.stderr, logFiles(dir).size],
     [
       2,
       'weeds: the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative\n',
@@ -1361,7 +1358,7 @@ test("add refuses a note holding a drive's folder in Git Bash's form, /<drive>/ 
 });
 
 test("add refuses a note holding a drive's folder in WSL's form, /mnt/<drive>/ in place of <drive>:\\", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   homeAt(t, 'Q:\\Users\\gardener');
 
   const result = cli(dir, [
@@ -1377,7 +1374,7 @@ test("add refuses a note holding a drive's folder in WSL's form, /mnt/<drive>/ i
   ]);
 
   assert.deepEqual(
-    [result.status, result.stderr, logFiles(garden).size],
+    [result.status, result.stderr, logFiles(dir).size],
     [
       2,
       'weeds: the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative\n',
@@ -1387,7 +1384,7 @@ test("add refuses a note holding a drive's folder in WSL's form, /mnt/<drive>/ i
 });
 
 test("add refuses a note holding a drive's folder in Cygwin's form, /cygdrive/<drive>/ in place of <drive>:\\", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   homeAt(t, 'Q:\\Users\\gardener');
 
   const result = cli(dir, [
@@ -1403,7 +1400,7 @@ test("add refuses a note holding a drive's folder in Cygwin's form, /cygdrive/<d
   ]);
 
   assert.deepEqual(
-    [result.status, result.stderr, logFiles(garden).size],
+    [result.status, result.stderr, logFiles(dir).size],
     [
       2,
       'weeds: the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative\n',
@@ -1413,7 +1410,7 @@ test("add refuses a note holding a drive's folder in Cygwin's form, /cygdrive/<d
 });
 
 test("add takes a note whose repository path holds the home folder's name inside it, as a home of /root holds src/root", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   homeAt(t, '/root');
 
   const result = cli(dir, [
@@ -1428,11 +1425,11 @@ test("add takes a note whose repository path holds the home folder's name inside
     'mirrors src/root/a.ts',
   ]);
 
-  assert.deepEqual([result.status, result.stderr, logFiles(garden).size], [0, '', 1]);
+  assert.deepEqual([result.status, result.stderr, logFiles(dir).size], [0, '', 1]);
 });
 
 test("add refuses a note holding this machine's home folder and writes nothing", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   const result = cli(dir, [
     'add',
@@ -1447,7 +1444,7 @@ test("add refuses a note holding this machine's home folder and writes nothing",
   ]);
 
   assert.deepEqual(
-    [result.status, result.stderr, logFiles(garden).size],
+    [result.status, result.stderr, logFiles(dir).size],
     [
       2,
       'weeds: the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative\n',

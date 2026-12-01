@@ -12,7 +12,7 @@ import { capturingIo, commit, git, repo, summaryOf } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-site.ts';
 
 test('the CLI writes its census to the pending ref of the commit the rev names, not of the rev', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
 
   const result = await census(dir, ['--rev', 'main']);
@@ -20,29 +20,29 @@ test('the CLI writes its census to the pending ref of the commit the rev names, 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
     [
-      git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
-      parseCensus(JSON.parse(git(garden, ['show', `${pendingCensusRef(sha)}:census.json`])))?.sha,
+      git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
+      parseCensus(JSON.parse(git(dir, ['show', `${pendingCensusRef(sha)}:census.json`])))?.sha,
     ],
     [pendingCensusRef(sha), sha],
   );
 });
 
 test('the CLI run with GIT_DIR naming another repository takes the census of the checkout it runs in', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
   const other = repo(t);
 
   const result = censusCli(dir, ['--rev', 'main'], { ...process.env, GIT_DIR: join(other, '.git') });
 
   assert.deepEqual(
-    [result.status, git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
+    [result.status, git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
     [0, pendingCensusRef(sha)],
     result.stderr,
   );
 });
 
 test('a census in a garden that is not shared reads the census the last tick recorded as the previous one', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   git(dir, ['config', 'tometo.share', 'false']);
   const first = summaryOf((await takeAndRecord(dir)).stdout).get('sha');
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
@@ -54,7 +54,7 @@ test('a census in a garden that is not shared reads the census the last tick rec
 });
 
 test('--seed prints the seed list: files per pattern by hit count, and every duplicate name', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, {
     'src/a.ts': '// eslint-disable-next-line\nconst a = 1;\n',
     'src/b.ts': '// eslint-disable-next-line\n// eslint-disable-next-line\nconst b = 1;\n',
@@ -74,7 +74,7 @@ test('--seed prints the seed list: files per pattern by hit count, and every dup
 });
 
 test("--seed prints the seed report's census line: each pattern with hits and its count", async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, {
     'src/a.ts': '// eslint-disable-next-line\n// eslint-disable-next-line\nconst a = 1;\n',
     'src/t.ts': '// TODO one\n',
@@ -90,7 +90,7 @@ test("--seed prints the seed report's census line: each pattern with hits and it
 });
 
 test("--seed prints the census line as 'census: none' when no pattern has a hit", async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
 
   const result = await census(dir, ['--rev', 'HEAD', '--seed']);
 
@@ -102,7 +102,7 @@ test("--seed prints the census line as 'census: none' when no pattern has a hit"
 });
 
 test('--seed adds exactly the seed list and the census line to the output', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, {
     'src/a.ts': '// eslint-disable-next-line\nconst a = 1;\n',
     'src/x.ts': 'export const toKey = (x) => x;\n',
@@ -132,7 +132,7 @@ test('a census with no --rev is a usage error that names the flags', async (t) =
 });
 
 test('the seed list keeps a colon inside a file path', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': 'const a = 1;\n' });
   const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], {
     cwd: dir,
@@ -150,7 +150,7 @@ test('the seed list keeps a colon inside a file path', async (t) => {
 });
 
 test('the seed list names at most 20 files per pattern, keeping those with the most hits', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const files = Object.fromEntries(
     Array.from({ length: 21 }, (_, index) => [`src/f${String(index).padStart(2, '0')}.ts`, '// eslint-disable\n']),
   );
@@ -176,8 +176,8 @@ test('a mistyped flag is a usage error, not ignored', async (t) => {
 });
 
 test('--out and --patterns are not options: the census goes to the garden, and its patterns come from there', async (t) => {
-  const { dir, garden } = planted(t);
-  const file = join(garden, '.tometo', 'census.json');
+  const dir = planted(t);
+  const file = join(dir, '.tometo', 'census.json');
 
   const results = [
     await census(dir, ['--rev', 'HEAD', '--out', file]),
@@ -194,9 +194,9 @@ test('--out and --patterns are not options: the census goes to the garden, and i
 });
 
 test("the census counts the extra patterns in the checkout's .tometo/patterns.json", async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/t.ts': '// TODO: one\n' });
-  writeSitePatterns(garden);
+  writeSitePatterns(dir);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -205,8 +205,8 @@ test("the census counts the extra patterns in the checkout's .tometo/patterns.js
 });
 
 test('the census prints each pattern the site adds or overrides, with its regex, so no one opens the site file', async (t) => {
-  const { dir, garden } = planted(t);
-  writeSitePatterns(garden);
+  const dir = planted(t);
+  writeSitePatterns(dir);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -218,11 +218,8 @@ test('the census prints each pattern the site adds or overrides, with its regex,
 });
 
 test('a repository pattern that searches its own paths names them after its regex', async (t) => {
-  const { dir, garden } = planted(t);
-  writeSitePatterns(
-    garden,
-    JSON.stringify({ patterns: [{ id: 'todo', regex: 'TODO', paths: ['**/*.md', 'docs/**'] }] }),
-  );
+  const dir = planted(t);
+  writeSitePatterns(dir, JSON.stringify({ patterns: [{ id: 'todo', regex: 'TODO', paths: ['**/*.md', 'docs/**'] }] }));
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -234,8 +231,8 @@ test('a repository pattern that searches its own paths names them after its rege
 });
 
 test("a checkout's .tometo/patterns.json that is not JSON is refused, naming the file", async (t) => {
-  const { dir, garden } = planted(t);
-  writeSitePatterns(garden, '{ "patterns": [\n');
+  const dir = planted(t);
+  writeSitePatterns(dir, '{ "patterns": [\n');
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -247,21 +244,21 @@ test("a checkout's .tometo/patterns.json that is not JSON is refused, naming the
 });
 
 test("a census taken with the site's extra patterns carries them, so a clone without the file counts the same", async (t) => {
-  const { dir, garden } = planted(t);
-  writeSitePatterns(garden);
+  const dir = planted(t);
+  writeSitePatterns(dir);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(result.status, 0, result.stderr);
   const sha = git(dir, ['rev-parse', 'HEAD']);
-  assert.equal(git(garden, ['show', `${pendingCensusRef(sha)}:patterns.json`]), todoPatterns.trim());
+  assert.equal(git(dir, ['show', `${pendingCensusRef(sha)}:patterns.json`]), todoPatterns.trim());
 });
 
 test('a site with no .tometo/patterns.json counts with the extra patterns the previous census carried', async (t) => {
-  const { dir, garden } = planted(t);
-  writeSitePatterns(garden);
+  const dir = planted(t);
+  writeSitePatterns(dir);
   await takeAndRecord(dir);
-  rmSync(join(garden, '.tometo', 'patterns.json'));
+  rmSync(join(dir, '.tometo', 'patterns.json'));
   commit(dir, { 'src/t.ts': '// TODO: one\n' });
 
   const result = await census(dir, ['--rev', 'HEAD']);
@@ -271,17 +268,17 @@ test('a site with no .tometo/patterns.json counts with the extra patterns the pr
 });
 
 test('a census that differs from the recorded one in nothing but the time taken leaves nothing pending', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   await takeAndRecord(dir);
 
   const again = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(again.status, 0, again.stderr);
-  assert.equal(git(garden, ['for-each-ref', 'refs/tometo-local/pending']), '');
+  assert.equal(git(dir, ['for-each-ref', 'refs/tometo-local/pending']), '');
 });
 
 test('a first census is not behind the garden', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -290,7 +287,7 @@ test('a first census is not behind the garden', async (t) => {
 });
 
 test('a census of a commit the recorded census descends from is behind the garden', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const older = git(dir, ['rev-parse', 'HEAD']);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   await takeAndRecord(dir);
@@ -302,9 +299,9 @@ test('a census of a commit the recorded census descends from is behind the garde
 });
 
 test('a previous census of a commit this checkout lacks reports no previous sha, so the tick reads no range', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const unknown = 'f'.repeat(40);
-  writeCensusText(garden, censusText(unknown));
+  writeCensusText(dir, censusText(unknown));
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -313,10 +310,10 @@ test('a previous census of a commit this checkout lacks reports no previous sha,
 });
 
 test('malformed patterns carried by the recorded census are refused, naming the census and the way out', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
-  writePendingCensus({ path: garden, checkout: dir }, sha, censusText(sha), '{"patterns": "x"}\n');
-  git(garden, ['update-ref', censusRef, pendingCensusRef(sha)]);
+  writePendingCensus({ path: dir }, sha, censusText(sha), '{"patterns": "x"}\n');
+  git(dir, ['update-ref', censusRef, pendingCensusRef(sha)]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -331,11 +328,11 @@ test('malformed patterns carried by the recorded census are refused, naming the 
 });
 
 test('a pattern carried by the recorded census that git grep refuses is named with the census and the way out', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
   const patterns = '{"patterns": [{"id": "bad", "regex": "a{2,1}"}]}\n';
-  writePendingCensus({ path: garden, checkout: dir }, sha, censusText(sha), patterns);
-  git(garden, ['update-ref', censusRef, pendingCensusRef(sha)]);
+  writePendingCensus({ path: dir }, sha, censusText(sha), patterns);
+  git(dir, ['update-ref', censusRef, pendingCensusRef(sha)]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -351,8 +348,8 @@ test('a pattern carried by the recorded census that git grep refuses is named wi
 });
 
 test("a bundled pattern whose git grep fails is named by its id alone, beside the site's own patterns", async (t) => {
-  const { dir, garden } = planted(t);
-  writeSitePatterns(garden);
+  const dir = planted(t);
+  writeSitePatterns(dir);
   const blob = git(dir, ['rev-parse', 'HEAD:src/a.ts']);
   rmSync(join(dir, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
 
@@ -371,9 +368,9 @@ test('a census in a repository with no garden is refused, saying to open the gar
 });
 
 test('a recorded census that is not a census is refused by name and left as it was', async (t) => {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, '{"rev": 1}\n');
-  const recorded = git(garden, ['rev-parse', censusRef]);
+  const dir = planted(t);
+  writeCensusText(dir, '{"rev": 1}\n');
+  const recorded = git(dir, ['rev-parse', censusRef]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -381,22 +378,22 @@ test('a recorded census that is not a census is refused by name and left as it w
     [result.status, /refs\/tometo\/census in .* is not a census; delete it/.test(result.stderr)],
     [2, true],
   );
-  assert.equal(git(garden, ['rev-parse', censusRef]), recorded);
+  assert.equal(git(dir, ['rev-parse', censusRef]), recorded);
 });
 
 test('a census of origin/main records the base as main, for each clone to resolve on its own', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
   git(dir, ['update-ref', 'refs/remotes/origin/main', sha]);
 
   const result = await census(dir, ['--rev', 'origin/main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(parseCensus(JSON.parse(git(garden, ['show', `${pendingCensusRef(sha)}:census.json`])))?.rev, 'main');
+  assert.equal(parseCensus(JSON.parse(git(dir, ['show', `${pendingCensusRef(sha)}:census.json`])))?.rev, 'main');
 });
 
 test('the seed list names at most 30 duplicate names, the most widely defined first, and counts the rest', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const files = Object.fromEntries(
     Array.from({ length: 31 }, (_, index) => index).flatMap((index) => [
       [`src/a${String(index)}.ts`, `function shared${String(index)}() {}\n`] as const,
@@ -415,7 +412,7 @@ test('the seed list names at most 30 duplicate names, the most widely defined fi
 });
 
 test('--seed with exactly 30 duplicate names lists them all and says none are left out', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const files = Object.fromEntries(
     Array.from({ length: 30 }, (_, index) => index).flatMap((index) => [
       [`src/a${String(index)}.ts`, `function shared${String(index)}() {}\n`] as const,
@@ -437,7 +434,7 @@ test('--seed with exactly 30 duplicate names lists them all and says none are le
 });
 
 test('--seed prints the seed list even when a census was recorded before, and only then', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': '// eslint-disable-next-line\nconst a = 1;\n' });
   const first = await takeAndRecord(dir);
 
@@ -449,7 +446,7 @@ test('--seed prints the seed list even when a census was recorded before, and on
 });
 
 test('a long hit the last census recorded, cut, is not new in the next census', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': `// eslint-disable ${'x'.repeat(5000)}\n` });
   await takeAndRecord(dir);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
@@ -461,7 +458,7 @@ test('a long hit the last census recorded, cut, is not new in the next census', 
 });
 
 test('the CLI writes the census, and a second run reports what grew', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': 'const a = 1;\n' });
   await takeAndRecord(dir);
 
@@ -474,7 +471,7 @@ test('the CLI writes the census, and a second run reports what grew', async (t) 
 });
 
 test('a new hit holding a terminal control character prints it escaped', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/t.ts': 'const t = 1;\n' });
   await takeAndRecord(dir);
   commit(dir, { 'src/t.ts': '// TODO \u001b[31mred\n' });
@@ -486,7 +483,7 @@ test('a new hit holding a terminal control character prints it escaped', async (
 });
 
 test('a function named after a method every object has prints as a new duplicate', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': 'const a = 1;\n' });
   await takeAndRecord(dir);
   const body = 'export function toString() {\n  return "";\n}\n';
@@ -499,7 +496,7 @@ test('a function named after a method every object has prints as a new duplicate
 });
 
 test('a pattern with more hits than the census keeps is named, as its new hits may go unlisted', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/t.ts': '// TODO x\n'.repeat(1001) });
 
   const result = await census(dir, ['--rev', 'HEAD']);
@@ -509,7 +506,7 @@ test('a pattern with more hits than the census keeps is named, as its new hits m
 });
 
 test('two patterns with more hits than the census keeps are named on one line', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/t.ts': '// TODO eslint-disable-next-line\n'.repeat(1001) });
 
   const result = await census(dir, ['--rev', 'HEAD']);
@@ -522,7 +519,7 @@ test('two patterns with more hits than the census keeps are named on one line', 
 });
 
 test('a pattern with exactly as many hits as the census keeps is not named as capped', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/t.ts': '// TODO x\n'.repeat(1000) });
 
   const result = await census(dir, ['--rev', 'HEAD']);
@@ -536,9 +533,9 @@ test('a pattern with exactly as many hits as the census keeps is not named as ca
 });
 
 test('a census with git tracing on counts as usual, though the trace quotes a pattern that holds "error: "', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   writeSitePatterns(
-    garden,
+    dir,
     `${JSON.stringify({ patterns: [{ id: 'typed-catch', regex: 'catch \\(error: unknown\\)' }] })}\n`,
   );
   commit(dir, { 'src/a.ts': 'try {\n} catch (error: unknown) {\n}\n' });
@@ -548,12 +545,12 @@ test('a census with git tracing on counts as usual, though the trace quotes a pa
 
   assert.equal(status, 0, captured.stderr());
   const sha = String(summaryOf(captured.stdout()).get('sha'));
-  const recorded = parseCensus(JSON.parse(git(garden, ['show', `${pendingCensusRef(sha)}:census.json`])));
+  const recorded = parseCensus(JSON.parse(git(dir, ['show', `${pendingCensusRef(sha)}:census.json`])));
   assert.equal(recorded?.counts['typed-catch'], 1);
 });
 
 test('the table shows each count and its change in fixed columns, then the new hits, and the summary counts them', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': '// eslint-disable\n// eslint-disable\n', 'src/t.ts': '// TODO one\n' });
   await takeAndRecord(dir);
   commit(dir, { 'src/a.ts': '// eslint-disable\n', 'src/t.ts': '// TODO one\n// TODO two\n' });
@@ -584,8 +581,8 @@ test('the table shows each count and its change in fixed columns, then the new h
 });
 
 test('a first census is written, with nothing grown, no new duplicate and no previous commit to be behind', async (t) => {
-  const { dir, garden } = planted(t);
-  git(garden, ['update-ref', '-d', censusRef]);
+  const dir = planted(t);
+  git(dir, ['update-ref', '-d', censusRef]);
   const older = commit(dir, {
     'src/a.ts': '// eslint-disable\n',
     'src/x.ts': 'function f() {}\n',
@@ -600,7 +597,7 @@ test('a first census is written, with nothing grown, no new duplicate and no pre
   const summary = summaryOf(result.stdout);
   assert.deepEqual(
     [
-      git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
+      git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
       summary.get('grew'),
       summary.get('newDuplicates'),
       summary.get('previousSha'),
@@ -611,7 +608,7 @@ test('a first census is written, with nothing grown, no new duplicate and no pre
 });
 
 test('a census of the commit the garden recorded is not behind it', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   await takeAndRecord(dir);
 
   const again = await census(dir, ['--rev', 'HEAD']);
@@ -621,21 +618,18 @@ test('a census of the commit the garden recorded is not behind it', async (t) =>
 });
 
 test('a census that differs from the recorded one is left pending for its commit', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   await takeAndRecord(dir);
   const later = commit(dir, { 'src/t.ts': '// TODO: one\n' });
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(
-    git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
-    pendingCensusRef(later),
-  );
+  assert.equal(git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']), pendingCensusRef(later));
 });
 
 test('a census whose summary git cannot work out exits 2 and leaves nothing pending', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   await takeAndRecord(dir);
   const between = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   commit(dir, { 'src/t.ts': '// TODO: one\n' });
@@ -644,14 +638,14 @@ test('a census whose summary git cannot work out exits 2 and leaves nothing pend
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.deepEqual(
-    [result.status, git(garden, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
+    [result.status, git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
     [2, ''],
     result.stderr,
   );
 });
 
 test('the summary counts the commits in the range from the previous census to this one', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   await takeAndRecord(dir);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   commit(dir, { 'src/c.ts': 'export const c = 3;\n' });
@@ -663,7 +657,7 @@ test('the summary counts the commits in the range from the previous census to th
 });
 
 test('the commits in the range leave out merge commits, as the tick reads them', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   await takeAndRecord(dir);
   git(dir, ['switch', '-q', '-c', 'side']);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
@@ -677,8 +671,8 @@ test('the commits in the range leave out merge commits, as the tick reads them',
 });
 
 test('a census with no previous census to compare with counts no commits', async (t) => {
-  const { dir, garden } = planted(t);
-  git(garden, ['update-ref', '-d', censusRef]);
+  const dir = planted(t);
+  git(dir, ['update-ref', '-d', censusRef]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -687,7 +681,7 @@ test('a census with no previous census to compare with counts no commits', async
 });
 
 test('a census of a commit that descends from the recorded one is not behind the garden', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const recorded = git(dir, ['rev-parse', 'HEAD']);
   await takeAndRecord(dir);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });

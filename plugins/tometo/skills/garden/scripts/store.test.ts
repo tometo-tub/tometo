@@ -62,7 +62,7 @@ function addDraft(index: number, note = ''): EventDraft {
 }
 
 test('weeds added by several processes at once all land in the log', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const wheres = Array.from({ length: 6 }, (_, index) => `src/${String(index)}.ts:1`);
 
   const codes = await Promise.all(
@@ -83,7 +83,7 @@ test('weeds added by several processes at once all land in the log', async (t) =
 });
 
 test('a log holding more than 1 MiB of events still reads', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   const note = 'x'.repeat(200 * 1024);
   append(site, () => ({ drafts: Array.from({ length: 6 }, (_, index) => addDraft(index, note)) }), now);
@@ -109,10 +109,10 @@ test("an async git read gives git's trimmed output and exit code, fails with the
 });
 
 test('a submodule entry in the log is skipped and named, and the events beside it still read', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   append(site, () => ({ drafts: [addDraft(1)] }), now);
-  writeEntriesToLogByHand(garden, [`160000 ${'1'.repeat(40)}\tevents/50/sub`]);
+  writeEntriesToLogByHand(dir, [`160000 ${'1'.repeat(40)}\tevents/50/sub`]);
   const replica = readLog(site);
 
   assert.deepEqual(
@@ -122,10 +122,10 @@ test('a submodule entry in the log is skipped and named, and the events beside i
 });
 
 test('an event file whose object the site does not hold is skipped and named, and the events beside it still read', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   append(site, () => ({ drafts: [addDraft(1)] }), now);
-  writeEntriesToLogByHand(garden, [`100644 ${'1'.repeat(40)}\tevents/50/absent.json`]);
+  writeEntriesToLogByHand(dir, [`100644 ${'1'.repeat(40)}\tevents/50/absent.json`]);
   const replica = readLog(site);
 
   assert.deepEqual(
@@ -135,9 +135,9 @@ test('an event file whose object the site does not hold is skipped and named, an
 });
 
 test('an append to a log naming an event file the site does not hold lands, and keeps naming that file', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
-  writeEntriesToLogByHand(garden, [`100644 ${'1'.repeat(40)}\tevents/50/absent.json`]);
+  writeEntriesToLogByHand(dir, [`100644 ${'1'.repeat(40)}\tevents/50/absent.json`]);
 
   append(site, () => ({ drafts: [addDraft(1)] }), now);
   const replica = readLog(site);
@@ -149,13 +149,13 @@ test('an append to a log naming an event file the site does not hold lands, and 
 });
 
 test('an event file git cannot read stops the read with the error git gives', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const text = '{}';
-  writeToLogByHand(garden, 'events/50/broken.json', text);
+  writeToLogByHand(dir, 'events/50/broken.json', text);
   const oid = createHash('sha1')
     .update(`blob ${String(text.length)}\0${text}`)
     .digest('hex');
-  const object = join(garden, '.git', 'objects', oid.slice(0, 2), oid.slice(2));
+  const object = join(dir, '.git', 'objects', oid.slice(0, 2), oid.slice(2));
   chmodSync(object, 0o644);
   writeFileSync(object, deflateSync(`bogus ${String(text.length)}\0${text}`));
 
@@ -163,47 +163,47 @@ test('an event file git cannot read stops the read with the error git gives', (t
 });
 
 test('an append on a log holding the largest clock a whole number allows is refused, and writes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const top = { ...addDraft(1), uuid, clock: Number.MAX_SAFE_INTEGER, at: now.toISOString() };
-  writeToLogByHand(garden, eventPath(uuid), JSON.stringify(top));
-  const tip = git(garden, ['rev-parse', logRef]);
+  writeToLogByHand(dir, eventPath(uuid), JSON.stringify(top));
+  const tip = git(dir, ['rev-parse', logRef]);
 
   assert.throws(() => append(site, () => ({ drafts: [addDraft(2)] }), now), {
     message: `${logRef} holds clock 9007199254740991; the next clock would pass the largest whole number`,
   });
-  assert.equal(git(garden, ['rev-parse', logRef]), tip);
+  assert.equal(git(dir, ['rev-parse', logRef]), tip);
 });
 
 test('an append of an event its own reader would skip is refused with the reason, and writes nothing', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
-  const tip = git(garden, ['rev-parse', logRef]);
+  const tip = git(dir, ['rev-parse', logRef]);
 
   assert.throws(() => append(site, () => ({ drafts: [{ ...addDraft(1), layer: 7 }] }), now), {
     message: 'an event to append would be skipped by every reader: layer is not a whole number from 1 to 6',
   });
-  assert.equal(git(garden, ['rev-parse', logRef]), tip);
+  assert.equal(git(dir, ['rev-parse', logRef]), tip);
 });
 
 test("an append of an event whose note holds the checkout's path is refused, naming the note, and writes nothing", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
-  const tip = git(garden, ['rev-parse', logRef]);
+  const tip = git(dir, ['rev-parse', logRef]);
 
-  assert.throws(() => append(site, () => ({ drafts: [addDraft(1, `copied from ${site.checkout}`)] }), now), {
+  assert.throws(() => append(site, () => ({ drafts: [addDraft(1, `copied from ${site.path}`)] }), now), {
     message:
       'the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative',
   });
-  assert.equal(git(garden, ['rev-parse', logRef]), tip);
+  assert.equal(git(dir, ['rev-parse', logRef]), tip);
 });
 
 // The machine path test of a checkout, with the home folder on drive Q: so no answer depends on the real one.
 function machinePathTestOf(t: TestContext, checkout = 'Q:\\work\\repo'): (text: string) => boolean {
   homeAt(t, 'Q:\\Users\\gardener');
 
-  return machinePathTest({ checkout, path: `${checkout}.garden` });
+  return machinePathTest({ path: checkout });
 }
 
 test("a text that names a folder inside the checkout's holds a path on this machine", (t) => {
@@ -247,7 +247,7 @@ test('a text that names a checkout given with a slash at its end, without that s
 
 test("a home folder at a drive's root and a checkout at the file system's root make no text hold a path on this machine", (t) => {
   homeAt(t, 'Q:\\');
-  const holdsMachinePath = machinePathTest({ checkout: '/', path: '/.garden' });
+  const holdsMachinePath = machinePathTest({ path: '/' });
 
   assert.equal(holdsMachinePath('the Q: drive, or /'), false);
 });
@@ -273,16 +273,16 @@ test('a recursive tree listing as every git version prints it reads as each entr
   ]);
 });
 
-function moveLog(garden: string): string {
-  const tip = git(garden, ['rev-parse', logRef]);
-  const moved = git(garden, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'moved']);
-  git(garden, ['update-ref', logRef, moved]);
+function moveLog(dir: string): string {
+  const tip = git(dir, ['rev-parse', logRef]);
+  const moved = git(dir, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'moved']);
+  git(dir, ['update-ref', logRef, moved]);
 
   return moved;
 }
 
 test('an append whose log another writer moves after the read plans again on the moved log', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   const plannedOn: string[] = [];
   let moved = '';
@@ -293,7 +293,7 @@ test('an append whose log another writer moves after the read plans again on the
       plannedOn.push(replica.tip);
 
       if (plannedOn.length === 1) {
-        moved = moveLog(garden);
+        moved = moveLog(dir);
       }
 
       return { drafts: [addDraft(1)] };
@@ -302,13 +302,13 @@ test('an append whose log another writer moves after the read plans again on the
   );
 
   assert.deepEqual(
-    [plannedOn.length, plannedOn[1], git(garden, ['rev-parse', `${logRef}^`]), readLog(site).events.length],
+    [plannedOn.length, plannedOn[1], git(dir, ['rev-parse', `${logRef}^`]), readLog(site).events.length],
     [2, moved, moved, 1],
   );
 });
 
 test('an append whose log moves after each of its tries gives up after that many plans and says the log kept moving', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   let plans = 0;
 
@@ -320,7 +320,7 @@ test('an append whose log moves after each of its tries gives up after that many
           plans += 1;
 
           if (plans <= 4) {
-            moveLog(garden);
+            moveLog(dir);
           }
 
           return { drafts: [addDraft(1)] };
@@ -334,7 +334,7 @@ test('an append whose log moves after each of its tries gives up after that many
 });
 
 test('an append given fewer than one try still gives up after its first plan when the log moves', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   let plans = 0;
 
@@ -346,7 +346,7 @@ test('an append given fewer than one try still gives up after its first plan whe
           plans += 1;
 
           if (plans <= 2) {
-            moveLog(garden);
+            moveLog(dir);
           }
 
           return { drafts: [addDraft(1)] };
@@ -360,9 +360,9 @@ test('an append given fewer than one try still gives up after its first plan whe
 });
 
 test('an append whose ref stays locked while the log has not moved throws git message after one plan', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
-  writeFileSync(join(garden, '.git', 'refs', 'tometo', 'log.lock'), '');
+  writeFileSync(join(dir, '.git', 'refs', 'tometo', 'log.lock'), '');
   let plans = 0;
 
   assert.throws(
@@ -382,30 +382,30 @@ test('an append whose ref stays locked while the log has not moved throws git me
 });
 
 test('an append whose plan adds no events returns that plan and leaves the log where it was', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
-  const tip = git(garden, ['rev-parse', logRef]);
+  const tip = git(dir, ['rev-parse', logRef]);
 
   assert.deepEqual(
-    [append(site, () => ({ drafts: [], said: 'kept' }), now), git(garden, ['rev-parse', logRef])],
+    [append(site, () => ({ drafts: [], said: 'kept' }), now), git(dir, ['rev-parse', logRef])],
     [{ drafts: [], said: 'kept' }, tip],
   );
 });
 
 test('an event file that does not parse is skipped with its reason, and the events beside it still read', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   append(site, () => ({ drafts: [addDraft(1)] }), now);
-  writeToLogByHand(garden, 'events/50/broken.json', '{"uuid":');
+  writeToLogByHand(dir, 'events/50/broken.json', '{"uuid":');
   const replica = readLog(site);
 
   assert.deepEqual([replica.events.length, replica.skipped], [1, [{ path: 'events/50/broken.json', why: 'not JSON' }]]);
 });
 
 test('an append waits for a ref lock another writer releases within a second, and lands', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
-  const lock = join(garden, '.git', 'refs', 'tometo', 'log.lock');
+  const lock = join(dir, '.git', 'refs', 'tometo', 'log.lock');
   const holdMs = 1000;
   let released: Promise<unknown> = Promise.resolve();
   let plannedAt = 0;
@@ -433,31 +433,31 @@ test('an append waits for a ref lock another writer releases within a second, an
 });
 
 test('a repository without a writer id is refused with a message that names what is missing and the fix', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   git(dir, ['config', '--unset', 'tometo.writer']);
 
   assert.throws(() => openSite(dir), /^Error: no writer id \(tometo\.writer\) at .+repo; run site\.ts open first$/);
 });
 
 test('a log whose garden.json is not JSON is refused, naming the file', (t) => {
-  const { dir, garden } = planted(t);
-  writeToLogByHand(garden, 'garden.json', '{"format":');
+  const dir = planted(t);
+  writeToLogByHand(dir, 'garden.json', '{"format":');
 
   assert.throws(() => readLog(openSite(dir)), { message: 'refs/tometo/log:garden.json is not JSON' });
 });
 
 test('a log without its garden.json is refused, saying the file is missing', (t) => {
-  const { dir, garden } = planted(t);
-  writeEntriesToLogByHand(garden, [`0 ${'0'.repeat(40)}\tgarden.json`]);
+  const dir = planted(t);
+  writeEntriesToLogByHand(dir, [`0 ${'0'.repeat(40)}\tgarden.json`]);
 
   assert.throws(() => readLog(openSite(dir)), { message: 'refs/tometo/log has no garden.json' });
 });
 
 test('a log whose garden.json names no format from 1 up is refused as damaged, not as too new', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const site = openSite(dir);
   const refusal = (text: string): unknown => {
-    writeToLogByHand(garden, 'garden.json', text);
+    writeToLogByHand(dir, 'garden.json', text);
 
     try {
       readLog(site);
@@ -490,7 +490,7 @@ test('the hooks turned off are those the config names, by their whole name, and 
 });
 
 test('an add that writes the log runs none of the user hooks, set in a hooks folder or by name', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const hooks = join(dirname(dir), 'hooks');
   const ran = join(dirname(dir), 'hooks-ran.log').replaceAll('\\', '/');
   const events = ['reference-transaction', 'post-index-change'];
@@ -521,14 +521,14 @@ test('a hook set up by name with no value after its command key is turned off to
 });
 
 test('a repository whose config git cannot read is refused with the error git gives, not as one without a writer', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   appendFileSync(join(dir, '.git', 'config'), '[core\n');
 
   assert.throws(() => openSite(dir), { message: /^git rev-parse .*: fatal: bad config line \d+ in file .*$/ });
 });
 
 test('an add run with GIT_DIR naming another repository lands in the garden log and leaves that repository alone', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const other = repo(t);
 
   const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x'], {
@@ -540,11 +540,11 @@ test('an add run with GIT_DIR naming another repository lands in the garden log 
     [added.status, readLog(openSite(dir)).events.length, git(other, ['for-each-ref', 'refs/tometo'])],
     [0, 1, ''],
   );
-  assert.equal(git(garden, ['rev-parse', '--verify', logRef]).length, 40);
+  assert.equal(git(dir, ['rev-parse', '--verify', logRef]).length, 40);
 });
 
 test('tometo.name and tometo.email passed in GIT_CONFIG_COUNT sign the commit that adds an event', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   cli(
     dir,
@@ -556,13 +556,13 @@ test('tometo.name and tometo.email passed in GIT_CONFIG_COUNT sign the commit th
   );
 
   assert.equal(
-    git(garden, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]),
+    git(dir, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]),
     'Probe <probe@example.com>|Probe <probe@example.com>',
   );
 });
 
 test('a site opened from a linked worktree is the one the main checkout opens', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const worktree = join(dirname(dir), 'agent-x');
   git(dir, ['worktree', 'add', '-q', '-b', 'agent-x', worktree]);
 
@@ -570,7 +570,7 @@ test('a site opened from a linked worktree is the one the main checkout opens', 
 });
 
 test("a site's writer is the id its config holds, with nothing around it", (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
 
   assert.match(openSite(dir).writer, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 });
@@ -588,44 +588,44 @@ test('a site opened outside a repository is refused with the git command and wha
 });
 
 test('a site opened from a folder that does not exist is refused, saying git could not start', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
 
   assert.throws(() => openSite(join(dir, 'missing')), { message: /^git could not start: spawnSync git ENOENT$/ });
 });
 
 test('planting a writer id on a site that has one keeps its writer id', (t) => {
-  const { garden } = planted(t);
-  const before = git(garden, ['config', 'tometo.writer']);
+  const dir = planted(t);
+  const before = git(dir, ['config', 'tometo.writer']);
 
-  plantWriter(garden);
+  plantWriter(dir);
 
-  assert.equal(git(garden, ['config', 'tometo.writer']), before);
+  assert.equal(git(dir, ['config', 'tometo.writer']), before);
 });
 
 test('a writer id planted during a command is the one that command reads back', (t) => {
-  const { garden } = planted(t);
-  git(garden, ['config', '--unset', 'tometo.writer']);
+  const dir = planted(t);
+  git(dir, ['config', '--unset', 'tometo.writer']);
 
   const read = inRun(process.env, () => {
-    plantWriter(garden);
+    plantWriter(dir);
 
-    return configValue(garden, 'tometo.writer');
+    return configValue(dir, 'tometo.writer');
   });
 
-  assert.equal(read, git(garden, ['config', 'tometo.writer']));
+  assert.equal(read, git(dir, ['config', 'tometo.writer']));
 });
 
 test('a planted log holds format 1 in garden.json, in a commit named garden: log', (t) => {
-  const { garden } = planted(t);
+  const dir = planted(t);
 
   assert.deepEqual(
-    [git(garden, ['show', `${logRef}:garden.json`]), git(garden, ['log', '-1', '--format=%s', logRef])],
+    [git(dir, ['show', `${logRef}:garden.json`]), git(dir, ['log', '-1', '--format=%s', logRef])],
     ['{"format":1}', 'garden: log'],
   );
 });
 
 test('an add leaves no scratch folder in the temp directory', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   const temp = mkdtempSync(join(tmpdir(), 'garden-temp-'));
   t.after(() => {
     rmSync(temp, { recursive: true, force: true });
@@ -672,7 +672,7 @@ test('a command that throws leaves the process environment to the calls after it
 });
 
 test('tometo.name without tometo.email leaves the commit to tometo with no address', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   cli(
     dir,
@@ -680,11 +680,11 @@ test('tometo.name without tometo.email leaves the commit to tometo with no addre
     configEnv([['tometo.name', 'Probe']]),
   );
 
-  assert.equal(identityOfLog(garden), 'tometo <>|tometo <>');
+  assert.equal(identityOfLog(dir), 'tometo <>|tometo <>');
 });
 
 test('tometo.email without tometo.name leaves the commit to tometo with no address', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   cli(
     dir,
@@ -692,23 +692,23 @@ test('tometo.email without tometo.name leaves the commit to tometo with no addre
     configEnv([['tometo.email', 'probe@example.com']]),
   );
 
-  assert.equal(identityOfLog(garden), 'tometo <>|tometo <>');
+  assert.equal(identityOfLog(dir), 'tometo <>|tometo <>');
 });
 
 test('tometo.name and tometo.email passed in GIT_CONFIG_PARAMETERS sign the commit that adds an event', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x'], {
     ...process.env,
     GIT_CONFIG_PARAMETERS: "'tometo.name'='Probe' 'tometo.email'='probe@example.com'",
   });
 
-  assert.equal(identityOfLog(garden), 'Probe <probe@example.com>|Probe <probe@example.com>');
+  assert.equal(identityOfLog(dir), 'Probe <probe@example.com>|Probe <probe@example.com>');
 });
 
 test('a tometo.name holding a line break is refused, naming the setting, and writes nothing', (t) => {
-  const { dir, garden } = planted(t);
-  const tip = git(garden, ['rev-parse', logRef]);
+  const dir = planted(t);
+  const tip = git(dir, ['rev-parse', logRef]);
 
   assert.throws(
     () => {
@@ -722,11 +722,11 @@ test('a tometo.name holding a line break is refused, naming the setting, and wri
     },
     { message: 'tometo.name holds a line break, < or >, which a commit cannot name; change it' },
   );
-  assert.equal(git(garden, ['rev-parse', logRef]), tip);
+  assert.equal(git(dir, ['rev-parse', logRef]), tip);
 });
 
 test('a tometo.email holding > is refused, naming the setting', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
 
   assert.throws(
     () => {
@@ -743,7 +743,7 @@ test('a tometo.email holding > is refused, naming the setting', (t) => {
 });
 
 test('a tometo.name holding < is refused, naming the setting', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
 
   assert.throws(
     () => {
@@ -759,16 +759,16 @@ test('a tometo.name holding < is refused, naming the setting', (t) => {
   );
 });
 
-function identityOfLog(garden: string): string {
-  return git(garden, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]);
+function identityOfLog(dir: string): string {
+  return git(dir, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]);
 }
 
 test('an append commits as tometo with no address, whatever user.name and user.email say', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
 
-  assert.equal(identityOfLog(garden), 'tometo <>|tometo <>');
+  assert.equal(identityOfLog(dir), 'tometo <>|tometo <>');
 });
 
 function appendIn(dir: string, env: NodeJS.ProcessEnv): void {
@@ -777,12 +777,12 @@ function appendIn(dir: string, env: NodeJS.ProcessEnv): void {
   });
 }
 
-function assertDatedNowInUtc(dir: string, garden: string, env: NodeJS.ProcessEnv): void {
+function assertDatedNowInUtc(dir: string, env: NodeJS.ProcessEnv): void {
   const before = Math.floor(Date.now() / 1000);
 
   appendIn(dir, env);
   const after = Math.ceil(Date.now() / 1000);
-  const [authorTime = '', committerTime = '', authorZone, committerZone] = git(garden, [
+  const [authorTime = '', committerTime = '', authorZone, committerZone] = git(dir, [
     'log',
     '-1',
     '--format=%at %ct %ad %cd',
@@ -798,22 +798,22 @@ function assertDatedNowInUtc(dir: string, garden: string, env: NodeJS.ProcessEnv
 }
 
 test('an append run with author and committer dates in the env is dated now in UTC, so no offset reaches a shared commit', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
-  assertDatedNowInUtc(dir, garden, {
+  assertDatedNowInUtc(dir, {
     GIT_AUTHOR_DATE: 'Thu, 07 Apr 2005 22:13:13 +0200',
     GIT_COMMITTER_DATE: '1700000000 +0100',
   });
 });
 
 test("an append with no date in the env is dated now in UTC, not in the machine's offset", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
-  assertDatedNowInUtc(dir, garden, { TZ: 'EST5' });
+  assertDatedNowInUtc(dir, { TZ: 'EST5' });
 });
 
 test('an append starts git only to read the log and to write it, as the open read the settings for who signs it', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   // A run reads the settings once, as the scripts' runs do; spawned reads are counted on every platform.
   const started = inRun({ ...process.env, [readStrategyVariable]: 'spawn' }, () => {
     const site = openSite(dir);
@@ -827,37 +827,37 @@ test('an append starts git only to read the log and to write it, as the open rea
 });
 
 test('a start of the log that another writer beat keeps the log that writer started', (t) => {
-  const { dir, garden } = planted(t);
-  const tip = git(garden, ['rev-parse', logRef]);
+  const dir = planted(t);
+  const tip = git(dir, ['rev-parse', logRef]);
 
-  startLog({ path: garden, checkout: dir });
+  startLog({ path: dir });
 
-  assert.equal(git(garden, ['rev-parse', logRef]), tip);
+  assert.equal(git(dir, ['rev-parse', logRef]), tip);
 });
 
 test("a start of the log that fails while there is still no log throws git's message", (t) => {
-  const { dir, garden } = planted(t);
-  git(garden, ['update-ref', '-d', logRef]);
-  writeFileSync(join(garden, '.git', 'refs', 'tometo', 'log.lock'), '');
+  const dir = planted(t);
+  git(dir, ['update-ref', '-d', logRef]);
+  writeFileSync(join(dir, '.git', 'refs', 'tometo', 'log.lock'), '');
 
   assert.throws(
     () => {
-      startLog({ path: garden, checkout: dir });
+      startLog({ path: dir });
     },
     { message: /^git fast-import refs\/tometo\/log: .*cannot lock ref 'refs\/tometo\/log'/s },
   );
 });
 
 test('a repository whose garden log is gone is refused, naming the repository and the fix', (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   git(dir, ['update-ref', '-d', logRef]);
 
   assert.throws(() => readLog(openSite(dir)), { message: /^no garden in .*repo; run site\.ts open first$/ });
 });
 
 test('a log in a newer format than this version reads is refused, saying to update tometo', (t) => {
-  const { dir, garden } = planted(t);
-  writeToLogByHand(garden, 'garden.json', '{"format":2}');
+  const dir = planted(t);
+  writeToLogByHand(dir, 'garden.json', '{"format":2}');
 
   assert.throws(() => readLog(openSite(dir)), {
     message: 'refs/tometo/log is in format 2, which this version cannot read; update tometo',
@@ -865,7 +865,7 @@ test('a log in a newer format than this version reads is refused, saying to upda
 });
 
 test('a git that cannot start is named without its arguments, so a token in an origin URL stays out of the message', (t) => {
-  const { garden } = planted(t);
+  const dir = planted(t);
   const empty = mkdtempSync(join(tmpdir(), 'no-git-'));
   t.after(() => {
     rmSync(empty, { recursive: true, force: true });
@@ -873,7 +873,7 @@ test('a git that cannot start is named without its arguments, so a token in an o
 
   assert.throws(
     () =>
-      runGit(garden, ['fetch', '--end-of-options', 'https://gardener:s3cret@example.com/r.git'], {
+      runGit(dir, ['fetch', '--end-of-options', 'https://gardener:s3cret@example.com/r.git'], {
         env: { PATH: empty, Path: empty },
       }),
     { message: /^git could not start: spawnSync git ENOENT$/ },
@@ -890,24 +890,24 @@ test("an ancestry question about a commit git does not know is an error with git
 });
 
 test('a move of the log that another writer deleted first is lost to that writer, not an error', (t) => {
-  const { garden } = planted(t);
-  const tip = git(garden, ['rev-parse', logRef]);
-  git(garden, ['update-ref', '-d', logRef]);
+  const dir = planted(t);
+  const tip = git(dir, ['rev-parse', logRef]);
+  git(dir, ['update-ref', '-d', logRef]);
 
-  assert.equal(moveRefIfStill(garden, logRef, tip, tip), false);
+  assert.equal(moveRefIfStill(dir, logRef, tip, tip), false);
 });
 
 test('a move of the log that another writer made to the same commit first counts as moved', (t) => {
-  const { garden } = planted(t);
-  const tip = git(garden, ['rev-parse', logRef]);
-  const next = git(garden, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'next']);
-  git(garden, ['update-ref', logRef, next]);
+  const dir = planted(t);
+  const tip = git(dir, ['rev-parse', logRef]);
+  const next = git(dir, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'next']);
+  git(dir, ['update-ref', logRef, next]);
 
-  assert.equal(moveRefIfStill(garden, logRef, next, tip), true);
+  assert.equal(moveRefIfStill(dir, logRef, next, tip), true);
 });
 
 test('a batch read whose output ends before an object is refused, not read as missing', (t) => {
-  const { garden } = planted(t);
+  const dir = planted(t);
   const { spawnSync } = childProcess;
   const spawned = t.mock.method(childProcess, 'spawnSync', (...args: readonly unknown[]): unknown => {
     const result: unknown = Reflect.apply(spawnSync, childProcess, args);
@@ -920,15 +920,15 @@ test('a batch read whose output ends before an object is refused, not read as mi
     syncBuiltinESMExports();
   });
 
-  assert.throws(() => catFileBatch(garden, [`${logRef}:garden.json`], (name) => name), {
+  assert.throws(() => catFileBatch(dir, [`${logRef}:garden.json`], (name) => name), {
     message: `git cat-file --batch: the output ends before the object of ${logRef}:garden.json`,
   });
 });
 
 test('a batch read of a missing object whose name holds a space reads it as missing and the next object as its own', (t) => {
-  const { garden } = planted(t);
+  const dir = planted(t);
 
-  const read = catFileBatch(garden, [`${logRef}:no such file.json`, `${logRef}:garden.json`], (name) => name);
+  const read = catFileBatch(dir, [`${logRef}:no such file.json`, `${logRef}:garden.json`], (name) => name);
 
   assert.deepEqual(
     read.map(([, object]) => object),
@@ -937,9 +937,9 @@ test('a batch read of a missing object whose name holds a space reads it as miss
 });
 
 test('an event file whose object is not a file is refused, naming the type git read for it', (t) => {
-  const { dir, garden } = planted(t);
-  const tree = git(garden, ['rev-parse', `${logRef}^{tree}`]);
-  writeEntriesToLogByHand(garden, [`100644 ${tree}\tevents/50/tree.json`]);
+  const dir = planted(t);
+  const tree = git(dir, ['rev-parse', `${logRef}^{tree}`]);
+  writeEntriesToLogByHand(dir, [`100644 ${tree}\tevents/50/tree.json`]);
 
   assert.throws(() => readLog(openSite(dir)), {
     message: `the log's events/50/tree.json names ${tree}, a tree, not a file`,

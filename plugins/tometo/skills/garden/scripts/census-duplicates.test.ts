@@ -181,7 +181,7 @@ test('definitions count however they are spaced, and a function after other code
 });
 
 test('a duplicate that gains a file names the new file apart from the files it was already in', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': 'function f() {}\n', 'src/b.ts': 'function f() {}\n' });
   await takeAndRecord(dir);
   commit(dir, { 'src/c.ts': 'function f() {}\n' });
@@ -196,7 +196,7 @@ test('a duplicate that gains a file names the new file apart from the files it w
 });
 
 test('a file that held another function before is new for the function it gains', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': 'function f() {}\n', 'src/b.ts': 'function h() {}\n' });
   await takeAndRecord(dir);
   commit(dir, { 'src/b.ts': 'function h() {}\nfunction f() {}\n' });
@@ -211,9 +211,9 @@ test('a file that held another function before is new for the function it gains'
 });
 
 test('a recorded census whose commit is gone still names the files its duplicates were in', async (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': 'function f() {}\n', 'src/b.ts': 'function f() {}\n', 'src/c.ts': 'function f() {}\n' });
-  writeCensusText(garden, censusText('a'.repeat(40), { duplicates: { f: ['src/a.ts', 'src/b.ts'] } }));
+  writeCensusText(dir, censusText('a'.repeat(40), { duplicates: { f: ['src/a.ts', 'src/b.ts'] } }));
 
   const second = await census(dir, ['--rev', 'HEAD']);
 
@@ -228,7 +228,7 @@ test('a recorded census whose commit is gone still names the files its duplicate
 });
 
 test('a census with no new duplicate searches no earlier commit for definitions', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'src/a.ts': 'function f() {}\n', 'src/b.ts': 'function f() {}\n' });
   const first = await takeAndRecord(dir);
   const previous = summaryOf(first.stdout).get('sha');
@@ -252,7 +252,7 @@ test('a census with no new duplicate searches no earlier commit for definitions'
 });
 
 test('a duplicate whose every file is new names no earlier file', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   await takeAndRecord(dir);
   commit(dir, { 'src/x.ts': 'function g() {}\n', 'src/y.ts': 'function g() {}\n' });
 
@@ -266,7 +266,7 @@ test('a duplicate whose every file is new names no earlier file', async (t) => {
 });
 
 test('the CLI names a function that became duplicated since the last census, not one that already was', async (t) => {
-  const { dir } = planted(t);
+  const dir = planted(t);
   commit(dir, {
     'src/a.ts': 'export function isRecord() {}\n',
     'src/x.ts': 'export const toKey = (x) => x;\n',

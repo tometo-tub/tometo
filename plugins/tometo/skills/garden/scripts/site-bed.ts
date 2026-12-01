@@ -4,6 +4,7 @@ import { existsSync, lstatSync, readFileSync, rmSync, symlinkSync } from 'node:f
 import { join } from 'node:path';
 import { git, gitReason, gitSucceeds, objectIds, optionalGit, runGit } from './store-git.ts';
 import { fetchedBedRef } from './store-beds.ts';
+import { bedBranch, bedFolder } from './garden-names.ts';
 import { isRecord } from './log-guard.ts';
 
 /** A package manager's commands for a bed, each given the bed's path quoted for the shell. */
@@ -108,19 +109,16 @@ export type BedSummary = {
 } & CommandForms &
   ({ readonly deps: Exclude<Deps, 'install'> } | { readonly deps: 'install'; readonly install: string });
 
-// Where Claude Code keeps its own worktrees, relative to the main checkout.
-export const bedsFolder = '.claude/worktrees';
-
-export function makeBed(top: string, site: string, bedClass: string, base: string): BedSummary {
-  const branch = `tometo/${bedClass}`;
+export function makeBed(top: string, bedClass: string, base: string): BedSummary {
+  const branch = bedBranch(bedClass);
   const branchRef = `refs/heads/${branch}`;
-  const [start, branchTip, shared] = objectIds(site, [`${base}^{commit}`, branchRef, fetchedBedRef(bedClass)]);
+  const [start, branchTip, shared] = objectIds(top, [`${base}^{commit}`, branchRef, fetchedBedRef(bedClass)]);
 
   if (start === undefined) {
     throw new Error(`the base ${base} names no commit in the repository; pass the base site.ts open reported`);
   }
 
-  const bed = join(top, ...bedsFolder.split('/'), `tometo-${bedClass}`);
+  const bed = join(top, bedFolder(bedClass));
   const hasBranch = branchTip !== undefined;
   const entry = lstatSync(bed, { throwIfNoEntry: false });
 
@@ -135,8 +133,8 @@ export function makeBed(top: string, site: string, bedClass: string, base: strin
     if (entry === undefined) {
       // Only the bed's own entry: prune would also drop the user's worktrees whose folders are out of reach. It fails
       // when no entry is left, which needs nothing, or when the entry is locked, which add then names.
-      gitSucceeds(site, ['worktree', 'remove', bed]);
-      git(site, ['worktree', 'add', '-q', bed, branch]);
+      gitSucceeds(top, ['worktree', 'remove', bed]);
+      git(top, ['worktree', 'add', '-q', bed, branch]);
     }
 
     if (gitSucceeds(bed, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])) {
@@ -149,7 +147,7 @@ export function makeBed(top: string, site: string, bedClass: string, base: strin
 
     mergeInto(bed, start, base);
   } else {
-    git(site, ['worktree', 'add', '-q', '-b', branch, bed, shared ?? start]);
+    git(top, ['worktree', 'add', '-q', '-b', branch, bed, shared ?? start]);
 
     if (shared !== undefined) {
       mergeInto(bed, start, base);

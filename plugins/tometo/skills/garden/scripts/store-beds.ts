@@ -1,5 +1,6 @@
 // The shared beds: which bed branches a sync pushes to origin as refs/tometo/beds/<class>, which stay local and why.
 import { ownCommits } from './store-bed-commits.ts';
+import { bedBranch, bedBranchRefs, fetchedNamespace, localNamespace, sharedNamespace } from './garden-names.ts';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
 import {
   git,
@@ -16,19 +17,17 @@ import {
 import { logRef, machinePathTest, readReplica } from './store-log.ts';
 import type { Site } from './store-log.ts';
 
-const bedBranches = 'refs/heads/tometo/';
-
-const fetchedBeds = 'refs/tometo-local/shared/beds/';
+const fetchedBeds = `${fetchedNamespace}beds/`;
 
 export function fetchedBedRef(weedClass: string): string {
   return `${fetchedBeds}${weedClass}`;
 }
 
 function sharedBedRef(weedClass: string): string {
-  return `refs/tometo/beds/${weedClass}`;
+  return `${sharedNamespace}beds/${weedClass}`;
 }
 
-const unpushedBeds = 'refs/tometo-local/unpushed/beds/';
+const unpushedBeds = `${localNamespace}unpushed/beds/`;
 
 function unpushedBedRef(weedClass: string): string {
   return `${unpushedBeds}${weedClass}`;
@@ -91,7 +90,7 @@ function readBedLog(log: string): { readonly commits: readonly string[]; readonl
 function bedStaysLocal(site: Site, tip: string, shared: string | undefined): string | undefined {
   const { commits, added } = readBedLog(
     git(
-      site.checkout,
+      site.path,
       [
         'log',
         '-p',
@@ -110,7 +109,7 @@ function bedStaysLocal(site: Site, tip: string, shared: string | undefined): str
       noLazyFetch,
     ),
   );
-  const owned = ownCommits(site.checkout, tip);
+  const owned = ownCommits(site.path, tip);
 
   if (owned === undefined) {
     return (
@@ -153,11 +152,13 @@ export interface MarkedBeds {
 
 export function planBeds(site: Site, leaving: readonly { readonly path: string }[]): BedPlan {
   // Stryker disable next-line ArrayDeclaration: equivalent, with no prefix git lists every ref, and only the refs under these three are read from the list
-  const tips = refsUnder(site.path, [bedBranches, fetchedBeds, unpushedBeds]);
+  const tips = refsUnder(site.path, [bedBranchRefs, fetchedBeds, unpushedBeds]);
   const candidates = [...tips].flatMap(([name, oid]) => {
-    const weedClass = name.slice(bedBranches.length);
+    const weedClass = name.slice(bedBranchRefs.length);
 
-    return name.startsWith(bedBranches) && tips.get(fetchedBedRef(weedClass)) !== oid ? [{ weedClass, tip: oid }] : [];
+    return name.startsWith(bedBranchRefs) && tips.get(fetchedBedRef(weedClass)) !== oid
+      ? [{ weedClass, tip: oid }]
+      : [];
   });
   const landed = [...tips].flatMap(([name, oid]) => {
     const weedClass = name.slice(unpushedBeds.length);
@@ -193,7 +194,7 @@ export function planBeds(site: Site, leaving: readonly { readonly path: string }
   });
   const pushing = judged.flatMap(({ weedClass, tip, why }) => (why === undefined ? [{ weedClass, tip }] : []));
   const diverged = judged.flatMap(({ weedClass, why }) =>
-    why === undefined ? [] : [`${weedClass}: tometo/${weedClass} ${why}`],
+    why === undefined ? [] : [`${weedClass}: ${bedBranch(weedClass)} ${why}`],
   );
 
   return { pushing, diverged, landed };

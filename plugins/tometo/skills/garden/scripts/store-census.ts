@@ -1,6 +1,7 @@
 // The census refs: the census the garden holds (refs/tometo/census), the census a run took and left pending
 // (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the garden keeps.
 import { z } from 'zod';
+import { localNamespace, sharedNamespace } from './garden-names.ts';
 import { isStampedTime, objectIdPattern } from './log-fields.ts';
 import { isRecord } from './log-guard.ts';
 import {
@@ -16,14 +17,14 @@ import {
 import { commitStream, lostToAnotherWriter } from './store-log.ts';
 import type { Located, LostToAnotherWriter, Site } from './store-log.ts';
 
-export const censusRef = 'refs/tometo/census';
+export const censusRef = `${sharedNamespace}census`;
 
 export function leaseOnFetchedCensus(fetched: string | undefined): string {
   return `--force-with-lease=${censusRef}:${fetched ?? ''}`;
 }
 
 export function pendingCensusRef(sha: string): string {
-  return `refs/tometo-local/pending/${sha}`;
+  return `${localNamespace}pending/${sha}`;
 }
 
 export interface Census {
@@ -117,8 +118,8 @@ function censusAt(site: Pick<Site, 'path'>, local: string | undefined): Census |
   return local === undefined ? undefined : readableCensus(site.path, local);
 }
 
-function covers(site: Pick<Site, 'checkout'>, held: Census | undefined, pendingSha: string): boolean {
-  return held !== undefined && isKnownAncestor(site.checkout, pendingSha, held.sha);
+function covers(site: Located, held: Census | undefined, pendingSha: string): boolean {
+  return held !== undefined && isKnownAncestor(site.path, pendingSha, held.sha);
 }
 
 function recordPendingCensus(site: Located, pendingSha: string): Recorded | LostToAnotherWriter {
@@ -137,7 +138,7 @@ function recordPendingCensus(site: Located, pendingSha: string): Recorded | Lost
 function localCensusIsNewer(site: Located, local: string | undefined, theirs: Census): boolean {
   const mine = censusAt(site, local);
 
-  return mine !== undefined && mine.sha !== theirs.sha && isKnownAncestor(site.checkout, theirs.sha, mine.sha);
+  return mine !== undefined && mine.sha !== theirs.sha && isKnownAncestor(site.path, theirs.sha, mine.sha);
 }
 
 export interface CensusTips {
@@ -204,7 +205,7 @@ export function finishPendingCensus(
   const deletes = [...refsUnder(site.path, [pendingPrefix])].filter(([name]) => {
     const sha = name.slice(pendingPrefix.length);
 
-    return sha === pendingSha || (recorded.sha !== undefined && isKnownAncestor(site.checkout, sha, recorded.sha));
+    return sha === pendingSha || (recorded.sha !== undefined && isKnownAncestor(site.path, sha, recorded.sha));
   });
 
   if (deletes.length > 0) {
@@ -226,7 +227,7 @@ export function localCensusOf(site: Located, ref: string): LocalCensus {
   }
 
   const holders = optionalGit(
-    site.checkout,
+    site.path,
     ['for-each-ref', '--count=1', '--format=%(refname)', `--contains=${sha}`, 'refs/remotes/origin/'],
     { readsOnly: true },
   );

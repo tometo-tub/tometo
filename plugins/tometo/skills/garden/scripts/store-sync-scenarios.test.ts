@@ -137,14 +137,14 @@ for (const scenario of scenarios) {
   test(`two sites that share one origin replay as one writer: ${scenario.name}`, (t) => {
     const { first, second } = sharedPair(t);
     const share = (): void => {
-      [first.dir, second.dir, first.dir].forEach((dir) => {
+      [first, second, first].forEach((dir) => {
         assert.equal(sync(openSite(dir), { attempts: 1 }).state, 'synced');
       });
     };
-    scenario.act({ a: first.dir, b: second.dir, share });
+    scenario.act({ a: first, b: second, share });
     const union = [
       ...new Map(
-        [first.dir, second.dir].flatMap((dir) => readLog(openSite(dir)).events).map((event) => [event.uuid, event]),
+        [first, second].flatMap((dir) => readLog(openSite(dir)).events).map((event) => [event.uuid, event]),
       ).values(),
     ];
 
@@ -152,8 +152,8 @@ for (const scenario of scenarios) {
 
     assert.deepEqual(
       [
-        status(readLog(openSite(first.dir)).events, scenario.weedOf),
-        status(readLog(openSite(second.dir)).events, scenario.weedOf),
+        status(readLog(openSite(first)).events, scenario.weedOf),
+        status(readLog(openSite(second)).events, scenario.weedOf),
         status(union, scenario.weedOf),
       ],
       [scenario.expected, scenario.expected, scenario.expected],

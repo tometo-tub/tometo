@@ -19,7 +19,6 @@ import { commit, git, init, repo, startedCommands, startedGits } from './test-re
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { bareRemote, planted, sharedPair, site } from './test-site.ts';
-import type { Planted } from './test-site.ts';
 import { cli } from './test-weeds.ts';
 
 function claimAnyType(dir: string): void {
@@ -28,20 +27,20 @@ function claimAnyType(dir: string): void {
   assert.deepEqual([added.status, claimed.status], [0, 0], added.stderr + claimed.stderr);
 }
 
-function claimed(t: TestContext): Planted {
-  const garden = planted(t);
-  claimAnyType(garden.dir);
+function claimed(t: TestContext): string {
+  const dir = planted(t);
+  claimAnyType(dir);
 
-  return garden;
+  return dir;
 }
 
 test('bed names what its sync left out, as open and sync do', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const remote = bareRemote(dir);
   claimAnyType(dir);
-  writePendingCensus({ path: garden, checkout: dir }, 'bad', '{"rev":"main"}\n');
-  git(garden, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
-  git(garden, ['update-ref', '-d', pendingCensusRef('bad')]);
+  writePendingCensus({ path: dir }, 'bad', '{"rev":"main"}\n');
+  git(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
+  git(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -49,7 +48,7 @@ test('bed names what its sync left out, as open and sync do', (t) => {
 });
 
 test('bed makes a worktree on tometo/<class> from the base as the repository has it now', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   const main = git(dir, ['rev-parse', 'main']);
 
@@ -58,7 +57,7 @@ test('bed makes a worktree on tometo/<class> from the base as the repository has
   assert.equal(result.status, 0, result.stderr);
   const reported = result.summary.get('bed');
   assert.ok(typeof reported === 'string');
-  const expected = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const expected = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   assert.equal(realpathSync.native(reported), realpathSync.native(expected));
   assert.equal(result.summary.get('branch'), 'tometo/any-type');
   assert.equal(result.summary.get('start'), main);
@@ -68,7 +67,7 @@ test('bed makes a worktree on tometo/<class> from the base as the repository has
 });
 
 test('bed with no shared bed makes the new bed at the base and starts no merge', (t) => {
-  const { dir } = claimed(t);
+  const dir = claimed(t);
   const started = startedCommands(t);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -81,10 +80,10 @@ test('bed with no shared bed makes the new bed at the base and starts no merge',
 });
 
 test('bed on an existing bed takes what the base gained since, keeps its work, and starts from the base', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/a.ts': 'export const a: number = 1;\n' });
   const gained = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 
@@ -99,10 +98,10 @@ test('bed on an existing bed takes what the base gained since, keeps its work, a
 });
 
 test('bed refuses a base that conflicts with the bed, names the bed, and leaves the bed as it was', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/a.ts': 'export const a: number = 1;\n' });
   commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
 
@@ -115,10 +114,10 @@ test('bed refuses a base that conflicts with the bed, names the bed, and leaves 
 });
 
 test('bed refuses a base that would overwrite uncommitted work in the bed, names the bed, and keeps the work', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   writeFileSync(join(bed, 'src', 'a.ts'), 'export const a: number = 1;\n');
   commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
 
@@ -130,10 +129,10 @@ test('bed refuses a base that would overwrite uncommitted work in the bed, names
 });
 
 test('bed whose merge git refuses over an untracked file names git reason, not a merge to finish by hand', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   writeFileSync(join(bed, 'src', 'b.ts'), 'export const b = 99;\n');
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 
@@ -148,10 +147,10 @@ test('bed whose merge git refuses over an untracked file names git reason, not a
 });
 
 test('bed leaves a merge someone started in the bed alone, and names the bed', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   commit(bed, { 'src/a.ts': 'export const a: number = 1;\n' });
   const gained = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   git(bed, ['merge', '--no-commit', '--no-ff', gained]);
@@ -164,10 +163,10 @@ test('bed leaves a merge someone started in the bed alone, and names the bed', (
 });
 
 test('bed on a bed whose folder is gone brings the folder back with the branch work', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   commit(bed, { 'src/kept.ts': 'export const kept = 1;\n' });
   rmSync(bed, { recursive: true, force: true });
 
@@ -179,26 +178,26 @@ test('bed on a bed whose folder is gone brings the folder back with the branch w
 });
 
 test("bed that brings a gone bed back keeps the user's own worktree whose folder is gone too", (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const usb = join(dirname(garden), 'on-a-usb-stick');
-  git(garden, ['worktree', 'add', '-q', '-b', 'mine', usb]);
+  const usb = join(dirname(dir), 'on-a-usb-stick');
+  git(dir, ['worktree', 'add', '-q', '-b', 'mine', usb]);
   rmSync(usb, { recursive: true, force: true });
-  rmSync(join(garden, '.claude', 'worktrees', 'tometo-any-type'), { recursive: true, force: true });
+  rmSync(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { recursive: true, force: true });
 
   const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
-  assert.match(git(garden, ['worktree', 'list', '--porcelain']), /^branch refs\/heads\/mine$/m);
+  assert.match(git(dir, ['worktree', 'list', '--porcelain']), /^branch refs\/heads\/mine$/m);
 });
 
 test('bed refuses a folder at the bed path that is no longer the worktree of its branch, and names it', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
-  git(garden, ['worktree', 'remove', '--force', bed]);
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
+  git(dir, ['worktree', 'remove', '--force', bed]);
   mkdirSync(bed);
 
   const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -208,11 +207,11 @@ test('bed refuses a folder at the bed path that is no longer the worktree of its
 });
 
 test('bed refuses a file at the path of an existing bed, and names it', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
-  git(garden, ['worktree', 'remove', '--force', bed]);
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
+  git(dir, ['worktree', 'remove', '--force', bed]);
   writeFileSync(bed, 'not a folder\n');
 
   const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -222,12 +221,12 @@ test('bed refuses a file at the path of an existing bed, and names it', (t) => {
 });
 
 test('bed refuses a link whose target is gone at the path of an existing bed, and names it', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const first = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
-  git(garden, ['worktree', 'remove', '--force', bed]);
-  symlinkSync(join(garden, 'gone'), bed, 'junction');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
+  git(dir, ['worktree', 'remove', '--force', bed]);
+  symlinkSync(join(dir, 'gone'), bed, 'junction');
 
   const again = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -236,21 +235,21 @@ test('bed refuses a link whose target is gone at the path of an existing bed, an
 });
 
 test('bed refuses a link at the bed path whose target is gone, before it makes the branch', (t) => {
-  const { dir, garden } = claimed(t);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const dir = claimed(t);
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   mkdirSync(dirname(bed), { recursive: true });
-  symlinkSync(join(garden, 'gone'), bed, 'junction');
+  symlinkSync(join(dir, 'gone'), bed, 'junction');
 
   const made = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(made.status, 2);
   assert.match(made.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
-  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed refuses a folder at the bed path before it makes the branch, and names the folder', (t) => {
-  const { dir, garden } = claimed(t);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const dir = claimed(t);
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   mkdirSync(bed, { recursive: true });
   writeFileSync(join(bed, 'notes.txt'), 'left here\n');
 
@@ -258,22 +257,22 @@ test('bed refuses a folder at the bed path before it makes the branch, and names
 
   assert.equal(made.status, 2);
   assert.match(made.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
-  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed refuses a class that is not a kebab-case class id and makes no bed', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   const result = site(dir, ['bed', '--class', 'nested/any-type', '--base', 'main']);
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /--class/);
-  assert.equal(existsSync(join(garden, '.claude', 'worktrees', 'tometo-nested')), false);
-  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(existsSync(join(dir, '.claude', 'worktrees', 'tometo-nested')), false);
+  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed in a repository with no user.name and user.email exits 1, names both, and makes no branch', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   git(dir, ['config', '--unset', 'user.name']);
   git(dir, ['config', '--unset', 'user.email']);
 
@@ -281,11 +280,11 @@ test('bed in a repository with no user.name and user.email exits 1, names both, 
 
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /user\.name and user\.email/);
-  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed refuses while only the committer would get an identity git makes up, and says why', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   git(dir, ['config', '--unset', 'user.name']);
   git(dir, ['config', '--unset', 'user.email']);
   const env = { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com' };
@@ -293,7 +292,7 @@ test('bed refuses while only the committer would get an identity git makes up, a
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main'], env);
 
   assert.deepEqual(
-    [result.status, result.stderr, git(garden, ['branch', '--list', 'tometo/*'])],
+    [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
     [
       1,
       'site: bed: set user.name and user.email first (git config user.email <address>): ' +
@@ -304,7 +303,7 @@ test('bed refuses while only the committer would get an identity git makes up, a
 });
 
 test('open and bed ask git about ignore rules, the exclude file and the identity with the hooks setting left alone', (t) => {
-  const { dir } = claimed(t);
+  const dir = claimed(t);
   writeFileSync(join(dir, '.git', 'info', 'exclude'), '');
   const started = startedGits(t);
 
@@ -342,7 +341,7 @@ test('bed before open says to run open first, before anything about the identity
 });
 
 test('bed with a base that names no commit exits 2 and names the base', (t) => {
-  const { dir } = claimed(t);
+  const dir = claimed(t);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'no-such-branch']);
 
@@ -354,7 +353,7 @@ test('bed with a base that names no commit exits 2 and names the base', (t) => {
 });
 
 test('bed for a class this clone holds no claim of exits 1, names weeds claim, and makes no branch or worktree', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -362,44 +361,44 @@ test('bed for a class this clone holds no claim of exits 1, names weeds claim, a
     [
       result.status,
       result.stderr,
-      git(garden, ['branch', '--list', 'tometo/*']),
-      existsSync(join(garden, '.claude', 'worktrees')),
+      git(dir, ['branch', '--list', 'tometo/*']),
+      existsSync(join(dir, '.claude', 'worktrees')),
     ],
     [1, 'site: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', '', false],
   );
 });
 
 test('bed for a class another writer holds exits 1 and names the holder', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const at = new Date();
   const until = new Date(at.getTime() + 60 * 60 * 1000).toISOString();
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const held = { op: 'claim', uuid, clock: 9, at: at.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
-  writeToLogByHand(garden, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until }));
+  writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until }));
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
-    [result.status, result.stderr, git(garden, ['branch', '--list', 'tometo/*'])],
+    [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
     [1, `site: bed: any-type is claimed by Bea until ${until}\n`, ''],
   );
 });
 
 test("bed after this site's claim expired exits 1 and makes no branch", (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, new Date('2026-01-01T00:00:00.000Z')).status, 0);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
-    [result.status, result.stderr, git(garden, ['branch', '--list', 'tometo/*'])],
+    [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
     [1, 'site: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', ''],
   );
 });
 
 test('bed whose pre-sync is offline exits 1, names the state, and makes no branch', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -409,17 +408,17 @@ test('bed whose pre-sync is offline exits 1, names the state, and makes no branc
     result.stderr,
     /^site: bed: cannot check the claim of any-type: offline \(fatal: '.*missing\.git' does not appear to be a git repository\)\n$/,
   );
-  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed right after a pre-sync that shared a claim made while the garden was local makes the bed', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
   const remote = bareRemote(dir);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(remote, ['rev-parse', logRef]), git(garden, ['rev-parse', logRef]));
+  assert.equal(git(remote, ['rev-parse', logRef]), git(dir, ['rev-parse', logRef]));
 });
 
 function sharedBed(
@@ -427,28 +426,27 @@ function sharedBed(
   files: Readonly<Record<string, string>>,
 ): {
   readonly dir: string;
-  readonly garden: string;
   readonly tip: string;
   readonly share: (more: Readonly<Record<string, string>>) => string;
 } {
   const { first, second, remote } = sharedPair(t);
-  git(first.dir, ['switch', '-q', '-c', 'tended']);
+  git(first, ['switch', '-q', '-c', 'tended']);
   const share = (more: Readonly<Record<string, string>>): string => {
-    const shared = commit(first.dir, more);
-    git(first.dir, ['push', '-q', '--force', remote, `${shared}:refs/tometo/beds/any-type`]);
+    const shared = commit(first, more);
+    git(first, ['push', '-q', '--force', remote, `${shared}:refs/tometo/beds/any-type`]);
 
     return shared;
   };
   const tip = share(files);
-  claimAnyType(second.dir);
+  claimAnyType(second);
 
-  return { ...second, tip, share };
+  return { dir: second, tip, share };
 }
 
 test('bed with a shared bed and no local branch starts from the shared bed commit and merges the base', (t) => {
-  const { dir, garden } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const { dir } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   const gained = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -460,20 +458,20 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
 });
 
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
-  const { dir, garden, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(join(garden, '.claude', 'worktrees', 'tometo-any-type'), ['rev-parse', 'HEAD']), later);
+  assert.equal(git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['rev-parse', 'HEAD']), later);
 });
 
 test('bed with a local bed and a shared bed that both moved merges the shared bed in', (t) => {
-  const { dir, garden, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/d.ts': 'export const d = 4;\n' });
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
 
@@ -487,9 +485,9 @@ test('bed with a local bed and a shared bed that both moved merges the shared be
 });
 
 test('bed whose shared bed conflicts with the local bed exits 2, names the bed, and leaves it as it was', (t) => {
-  const { dir, garden, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(site(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
-  const bed = join(garden, '.claude', 'worktrees', 'tometo-any-type');
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const work = commit(bed, { 'src/c.ts': 'export const c = 4;\n' });
   share({ 'src/c.ts': 'export const c = 3;\n' });
 
@@ -507,7 +505,7 @@ test('bed whose shared bed conflicts with the local bed exits 2, names the bed, 
 });
 
 test('bed whose shared bed conflicts with the base and no local branch exits 2 and leaves the branch at the shared bed', (t) => {
-  const { dir, garden, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -516,21 +514,21 @@ test('bed whose shared bed conflicts with the base and no local branch exits 2 a
   assert.match(result.stderr, /^site: main does not merge into .*worktrees[\\/]tometo-any-type cleanly/);
   assert.deepEqual(
     [
-      git(garden, ['rev-parse', 'tometo/any-type']),
-      git(join(garden, '.claude', 'worktrees', 'tometo-any-type'), ['status', '--porcelain']),
+      git(dir, ['rev-parse', 'tometo/any-type']),
+      git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['status', '--porcelain']),
     ],
     [tip, ''],
   );
 });
 
 test('bed needs no dependencies when the base has no package.json', (t) => {
-  const { dir, garden } = claimed(t);
+  const dir = claimed(t);
 
   const result = site(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.summary.get('deps'), 'none');
-  assert.throws(() => lstatSync(join(garden, '.claude', 'worktrees', 'tometo-any-type', 'node_modules')), {
+  assert.throws(() => lstatSync(join(dir, '.claude', 'worktrees', 'tometo-any-type', 'node_modules')), {
     code: 'ENOENT',
   });
 });
@@ -951,7 +949,7 @@ test('bed names npm install, not npm ci, for a bed without a lockfile', (t) => {
 });
 
 test('bed refuses a base that git would read as an option and runs nothing it names', (t) => {
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   const marker = join(dirname(dir), 'injected').replaceAll('\\', '/');
 
   const result = site(dir, ['bed', '--class', 'any-type', `--base=--upload-pack=touch '${marker}'`]);
@@ -959,5 +957,5 @@ test('bed refuses a base that git would read as an option and runs nothing it na
   assert.equal(existsSync(marker), false);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /upload-pack/);
-  assert.equal(git(garden, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
 });

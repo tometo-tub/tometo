@@ -46,7 +46,8 @@ import { append, logRef, plantWriter, readLog, requireSite, siteOf, startLog, wi
 import type { Located, Site } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
 import { seedLinesIn, seedLinesLeft } from './census.ts';
-import { bedsFolder, makeBed } from './site-bed.ts';
+import { makeBed } from './site-bed.ts';
+import { bedFolder, bedsFolder } from './garden-names.ts';
 import type { BedSummary } from './site-bed.ts';
 import { sync, syncTries } from './store-sync.ts';
 import type { ShareState, SyncResult } from './store-sync.ts';
@@ -101,7 +102,7 @@ function bedsHiddenBy(top: string): 'root-gitignore' | 'other' | 'none' {
   // -z keeps a source path unquoted; it needs --stdin.
   const result = runGit(top, ['check-ignore', '-z', '-v', '--no-index', '--stdin'], {
     readsOnly: true,
-    input: `${bedsFolder}/tometo-bed/\0`,
+    input: `${bedFolder('bed')}/\0`,
   });
 
   if (result.status === 1) {
@@ -132,7 +133,7 @@ function excludeBeds(top: string): string | undefined {
   return bedsHiddenBy(top) === 'none' ? bedsNotes.letBackIn : bedsNotes.gitOnly;
 }
 
-function baseFacts(top: string, site: string, base: string | undefined): BaseFacts {
+function baseFacts(top: string, base: string | undefined): BaseFacts {
   const originUrl = optionalGit(top, ['remote', 'get-url', 'origin'], { readsOnly: true });
   const targetOf = new Map(
     git(top, ['for-each-ref', '--format=%(refname)%00%(symref)', 'refs/heads', 'refs/remotes/origin'], {
@@ -150,7 +151,7 @@ function baseFacts(top: string, site: string, base: string | undefined): BaseFac
     originIsLocal: originUrl !== undefined && (originUrl.startsWith('file:') || existsSync(resolve(top, originUrl))),
     base,
     // Stryker disable ConditionalExpression: with --base the census goes unread; reading it costs one git process, which only git-processes.test.ts counts, in a child process mutation testing cannot see
-    censusRev: base === undefined ? readableCensus(site, censusRef)?.rev : undefined,
+    censusRev: base === undefined ? readableCensus(top, censusRef)?.rev : undefined,
     // Stryker restore ConditionalExpression
     originHead: originHeadTarget?.startsWith(originPrefix) ? originHeadTarget.slice(originPrefix.length) : undefined,
     branches: under('refs/heads/'),
@@ -179,8 +180,8 @@ interface SyncSummary {
   readonly conflicts: readonly string[] | undefined;
 }
 
-function checkedBase(top: string, site: string, requested: string | undefined): string {
-  const base = resolveBase(baseFacts(top, site, requested));
+function checkedBase(top: string, requested: string | undefined): string {
+  const base = resolveBase(baseFacts(top, requested));
 
   if (!shellSafeRef.test(base)) {
     throw new Error(`the base ${base} has characters a shell would expand; pass --base <branch>`);
@@ -193,12 +194,12 @@ function checkedBase(top: string, site: string, requested: string | undefined): 
   return base;
 }
 
-function openOrPlant(top: string, site: string, requested: string | undefined): Opened {
-  const base = checkedBase(top, site, requested);
+function openOrPlant(site: string, requested: string | undefined): Opened {
+  const base = checkedBase(site, requested);
   const created = refTip(site, logRef) === undefined;
 
   if (created) {
-    startLog({ path: site, checkout: top });
+    startLog({ path: site });
   }
 
   plantWriter(site);
@@ -353,8 +354,8 @@ function printSummary(io: Io, summary: OpenSummary | SyncSummary | BedSummary): 
 }
 
 function openCommand(io: Io, located: Located, requested: string | undefined, now: Date): OpenSummary {
-  const opened = openOrPlant(located.checkout, located.path, requested);
-  const bedsNote = excludeBeds(located.checkout);
+  const opened = openOrPlant(located.path, requested);
+  const bedsNote = excludeBeds(located.path);
 
   if (bedsNote !== undefined) {
     io.err(`site: ${bedsNote}\n`);
@@ -364,7 +365,7 @@ function openCommand(io: Io, located: Located, requested: string | undefined, no
   reportSync(io, shared);
   const seeded = replay(readLog(located).events, now).seeded;
   // Without --base, the base can come from the census this sync just fetched.
-  const base = requested === undefined ? checkedBase(located.checkout, located.path, undefined) : opened.base;
+  const base = requested === undefined ? checkedBase(located.path, undefined) : opened.base;
 
   return { ...opened, base, seeded, shared: shared.state, reason: printableReason(shared) };
 }
@@ -395,7 +396,7 @@ function guessesIdentity(top: string): boolean {
 function bedCommand(io: Io, located: Located, bedClass: string, base: string, now: Date): number {
   checkBed(located.path, bedClass, base);
 
-  if (guessesIdentity(located.checkout)) {
+  if (guessesIdentity(located.path)) {
     io.err(
       'site: bed: set user.name and user.email first (git config user.email <address>): ' +
         "git would make the bed's commits an identity from this machine's login and host name\n",
@@ -412,7 +413,7 @@ function bedCommand(io: Io, located: Located, bedClass: string, base: string, no
     return 1;
   }
 
-  return printSummary(io, makeBed(located.checkout, located.path, bedClass, base));
+  return printSummary(io, makeBed(located.path, bedClass, base));
 }
 
 export function run(argv: readonly string[], io: Io): number {

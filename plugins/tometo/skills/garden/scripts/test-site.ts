@@ -66,12 +66,8 @@ function plantTemplate(): string {
   return folder;
 }
 
-export interface Planted {
-  readonly dir: string;
-  readonly garden: string;
-}
-
-export function planted(t: TestContext): Planted {
+// The planted repository's folder, which holds its garden too.
+export function planted(t: TestContext): string {
   const folder = mkdtempSync(join(tmpdir(), 'garden-'));
   t.after(() => {
     rmSync(folder, { recursive: true, force: true });
@@ -87,7 +83,7 @@ export function planted(t: TestContext): Planted {
     text.replace(/^\twriter = .*$/m, () => `\twriter = ${randomUUID()}`),
   );
 
-  return { dir, garden: dir };
+  return dir;
 }
 
 // A bare remote with the template's main pushed to it, made once per test process: a local push starts several
@@ -158,18 +154,18 @@ export function remoteHook(remote: string, name: string, body: string): void {
 }
 
 export function sharedPair(t: TestContext): {
-  readonly first: Planted;
-  readonly second: Planted;
+  readonly first: string;
+  readonly second: string;
   readonly remote: string;
 } {
   const first = planted(t);
-  const remote = bareRemote(first.dir);
+  const remote = bareRemote(first);
   const second = planted(t);
 
   // first's main is the template's, so the remote's main is too, as a fetch would write it.
-  if (!addedTemplateOrigin(second.dir, remote)) {
-    git(second.dir, ['remote', 'add', 'origin', remote]);
-    git(second.dir, ['fetch', '-q', 'origin']);
+  if (!addedTemplateOrigin(second, remote)) {
+    git(second, ['remote', 'add', 'origin', remote]);
+    git(second, ['fetch', '-q', 'origin']);
   }
 
   return { first, second, remote };
@@ -177,7 +173,7 @@ export function sharedPair(t: TestContext): {
 
 export function writeCensusText(garden: string, text: string): void {
   // A census fixture by hand: its commit's identity is not under test, so it reads the site's config.
-  writePendingCensus({ path: garden, checkout: garden }, 'fixture', text);
+  writePendingCensus({ path: garden }, 'fixture', text);
   git(garden, ['update-ref', censusRef, pendingCensusRef('fixture')]);
   git(garden, ['update-ref', '-d', pendingCensusRef('fixture')]);
 }

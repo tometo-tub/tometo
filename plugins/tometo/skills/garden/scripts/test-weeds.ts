@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
+import { bedBranch, bedFolder } from './garden-names.ts';
 import { weedId } from './log.ts';
 import { openSite } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { capturingIo, commit, git, now, scriptRun } from './test-repo.ts';
 import type { ScriptRun } from './test-repo.ts';
 import { censusText, planted, writeCensus, writeCensusText } from './test-site.ts';
-import type { Planted } from './test-site.ts';
 import { run } from './weeds.ts';
 import type { SyncSeams } from './weeds.ts';
 
@@ -48,8 +48,8 @@ export function eslintConfig(files: string, rules: string): string {
 
 // A garden whose census lists `any-type` hits in src/a.ts, so `[any-type] src/a.ts` is a line of its seed list.
 export function seedListed(t: TestContext): string {
-  const { dir, garden } = planted(t);
-  writeCensusText(garden, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
 
   return dir;
 }
@@ -65,8 +65,8 @@ export function readToken(dir: string, weedClass: string, census: readonly strin
 
 // A bed made by hand: a worktree of the repository on tometo/<class> at its main.
 export function bedFromMain(garden: string, weedClass: string): string {
-  const bed = join(garden, '.claude', 'worktrees', `tometo-${weedClass}`);
-  git(garden, ['worktree', 'add', '-q', '-b', `tometo/${weedClass}`, bed, 'main']);
+  const bed = join(garden, bedFolder(weedClass));
+  git(garden, ['worktree', 'add', '-q', '-b', bedBranch(weedClass), bed, 'main']);
 
   return bed;
 }
@@ -83,21 +83,21 @@ export function tendedBed(
   check: Readonly<Record<string, string>>,
   checks: readonly string[] = [Object.keys(check)[0] ?? ''],
   before: Readonly<Record<string, string>> = {},
-): Planted & { readonly bed: string; readonly tip: string } {
+): { readonly dir: string; readonly bed: string; readonly tip: string } {
   const checkFlags = checks.flatMap((path) => ['--check', path]);
-  const { dir, garden } = planted(t);
+  const dir = planted(t);
   commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**']", '{}'), ...before });
-  const bed = bedFromMain(garden, 'any-type');
+  const bed = bedFromMain(dir, 'any-type');
   const tip = commit(bed, check);
   const base = commit(dir, { 'src/b.ts': 'export const b = 1;\n' });
   const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'commit:aaa1111']);
   assert.equal(added.status, 0, added.stderr);
-  writeCensus(garden, base);
+  writeCensus(dir, base);
   assert.equal(cli(dir, ['claim', '--class', 'any-type']).status, 0);
   const closed = cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, ...checkFlags]);
   assert.equal(closed.status, 0, closed.stderr);
 
-  return { dir, garden, bed, tip };
+  return { dir, bed, tip };
 }
 
 export function editCheckByHand(garden: string, check: string): void {

@@ -11,11 +11,11 @@ import { weedId } from './log.ts';
 
 test('a check whose file the base deleted after the bed landed is not on the base', (t) => {
   const check = { 'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n" };
-  const { dir, garden, tip } = tendedBed(t, check);
+  const { dir, tip } = tendedBed(t, check);
   commit(dir, check);
   git(dir, ['rm', '-q', 'eslint.config.mjs']);
   git(dir, ['commit', '-q', '-m', 'x']);
-  writeCensus(garden, git(dir, ['rev-parse', 'HEAD']));
+  writeCensus(dir, git(dir, ['rev-parse', 'HEAD']));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
 
@@ -26,10 +26,10 @@ test('a check whose file the base deleted after the bed landed is not on the bas
 });
 
 test('a user who colours every git diff still sees an unlanded check as not on the base', (t) => {
-  const { dir, garden, tip } = tendedBed(t, {
+  const { dir, tip } = tendedBed(t, {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"),
   });
-  writeCensus(garden, commit(dir, { 'eslint.config.mjs': eslintConfig("['lib/**']", '{}') }));
+  writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['lib/**']", '{}') }));
 
   const back = cli(
     dir,
@@ -47,14 +47,14 @@ test('a user whose diffs carry no a/ and b/ prefixes still sees a bed squash-lan
   const second = {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error', 'no-unsafe-cast': 'error' }"),
   };
-  const { dir, garden, bed } = tendedBed(t, {
+  const { dir, bed } = tendedBed(t, {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"),
   });
   const tip = commit(bed, second);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
   cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
-  writeCensus(garden, commit(dir, second));
+  writeCensus(dir, commit(dir, second));
 
   const back = cli(
     dir,
@@ -109,7 +109,7 @@ test('a check the bed took from an unrelated history it merged is not on the bas
 });
 
 test('a check the bed and the base both took from the same older unrelated history is on the base', (t) => {
-  const { dir, garden, bed } = tendedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' }, ['eslint.config.mjs']);
+  const { dir, bed } = tendedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' }, ['eslint.config.mjs']);
   const other = repo(t);
   writeFileSync(join(other, 'eslint.config.mjs'), eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"));
   git(other, ['add', '-A']);
@@ -124,7 +124,7 @@ test('a check the bed and the base both took from the same older unrelated histo
     git(checkout, ['merge', '-q', '--allow-unrelated-histories', '-X', 'theirs', '-m', 'x', 'FETCH_HEAD']);
   }
   const tip = git(bed, ['rev-parse', 'HEAD']);
-  writeCensus(garden, git(dir, ['rev-parse', 'HEAD']));
+  writeCensus(dir, git(dir, ['rev-parse', 'HEAD']));
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
   cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
@@ -138,8 +138,8 @@ test('a check the bed and the base both took from the same older unrelated histo
 });
 
 test('a new check file the base created with content of its own is on the base', (t) => {
-  const { dir, garden, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
-  writeCensus(garden, commit(dir, { 'checks/any-type.test.mjs': 'export const other = 1;\n' }));
+  const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
+  writeCensus(dir, commit(dir, { 'checks/any-type.test.mjs': 'export const other = 1;\n' }));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
 
@@ -167,14 +167,14 @@ test('a check the bed changed and then changed back is on the base', (t) => {
 });
 
 test('a check the bed changed and then changed back is on the base, though the base has changed it since', (t) => {
-  const { dir, garden, bed } = tendedBed(t, {
+  const { dir, bed } = tendedBed(t, {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"),
   });
   const tip = commit(bed, { 'eslint.config.mjs': eslintConfig("['src/**']", '{}') });
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
   cli(dir, ['claim', '--class', 'any-type']);
   cli(dir, ['close-class', '--class', 'any-type', '--tended', `bed/any-type@${tip}`, '--check', 'eslint.config.mjs']);
-  writeCensus(garden, commit(dir, { 'eslint.config.mjs': eslintConfig("['lib/**']", '{}') }));
+  writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['lib/**']", '{}') }));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'commit:ddd4444']);
 
@@ -186,10 +186,10 @@ test('a check the bed changed and then changed back is on the base, though the b
 
 test('a check the base changed in another way than the bed did is not on the base', (t) => {
   // These two changes have patch ids that start with the same character.
-  const { dir, garden, tip } = tendedBed(t, {
+  const { dir, tip } = tendedBed(t, {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'curly': 'error' }"),
   });
-  writeCensus(garden, commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-debugger': 'error' }") }));
+  writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-debugger': 'error' }") }));
 
   const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
 
