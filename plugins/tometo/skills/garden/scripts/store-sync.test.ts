@@ -916,7 +916,7 @@ test('a sync turns the hooks and signing off for the gits that write, and for no
       ['fast-import', 'fetch', 'push', 'update-ref'],
       [
         ...['cat-file', 'config', 'diff-tree', 'for-each-ref', 'log', 'ls-tree', 'merge-base', 'reflog', 'remote'],
-        ...['rev-list', 'rev-parse', 'worktree'],
+        ...['rev-list', 'rev-parse'],
       ],
     ],
   );

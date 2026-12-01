@@ -138,6 +138,14 @@ test("a commit only the HEAD reflog of a locked user's worktree whose folder is 
   assert.deepEqual(ownCommits(dir, tip), []);
 });
 
+test("a worktree record without a HEAD is passed over, and the bed's HEAD still holds none of its own commits", (t) => {
+  const { dir, tip } = bedRepo(t);
+  git(dir, ['worktree', 'add', '-q', '--detach', join(dir, '..', 'broken'), 'main']);
+  rmSync(join(dir, '.git', 'worktrees', 'broken', 'HEAD'));
+
+  assert.deepEqual(ownCommits(dir, tip), [tip]);
+});
+
 test('a checkout with more reflogs than a command line holds still tells the bed its own commits', (t) => {
   const { dir, tip } = bedRepo(t);
   const refs = Array.from({ length: 400 }, (_, index) => `refs/remotes/other/${'b'.repeat(80)}-${String(index)}`);

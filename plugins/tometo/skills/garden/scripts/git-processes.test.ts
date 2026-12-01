@@ -181,7 +181,7 @@ startCounts('claim of a class with an origin and no race', { spawn: 24, reader: 
   return gitStarts(t, (env) => cliProcess(dir, ['claim', '--class', 'any-type'], env).status, strategy);
 });
 
-startCounts('close-class --tended with an origin and no shared bed', { spawn: 37, reader: 23 }, (t, strategy) => {
+startCounts('close-class --tended with an origin and no shared bed', { spawn: 36, reader: 22 }, (t, strategy) => {
   const { dir, garden } = planted(t);
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
