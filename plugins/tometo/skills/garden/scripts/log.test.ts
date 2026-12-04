@@ -1155,6 +1155,12 @@ test('a tend close event file that names no bed of its own class is skipped', ()
   assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'tend close names no tometo/<class>@<commit>');
 });
 
+test('a tend close event file naming its bed in the old bed/<class>@<commit> form is skipped', () => {
+  const event = { ...tend(uuid, 4, [weed]), by: 'bed/any-type@1a2b3c4' };
+
+  assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'tend close names no tometo/<class>@<commit>');
+});
+
 test('a tend close event file whose by holds a bed inside other text is skipped', () => {
   const parse = (by: string): GardenEvent | string =>
     parseEvent(eventPath(uuid), JSON.stringify({ ...tend(uuid, 4, [weed]), by }));
