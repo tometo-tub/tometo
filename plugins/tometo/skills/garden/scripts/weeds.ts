@@ -88,6 +88,7 @@
 // failure: no garden, a damaged or newer log, a log that kept moving, or a git error.
 import { posix } from 'node:path';
 import { parseArgs } from 'node:util';
+import { bedBy } from './garden-names.ts';
 import {
   bedCommit,
   checkSeparator,
@@ -292,7 +293,7 @@ export function parseCloseFlags(command: 'close' | 'close-class', flags: CloseFl
         by,
         check: plainPaths(check),
       }
-    : `--tended must be tometo/${target}@<commit>, got ${by}`;
+    : `--tended must be ${bedBy(target, '<commit>')}, got ${by}`;
 }
 
 const labelText: Readonly<Record<BaseLabel, string>> = {

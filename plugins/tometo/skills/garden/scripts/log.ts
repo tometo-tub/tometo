@@ -3,6 +3,7 @@
 // events arrive in. No I/O here: the store reads and writes the events.
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { bedBy } from './garden-names.ts';
 import {
   bedPattern,
   classPattern,
@@ -572,7 +573,7 @@ const closeSchema = z
           .refine(({ check }) => hasText(check), 'check is blank')
           .refine(
             (close) => bedPattern.exec(close.by)?.[1] === close.class,
-            'tend close names no tometo/<class>@<commit>',
+            `tend close names no ${bedBy('<class>', '<commit>')}`,
           ),
         z.object({ ...closeFields, kind: z.enum(['one-off', 'kept']), check: z.null(malformedClose) }),
       ],

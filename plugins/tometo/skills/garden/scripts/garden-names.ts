@@ -20,6 +20,11 @@ export function bedBranch(bedClass: string): string {
   return `${bedBranchPrefix}${bedClass}`;
 }
 
+/** How a tended close names its bed: the class's bed branch at a commit. */
+export function bedBy(bedClass: string, commit: string): string {
+  return `${bedBranch(bedClass)}@${commit}`;
+}
+
 /** The folder of the beds, where Claude Code keeps its own worktrees, relative to the main checkout. */
 export const bedsFolder = '.claude/worktrees';
 
