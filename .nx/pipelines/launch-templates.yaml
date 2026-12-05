@@ -1,0 +1,23 @@
+launch-templates:
+  # Large (4 vCPU), as a GitHub-hosted Linux runner: ESLint runs out of heap on medium machines (2 vCPU).
+  tometo-linux-large:
+    resource-class: docker_linux_amd64/large
+    image: ubuntu24.04-node24.22-v2
+    env:
+      # A full clone: tools/hygiene.test.ts reads every commit's identity.
+      GIT_CHECKOUT_DEPTH: '0'
+    init-steps:
+      - name: Checkout
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/checkout/main.yaml # v6.1.1
+      - name: Restore node_modules
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/cache/main.yaml # v6.1.1
+        inputs:
+          key: 'package-lock.json|plugins/tometo/package-lock.json'
+          paths: 'node_modules'
+          base-branch: 'main'
+      # npm ci at the root also installs the plugin's own packages (the root postinstall script).
+      - name: Install node_modules
+        uses: nrwl/nx-cloud-workflows/5655c2bc5ccb62a86fdb036daa9db961720e1bc9/workflow-steps/install-node-modules/main.yaml # v6.1.1
+        inputs:
+          # The step adds --legacy-peer-deps to npm ci unless this is 'false'.
+          npm_legacy_install: 'false'
