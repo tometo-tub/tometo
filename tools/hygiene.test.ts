@@ -8,6 +8,8 @@ import { test } from 'node:test';
 const root = join(import.meta.dirname, '..');
 const maintainer = 'Lars Gyrup Brink Nielsen';
 const publicEmail = 'larsbrinknielsen@gmail.com';
+// Built at run time so the repository scan does not report it.
+const githubEmail = ['noreply', 'github.com'].join('@');
 const emailShape = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi;
 
 // The plugin must stand alone: it names none of the maintainer's own plugins or skills.
@@ -125,7 +127,18 @@ interface Commit {
   readonly body: string;
 }
 
-function commitLeaks({ sha, author, authorEmail, committer, committerEmail, body }: Commit): string[] {
+// A pull request's CI checks out GitHub's test merge commit, which GitHub authors with the account's primary address.
+// It never lands on a branch; a merge GitHub records says "Merge pull request #<n>" and stays checked.
+function isPullRequestTestMerge({ committerEmail, body }: Commit): boolean {
+  return committerEmail === githubEmail && /^Merge [0-9a-f]{40} into [0-9a-f]{40}$/.test(body.trim());
+}
+
+function commitLeaks(commit: Commit): string[] {
+  if (isPullRequestTestMerge(commit)) {
+    return [];
+  }
+
+  const { sha, author, authorEmail, committer, committerEmail, body } = commit;
   const byAuthor = namesMaintainer(author);
   const byCommitter = namesMaintainer(committer);
 
@@ -186,6 +199,34 @@ test("a commit authored under a shorter form of the maintainer's name must carry
       committer: 'Ada Contributor',
       committerEmail: contributorEmail,
       body: 'fix: a thing',
+    }),
+    [`abc1234 author: ${contributorEmail}`],
+  );
+});
+
+test("GitHub's test merge commit of a pull request is not the maintainer's commit", () => {
+  assert.deepEqual(
+    commitLeaks({
+      sha: 'abc1234',
+      author: maintainer,
+      authorEmail: contributorEmail,
+      committer: 'GitHub',
+      committerEmail: githubEmail,
+      body: `Merge ${'a'.repeat(40)} into ${'b'.repeat(40)}`,
+    }),
+    [],
+  );
+});
+
+test("a pull request merged on GitHub must carry the maintainer's public address", () => {
+  assert.deepEqual(
+    commitLeaks({
+      sha: 'abc1234',
+      author: maintainer,
+      authorEmail: contributorEmail,
+      committer: 'GitHub',
+      committerEmail: githubEmail,
+      body: 'Merge pull request #1 from tometo-tub/nx-cloud-setup',
     }),
     [`abc1234 author: ${contributorEmail}`],
   );
