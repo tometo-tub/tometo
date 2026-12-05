@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # nx.json names an Nx Cloud workspace; these checks run without it, apart from Nx Cloud CI.
+  NX_NO_CLOUD: 'true'
+
 jobs:
   check:
     # The tests start thousands of git processes, which cost 40-100 ms each on Windows: the suite took 13 minutes there
