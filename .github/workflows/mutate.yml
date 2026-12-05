@@ -45,6 +45,8 @@ concurrency:
 env:
   # The per-test Stryker runner and its mutators, from the public lz-node-test repository at a fixed commit.
   LZ_NODE_TEST_SHA: a78a56c819b78edd21ba935523074512d99c4307
+  # nx.json names an Nx Cloud workspace; these checks run without it, apart from Nx Cloud CI.
+  NX_NO_CLOUD: 'true'
 
 jobs:
   plan:

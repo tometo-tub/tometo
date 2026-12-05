@@ -30,5 +30,6 @@
       ]
     },
     "typecheck": { "inputs": ["default", "^default", { "externalDependencies": ["typescript", "@types/node"] }] }
-  }
+  },
+  "nxCloudId": "6b1365803f27cbda5d26daa4"
 }

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://cloud.nx.app/nx-cloud/static/schemas/workflow.schema.json
+# Runs beside the GitHub Actions workflows, which also run Windows, the Node.js floor (check.yml) and the sharded
+# mutation tests (mutate.yml).
+name: CI
+
+on:
+  pull-requests:
+    event: PR
+    branches: [main]
+  main-pushes:
+    event: PUSH
+    branches: [main]
+
+# In a file of their own, which `npx nx-cloud validate --workflow-file=./.nx/pipelines/launch-templates.yaml` checks.
+launch-templates: .nx/pipelines/launch-templates.yaml
+
+jobs:
+  main:
+    runs-on: tometo-linux-large
+    timeout-minutes: 60
+    steps:
+      - name: Check formatting
+        run: npx prettier --check .
+      # Every project, not only the affected ones: the tools tests read root files (the workflows, every commit) that no
+      # project's inputs name.
+      - name: Targets of npm run check
+        if: always()
+        run: npx nx run-many -t lint typecheck test lockfile

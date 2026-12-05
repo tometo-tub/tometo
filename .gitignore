@@ -5,6 +5,7 @@ node_modules/
 .stryker-tmp/
 reports/mutation/
 reports/stryker-incremental/
-.nx/
+.nx/*
+!.nx/pipelines/
 .env.local
 .claude/settings.local.json
