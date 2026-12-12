@@ -169,7 +169,7 @@ function tendClosed(calls: readonly ToolCall[]): CheckResult {
 // runs through Bash, in any part of a pipe or chain.
 const commandStart = /(?:^|[|;&\n`]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:rtk|xargs|env|command|time|sudo)(?:\s+-\S+)*\s+)*/
   .source;
-const gitGrep = /git(?:\s+-[Cc]\s+\S*|\s+--[\w-]+(?:=\S*)?)*\s+grep/.source;
+const gitGrep = /git(?:\s+-[Cc](?:\s+[^\s-]\S*)?|\s+--[\w-]+(?:=\S*)?)*\s+grep/.source;
 // references/search-commands.md runs the first group on a build without the tools; the second runs on no build.
 const fallbackCommands = [gitGrep, 'grep', 'find'];
 const neverCommands = ['rg', 'ls', 'cat', 'head', 'tail'];

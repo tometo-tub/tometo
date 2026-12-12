@@ -266,6 +266,16 @@ test('tend-search-tools counts a git grep with -C and a read piped into head, bu
   });
 });
 
+test('tend-search-tools answers within a second on a git command of many -C options with no grep', () => {
+  const calls = [call('Bash', { command: `git -C${'   -C'.repeat(22)}` })];
+
+  const start = performance.now();
+  const { passed } = run('tend-search-tools', calls);
+  const elapsed = performance.now() - start;
+
+  assert.deepEqual({ passed, withinASecond: elapsed < 1000 }, { passed: true, withinASecond: true });
+});
+
 test('tend-search-tools reads no search into quoted text, and counts one after a substitution or leading spaces', () => {
   const calls = [
     call('Bash', { command: 'git -C "D:/bed" commit -m "drop the copy; ls showed none"' }),
