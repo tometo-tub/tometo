@@ -60,6 +60,18 @@ test('writeBenchmark writes benchmark.json, benchmark.md and summary.md, configu
   );
 });
 
+test('writeBenchmark refuses an eval folder where judge 2 read some runs and not others, naming the runs it left out', () => {
+  const iteration = iterationWith([
+    { config: 'old_skill', passed: 1 },
+    { config: 'new_skill', passed: 1 },
+  ]);
+  writeFileSync(join(iteration, 'eval-tend-opus', 'new_skill', 'run-2', 'llm-grades-2.json'), '[]');
+
+  assert.throws(() => {
+    writeBenchmark(iteration, 'tometo', 't');
+  }, /judge 2 read some runs of eval-tend-opus but not old_skill\/run-1/);
+});
+
 test('benchmarkMarkdown tables the two configurations and their delta', () => {
   const result = benchmark(
     [

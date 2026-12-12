@@ -108,7 +108,8 @@ Done when no `grading.json` holds a `needs_review` entry.
 ## 4. Benchmark and analyse
 
 1. `node tools/evals/eval-benchmark.ts <iteration dir> tometo` writes `benchmark.json`, `benchmark.md` and
-   `summary.md` (Pass@k and Pass^k per case, model and configuration).
+   `summary.md` (Pass@k and Pass^k per case, model and configuration). It refuses an eval folder where judge 2 read
+   some runs and not others (a rerun drops the verdicts of its earlier attempt); blind the runs it names for judge 2.
 2. One analyst agent (Opus at medium effort), briefed from [references/analyst.md](references/analyst.md), writes
    `analysis.md`.
 

@@ -4,7 +4,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
-import { parseGrading, parseTiming, type Grading, type Timing } from './eval-grade.ts';
+import { judgeFiles, parseGrading, parseTiming, type Grading, type Timing } from './eval-grade.ts';
 import { evalFolderOf, gradedRuns, readIteration, readJson } from './eval-layout.ts';
 import { summaryTable } from './eval-summary.ts';
 
@@ -140,7 +140,21 @@ export function writeBenchmark(iteration: string, skillName: string, timestamp: 
     );
   }
 
-  const runs = gradedRuns(iteration).map(({ evalName, config, run, runDir }) => ({
+  const folders = gradedRuns(iteration);
+
+  // Judge 2 reads every run of a model and case or none of them (the skill's step 3).
+  for (const evalName of new Set(folders.map((folder) => folder.evalName))) {
+    const inEval = folders.filter((folder) => folder.evalName === evalName);
+    const unread = inEval.filter(({ runDir }) => !existsSync(join(runDir, judgeFiles[1])));
+
+    if (unread.length > 0 && unread.length < inEval.length) {
+      const names = unread.map(({ config, run }) => `${config}/run-${String(run)}`).join(', ');
+
+      throw new Error(`judge 2 read some runs of ${evalName} but not ${names}; blind those for judge 2`);
+    }
+  }
+
+  const runs = folders.map(({ evalName, config, run, runDir }) => ({
     evalName,
     evalId: evalId(evalFolderOf(runDir)),
     config,
