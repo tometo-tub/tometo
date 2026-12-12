@@ -3,8 +3,8 @@ name: mutate
 # Mutation testing runs here, not on a shared development machine: a Stryker run starts many Node.js processes for
 # minutes on end. A push to main or a pull request mutates the groups its change reaches; a manual run mutates every
 # group of a ref, or the one a project and group name:
-#   gh workflow run mutate.yml -f ref=<branch, tag or commit> [-f project=<tometo|tools>] [-f mutate=<group>] \
-#     [-f full=true]
+#   gh workflow run mutate.yml -f ref=<branch, tag or a commit on one> [-f project=<tometo|tools>] \
+#     [-f mutate=<group>] [-f full=true]
 # tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job.
 on:
   push:
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: The branch, tag or commit to mutate
+        description: The branch or tag to mutate, or a commit on one of them
         required: true
         default: main
       project:
@@ -65,6 +65,15 @@ jobs:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
           persist-credentials: false
+      # A manual run writes to the dispatching branch's cache scope (main's by default), so it runs only code a writer
+      # pushed: a commit on a branch or tag of this repository. A fork's pull request head (refs/pull/<n>/head) is
+      # neither; checkout stores it outside refs/remotes/origin.
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [ -z "$(git for-each-ref --contains HEAD --count 1 refs/remotes/origin refs/tags)" ]; then
+            echo "::error::$(git rev-parse HEAD) is on no branch or tag of this repository; push it to a branch first"
+            exit 1
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
