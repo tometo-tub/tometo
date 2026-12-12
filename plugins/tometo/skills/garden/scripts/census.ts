@@ -319,6 +319,13 @@ interface Definition {
   readonly path: string;
 }
 
+/** The function a source line defines at the start of the line, as the census counts definitions; none otherwise. */
+export function definedName(line: string): string | undefined {
+  const match = definition.exec(line.replace(/^﻿/, ''));
+
+  return match?.[1] ?? match?.[2];
+}
+
 async function definitionsAt(revision: Revision, exclude: readonly string[]): Promise<readonly Definition[]> {
   const specs = pathspecs(sourceGlobs, [...exclude, '**/*.spec.*', '**/*.test.*', '**/*.d.ts', dotDirectories]);
   const hits = await revision.grep(definitionPrefilter, specs, 'definitions');
@@ -326,8 +333,7 @@ async function definitionsAt(revision: Revision, exclude: readonly string[]): Pr
   return hits.flatMap((hit) => {
     const parts = splitHit(hit);
     // Stryker disable next-line StringLiteral: every hit has the path:line: text shape, and neither default is a definition
-    const match = definition.exec(parts?.text ?? '');
-    const name = match?.[1] ?? match?.[2];
+    const name = definedName(parts?.text ?? '');
 
     return parts === null || name === undefined ? [] : [{ name, path: parts.path }];
   });

@@ -49,7 +49,9 @@
 //     which joins them in the close's check field (else exit 2).
 //     --baselined names the weeds whose copies stay in the check's baseline: the close leaves them open. It exits 1
 //     with `<id> is in no baseline: no --check file at <bed> names <path>` when no --check file at the tended commit
-//     holds the text of such a weed's path, `<id> is no open weed of <class>`, or `every open weed of <class> is
+//     holds the text of such a weed's path, `<id> has no copy at <bed>: <path> no longer defines <names>` when a
+//     duplicate-function weed's file at the tended commit defines none of its names (the census's duplicate names in
+//     that file, or the one its line defines), `<id> is no open weed of <class>`, or `every open weed of <class> is
 //     baselined; the check holds none of them`, and closes nothing. Both sync with origin before they plan and after they append, then print
 //     `<closed|kept> <n>; <share state>`; the last sync's reason and notes (a bed origin did not take, a census it
 //     left out or kept local, a claim it gave back), as garden.ts words them, go to stderr. close-class acts only when
@@ -90,7 +92,6 @@ import { posix } from 'node:path';
 import { parseArgs } from 'node:util';
 import { bedBy } from './garden-names.ts';
 import {
-  bedCommit,
   checkSeparator,
   claimableGroups,
   groupWeeds,
@@ -120,7 +121,6 @@ import type {
   ClaimPlan,
   CloseOutcome,
   CloseRequest,
-  Garden,
   GardenEvent,
   Group,
   OpenWeed,
@@ -131,9 +131,11 @@ import type { Io } from './cli.ts';
 import { claimedByLine, claimRefusalLine } from './weeds-claim.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
-import { catFileBatch, configValue } from './store-git.ts';
+import { configValue } from './store-git.ts';
 import { append, openClone, readLog } from './store-log.ts';
-import { censusIn, offSeedList, seedLinesIn, seedLinesLeft, seedLinesOf, seedPath } from './census.ts';
+import { baselineRefusal, checksAtBed } from './weeds-baselined.ts';
+import type { BaselineRefusal } from './weeds-baselined.ts';
+import { censusIn, offSeedList, seedLinesIn, seedLinesLeft, seedLinesOf } from './census.ts';
 import type { SeedLine } from './census.ts';
 import { declineRefusal, declineUsageProblem, noSeedLine, seedLinesRead } from './weeds-decline.ts';
 import type { Decline } from './weeds-decline.ts';
@@ -625,36 +627,6 @@ function reportSyncNotes(io: Io, command: string, result: SyncResult): void {
   });
 }
 
-/** The close's check files as the tended bed commit holds them: the first it does not hold, else their texts. */
-function checksAtBed(clone: Clone, by: string, checks: readonly string[]): string | readonly string[] {
-  const commit = bedCommit(by);
-  const objects = catFileBatch(clone.path, checks, (path) => `${commit}:${path}`);
-  // Stryker disable next-line ArrayDeclaration: the texts are returned only when every check file is a blob
-  const texts = objects.flatMap(([, object]) => (object.kind === 'blob' ? [object.text] : []));
-
-  return objects.find(([, object]) => object.kind !== 'blob')?.[0] ?? texts;
-}
-
-/** A `--baselined` open weed whose file no check text names: no baseline holds it, so the close records nothing. */
-type Unheld = {
-  readonly said: 'in no baseline';
-  readonly id: string;
-  readonly path: string;
-  readonly drafts: readonly [];
-};
-
-/** The first `--baselined` open weed of the class whose file no check text names. */
-function baselinedInNoCheck(
-  garden: Garden,
-  target: { readonly class: string; readonly baselined?: readonly string[] },
-  texts: readonly string[],
-): Unheld | undefined {
-  return garden.open
-    .filter((weed) => weed.class === target.class && target.baselined?.includes(weed.id) === true)
-    .map((weed) => ({ said: 'in no baseline', id: weed.id, path: seedPath(weed.where), drafts: [] }) as const)
-    .find(({ path }) => !texts.some((text) => text.includes(path)));
-}
-
 function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date, seams: SyncSeams): number {
   const request = parseCloseFlags(command, flags);
 
@@ -688,23 +660,21 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
 
   const outcome = append(
     clone,
-    (replica): CloseOutcome | Unheld => {
+    (replica): CloseOutcome | BaselineRefusal => {
       const events = eventsReportingSkipped(io, replica);
-      const unheld =
+      const refusal =
         'class' in request.target && checks !== undefined
-          ? baselinedInNoCheck(replay(events, now), request.target, checks)
+          ? baselineRefusal(clone, request.by, replay(events, now), request.target, checks)
           : undefined;
 
-      return unheld ?? planClose(events, request, clone.writer, now);
+      return refusal ?? planClose(events, request, clone.writer, now);
     },
     now,
   );
 
   switch (outcome.said) {
-    case 'in no baseline': {
-      io.err(
-        `weeds ${command}: ${outcome.id} is in no baseline: no --check file at ${request.by} names ${outcome.path}\n`,
-      );
+    case 'refused': {
+      io.err(`weeds ${command}: ${outcome.line}\n`);
 
       return 1;
     }

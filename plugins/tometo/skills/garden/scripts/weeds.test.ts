@@ -1040,6 +1040,125 @@ test('a tended close-class refuses a --baselined weed whose file no --check file
   );
 });
 
+interface BaselinedClose {
+  readonly weedClass?: string;
+  readonly duplicates?: Readonly<Record<string, readonly string[]>>;
+  readonly base: Readonly<Record<string, string>>;
+  readonly bed: Readonly<Record<string, string>>;
+  // The weed `src/a.ts:1` is held; this one is baselined.
+  readonly baselined: string;
+}
+
+// A tended close of src/a.ts:1 and the baselined weed, with a census of `duplicates` taken at the base.
+function baselinedClose(t: TestContext, setup: BaselinedClose) {
+  const { weedClass = 'duplicate-function', duplicates = { later: ['src/a.ts', 'src/b.ts'] } } = setup;
+  const dir = checkout(t);
+  const base = commit(dir, setup.base);
+  writeCensusText(dir, censusText(base, { duplicates }));
+
+  for (const where of ['src/a.ts:1', setup.baselined]) {
+    cli(dir, ['add', '--class', weedClass, '--where', where, '--source', 'census:duplicate']);
+  }
+
+  const id = weedId(weedClass, setup.baselined, 'census:duplicate');
+  const by = tendedBy(dir, weedClass, { 'checks/baseline.json': '["src/b.ts"]\n', ...setup.bed });
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    weedClass,
+    '--tended',
+    by,
+    '--check',
+    'checks/baseline.json',
+    '--baselined',
+    id,
+  ]);
+
+  return { id, by, result: [result.status, result.stderr, result.stdout] };
+}
+
+const laterTwice = {
+  'src/a.ts': 'export function later(): void {}\n',
+  'src/b.ts': 'export function later(): void {}\n',
+};
+
+test('a tended close-class refuses a --baselined duplicate-function weed whose copy the bed renamed away', (t) => {
+  const { id, by, result } = baselinedClose(t, {
+    base: laterTwice,
+    bed: { 'src/b.ts': 'export function afterDelay(): void {}\n' },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: ${id} has no copy at ${by}: src/b.ts no longer defines later\n`,
+    '',
+  ]);
+});
+
+test('a tended close-class keeps open a --baselined duplicate-function weed whose file at the bed still defines it', (t) => {
+  const { result } = baselinedClose(t, {
+    base: laterTwice,
+    bed: { 'src/b.ts': 'import x from "x";\n\nexport function later(): void {}\n' },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [0, '', 'closed 1; local\n']);
+});
+
+test('a tended close-class refuses a baselined duplicate-function weed queued by path whose names the bed removed', (t) => {
+  const { id, by, result } = baselinedClose(t, {
+    base: laterTwice,
+    bed: { 'src/b.ts': 'export function afterDelay(): void {}\n' },
+    baselined: 'src/b.ts',
+  });
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: ${id} has no copy at ${by}: src/b.ts no longer defines later\n`,
+    '',
+  ]);
+});
+
+test('a weed queued by path in a file of two duplicate names stays baselined while the bed keeps one of them', (t) => {
+  const twoNames = 'export function later(): void {}\nexport function share(): void {}\n';
+  const { result } = baselinedClose(t, {
+    duplicates: { later: ['src/a.ts', 'src/b.ts'], share: ['src/a.ts', 'src/b.ts'] },
+    base: { 'src/a.ts': twoNames, 'src/b.ts': twoNames },
+    bed: { 'src/b.ts': 'export function afterDelay(): void {}\nexport function share(): void {}\n' },
+    baselined: 'src/b.ts',
+  });
+
+  assert.deepEqual(result, [0, '', 'closed 1; local\n']);
+});
+
+test('a weed on the line of one of two duplicate names is refused when the bed renames that one', (t) => {
+  const twoNames = 'export function share(): void {}\nexport function later(): void {}\n';
+  const { id, by, result } = baselinedClose(t, {
+    duplicates: { later: ['src/a.ts', 'src/b.ts'], share: ['src/a.ts', 'src/b.ts'] },
+    base: { 'src/a.ts': twoNames, 'src/b.ts': twoNames },
+    bed: { 'src/b.ts': 'export function share(): void {}\nexport function afterDelay(): void {}\n' },
+    baselined: 'src/b.ts:2',
+  });
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: ${id} has no copy at ${by}: src/b.ts no longer defines later\n`,
+    '',
+  ]);
+});
+
+test('a tended close-class of another class leaves its baselined weed open whatever the bed renamed', (t) => {
+  const { result } = baselinedClose(t, {
+    weedClass: 'any-type',
+    base: laterTwice,
+    bed: { 'src/b.ts': 'export function afterDelay(): void {}\n' },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [0, '', 'closed 1; local\n']);
+});
+
 test('a tended close-class refuses a --baselined id that is no open weed of the class, and closes nothing', (t) => {
   const dir = checkout(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
