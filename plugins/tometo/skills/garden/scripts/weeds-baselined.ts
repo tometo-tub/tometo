@@ -4,6 +4,7 @@ import { censusIn, definedName, seedPath } from './census.ts';
 import { bedCommit } from './log.ts';
 import type { Garden, OpenWeed } from './log.ts';
 import { catFileBatch, noLazyFetch, optionalGit } from './store-git.ts';
+import type { BatchObject } from './store-git.ts';
 import type { Clone } from './store-log.ts';
 
 export interface BaselinedTarget {
@@ -64,9 +65,14 @@ function linesAt(clone: Clone, revision: string, weeds: readonly OpenWeed[]): Re
   return new Map(
     catFileBatch(clone.path, weeds, (weed) => `${revision}:${seedPath(weed.where)}`).map(([weed, object]) => [
       weed.id,
-      object.kind === 'blob' ? object.text.split('\n') : [],
+      linesOf(object),
     ]),
   );
+}
+
+function linesOf(object: BatchObject): readonly string[] {
+  // Stryker disable next-line ArrayDeclaration: a file the revision does not hold defines nothing, as no line does
+  return object.kind === 'blob' ? object.text.split('\n') : [];
 }
 
 /**
@@ -81,7 +87,9 @@ function withNoCopy(
   weeds: readonly OpenWeed[],
 ): (OpenWeed & { readonly names: readonly string[] }) | undefined {
   const tip = bedCommit(by);
-  const fork = optionalGit(clone.path, ['merge-base', 'HEAD', tip], noLazyFetch) ?? 'HEAD';
+  const mergeBase = optionalGit(clone.path, ['merge-base', 'HEAD', tip], noLazyFetch);
+  // Stryker disable next-line StringLiteral: a bed forks from the checkout's history, so merge-base fails only in a broken clone, where HEAD and the index an empty revision reads serve alike
+  const fork = mergeBase ?? 'HEAD';
   const duplicates = Object.entries(censusIn(clone.path, undefined)?.duplicates ?? {});
   const before = linesAt(clone, fork, weeds);
   const after = linesAt(clone, tip, weeds);
@@ -89,8 +97,10 @@ function withNoCopy(
   for (const weed of weeds) {
     const path = seedPath(weed.where);
     const candidates = duplicates.filter(([, paths]) => paths.includes(path)).map(([name]) => name);
-    const line = /:(\d+)$/.exec(weed.where)?.[1];
-    const onLine = line === undefined ? undefined : definedName(before.get(weed.id)?.[Number(line) - 1] ?? '');
+    // 0 for a weed queued by path, whose line index -1 holds nothing.
+    const line = Number(weed.where.slice(path.length + 1));
+    // Stryker disable next-line StringLiteral: a missing line defines nothing, and neither default is a definition
+    const onLine = definedName(before.get(weed.id)?.[line - 1] ?? '');
     const names = onLine !== undefined && candidates.includes(onLine) ? [onLine] : candidates;
     const defined = new Set(after.get(weed.id)?.map(definedName));
 

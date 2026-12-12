@@ -305,7 +305,7 @@ export async function censusAt(
 
 // A const holding a parenthesised expression (`const x = (a + b)`) also counts; a parser would not.
 const definition =
-  /^(?:export\s+)?(?:(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\(|function[\s(]|[A-Za-z_$][\w$]*\s*=>))/;
+  /^﻿?(?:export\s+)?(?:(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\(|function[\s(]|[A-Za-z_$][\w$]*\s*=>))/;
 // git grep takes POSIX extended regex, which has no \s or (?:), so it prefilters and `definition` names the match.
 // The prefilter alone keeps the definitions at the start of a line, the module's own: a hit's text is trimmed.
 const definitionPrefilter =
@@ -321,7 +321,7 @@ interface Definition {
 
 /** The function a source line defines at the start of the line, as the census counts definitions; none otherwise. */
 export function definedName(line: string): string | undefined {
-  const match = definition.exec(line.replace(/^﻿/, ''));
+  const match = definition.exec(line);
 
   return match?.[1] ?? match?.[2];
 }
