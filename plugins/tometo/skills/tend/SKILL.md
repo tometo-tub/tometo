@@ -49,8 +49,8 @@ Two scripts of the `garden` skill do the garden's bookkeeping: `garden` below is
 garden from there. Both run without asking when the Bash call holds that command alone, as written.
 `<checkout>` below is the repository's checkout, the directory the session started in.
 
-A tend pass runs under the user's own permission rules. The bed lies inside the checkout, so it is in the session's
-working directory. Then:
+A tend pass runs under the user's own permission rules, and the bed lies inside the checkout, in the session's working
+directory. In the bed:
 
 - Stay in the repository's checkout and point each command at the bed (`<bed>`, the full path
   `<checkout>/.claude/worktrees/tometo-<class>`). Git: `git -C "<bed>" ...`. Run a package script with the `run` form and a tool with no
@@ -301,8 +301,11 @@ weed by weed and give each exactly one of these fates, and say which:
   came back. The tended close closes it.
 - **Baselined**: its copy stays in the check's baseline (step 6). Name it in `--baselined` below: it stays open, for
   the pass that shrinks the baseline. Every weed of a group that keeps a copy in the baseline is baselined, the file
-  that keeps the shared definition included: the group closes when its last copy goes. A weed in a file the check
-  cannot reach (one its tool ignores) is first widened to or fixed (below); a fixture a test pins (step 4) is
+  that keeps the shared definition included: the group closes when its last copy goes. A weed whose copy the bed
+  removed or renamed is held, never baselined, even when its group or its file keeps other copies in the baseline:
+  the close refuses a baselined duplicate-function weed whose file at the tended commit no longer defines its name.
+  A weed in a file the check cannot reach (one its tool ignores) is first widened to or fixed (below); a fixture a
+  test pins (step 4) is
   baselined, its path named in the check's ignore list, and the report says no check reaches it. A check that lists
   names holds no weed whose name it leaves out: add the name to the list, with its copies in the baseline, or the
   weed has no fate (below). The close refuses a baselined weed whose file no `--check` file names. When the check
