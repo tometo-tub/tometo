@@ -2,9 +2,10 @@
 
 Read when opening or syncing the garden, or when making or cleaning up a bed for a tend pass.
 
-The garden lives in the repository it gardens: refs under `refs/tometo/` and `refs/tometo-local/`, and, for a tend pass,
-a worktree and a branch named `tometo`. The scripts never touch the checkout's branches, `HEAD`, index or files: they
-write refs and objects with git plumbing only. Other agents may be working in the checkout around the clock; the
+The garden lives in the repository it gardens: refs under `refs/tometo/` and `refs/tometo-local/`, the `tometo.writer`
+setting, a `/.claude/worktrees/` line in `info/exclude`, and, for a tend pass, a worktree
+`.claude/worktrees/tometo-<class>` on branch `tometo/<class>`. The scripts never touch the checkout's own branches,
+`HEAD`, index or files. Other agents may be working in the checkout around the clock; the
 garden's refs are out of their way, and the `tometo` prefix names everything the garden adds that they can see.
 
 ```text

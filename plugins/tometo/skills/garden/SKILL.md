@@ -34,10 +34,11 @@ Two rules hold for the whole tick:
 
 Stay in the repository's working directory for the whole tick and run every command as written below, quotes
 included, one command per Bash call: no shell variables, functions, loops, pipes or `&&` chains around them. Add
-no options to `git log` and `git show` beyond the ones below. Read a file as it is on the base with
+no options to `git log` and `git show` beyond the ones this skill and its references give. Read a file as it is on the base with
 `git show <base>:<path>`. The Read, Grep and Glob tools see the checkout, which is often another branch than
 `<base>`, so confirm a hit with `git show <base>:<path>` before queueing it. Write only through `garden.ts`,
-`census.ts` and `weeds.ts`; run no other command but those searches, and no `cd`, file write or redirect.
+`census.ts` and `weeds.ts`, and run no command but the ones this skill and its references name: no `cd`, file write
+or redirect.
 
 ## 1. Open the garden
 
@@ -169,8 +170,8 @@ show. Take them one at a time:
    naming weed). A tend pass decides what happens to each. No file of a `+ duplicate` line ends neither queued nor
    on `left out:`.
 
-The script prints `added`, `seen`, `regrown` or `kept`. Report a `regrown` weed with the bed and check its line
-names. Report a `(check: <where> not on the base)` line as a check that has not landed, not one that failed, and a
+The script prints `added`, `seen`, `regrown` or `kept`. Report a `regrown` weed on the reply's `regrown:` line
+with the check its line names. Report a `(check: <where> not on the base)` line as a check that has not landed, not one that failed, and a
 `(check: <where>, base unknown)` line as a check whose landing is unknown. Done when every weed from steps 2 and 3
 printed one of those words, and every file of a new duplicate had its own `git show <sha>:<path>` and is either
 queued or a documented copy.
