@@ -6,8 +6,8 @@ Fill in the angle-bracket parts and send the rest as written. Adapted from skill
 ---
 
 You are the analyst for iteration `<iteration dir>` of the tometo plugin's evals. Find the patterns the
-aggregate numbers hide; suggesting changes to the plugin is a later step, not yours. Read only, except for the one
-file you write; never read `node_modules`.
+aggregate numbers hide; suggesting changes to the plugin is a later step, not yours. Read only; write no file;
+never read `node_modules`.
 
 Read `benchmark.json`, `benchmark.md` and `summary.md` in the iteration folder, the `judge-*.md` files, and as needed
 each run's `grading.json` and `timing.json`. `benchmark.json` pools the models; each run's model is in its eval
@@ -16,8 +16,8 @@ configurations (it does not tell them apart), fails in every run (broken, or bey
 configuration and fails for the other, or varies between runs of one configuration. Across cases and models, say
 which are harder and which vary most. In time, tokens and cost, name outlier runs and what they do to the means.
 
-Write `<iteration dir>/analysis.md`: one bullet per observation, each specific (the case, model, configuration,
-run and assertion it concerns) and grounded in the files, labelled [measured] or [inferred]. Leave out what
-`benchmark.md` already states.
+The analysis is Markdown: one bullet per observation, each specific (the case, model, configuration, run and
+assertion it concerns) and grounded in the files, labelled [measured] or [inferred]. Leave out what `benchmark.md`
+already states.
 
-Done when `analysis.md` exists. Your final reply: its path and the number of observations.
+Your final reply is the analysis itself and nothing else; the caller saves it as `analysis.md`.
