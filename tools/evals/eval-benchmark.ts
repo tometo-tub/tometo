@@ -148,7 +148,7 @@ export function writeBenchmark(iteration: string, skillName: string, timestamp: 
     const unread = inEval.filter(({ runDir }) => !existsSync(join(runDir, judgeFiles[1])));
 
     if (unread.length > 0 && unread.length < inEval.length) {
-      const names = unread.map(({ config, run }) => `${config}/run-${String(run)}`).join(', ');
+      const names = unread.map(({ config, run }) => `${evalName}/${config}/run-${String(run)}`).join(', ');
 
       throw new Error(`judge 2 read some runs of ${evalName} but not ${names}; blind those for judge 2`);
     }

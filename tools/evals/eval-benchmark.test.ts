@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
@@ -69,7 +69,20 @@ test('writeBenchmark refuses an eval folder where judge 2 read some runs and not
 
   assert.throws(() => {
     writeBenchmark(iteration, 'tometo', 't');
-  }, /judge 2 read some runs of eval-tend-opus but not old_skill\/run-1/);
+  }, /judge 2 read some runs of eval-tend-opus but not eval-tend-opus\/old_skill\/run-1;/);
+});
+
+test('writeBenchmark writes an eval folder where judge 2 read every run', () => {
+  const iteration = iterationWith([
+    { config: 'old_skill', passed: 1 },
+    { config: 'new_skill', passed: 1 },
+  ]);
+  writeFileSync(join(iteration, 'eval-tend-opus', 'old_skill', 'run-1', 'llm-grades-2.json'), '[]');
+  writeFileSync(join(iteration, 'eval-tend-opus', 'new_skill', 'run-2', 'llm-grades-2.json'), '[]');
+
+  writeBenchmark(iteration, 'tometo', 't');
+
+  assert.ok(existsSync(join(iteration, 'benchmark.json')));
 });
 
 test('benchmarkMarkdown tables the two configurations and their delta', () => {
