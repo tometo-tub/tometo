@@ -302,10 +302,10 @@ test('no file under a node_modules folder is committed, the plugin folder includ
 });
 
 test('CI tests the Node.js version package.json names as its floor', () => {
-  const engine = /"node":\s*">=([\d.]+)"/.exec(readFileSync(join(root, 'package.json'), 'utf8'))?.[1];
+  const engine = /"node":\s*"(?:>=|\^)([\d.]+)/.exec(readFileSync(join(root, 'package.json'), 'utf8'))?.[1];
   const matrix = /^\s*node: \[(.*)\]$/m.exec(readFileSync(join(root, '.github/workflows/check.yml'), 'utf8'))?.[1];
 
-  assert.ok(engine !== undefined, 'package.json names no ">=" floor in engines.node');
+  assert.ok(engine !== undefined, 'package.json names no ">=" or "^" floor in engines.node');
   assert.ok(matrix !== undefined, 'check.yml has no node matrix');
   assert.ok(
     matrix
