@@ -196,7 +196,7 @@ test('a mutate target runs Stryker uncached and alone, on the scripts its MUTATE
   assert.deepEqual(
     (await inferred(root, 'plugins/p/.claude-plugin/plugin.json'))?.projects?.['plugins/p']?.targets?.['mutate-weeds'],
     {
-      command: 'node --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run',
+      command: 'node node_modules/@stryker-mutator/core/bin/stryker.js run',
       options: { env: { MUTATE: 'weeds' } },
       cache: false,
       parallelism: false,

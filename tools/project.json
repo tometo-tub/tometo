@@ -10,7 +10,7 @@
       "cache": false
     },
     "mutate": {
-      "command": "node --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run tools/stryker.config.mjs",
+      "command": "node node_modules/@stryker-mutator/core/bin/stryker.js run tools/stryker.config.mjs",
       "cache": false,
       "parallelism": false
     }

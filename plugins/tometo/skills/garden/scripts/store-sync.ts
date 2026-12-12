@@ -63,7 +63,7 @@ function diffTree(repository: string, shared: string, local: string): readonly C
     // Stryker disable next-line StringLiteral: diff-tree prints five fields and a path for every change, so no default applies
     const [meta = '', path = ''] = fields.slice(
       index * 2,
-      // Stryker disable next-line LzJsNumericLiteral: equivalent, an end past the pair reads the same, as only the first two fields are taken
+      // Stryker disable next-line MuirProteusJsNumericLiteral: equivalent, an end past the pair reads the same, as only the first two fields are taken
       index * 2 + 2,
     );
     // Stryker disable next-line StringLiteral: as above
@@ -195,7 +195,7 @@ function mergeOnce(checkout: Located, tips: Tips): Merged | LostToAnotherWriter 
     : lostToAnotherWriter;
 }
 
-// Stryker disable next-line LzJsNumericLiteral: how many tries a merge spends is policy; the bound is tested through mergeShared's tries
+// Stryker disable next-line MuirProteusJsNumericLiteral: how many tries a merge spends is policy; the bound is tested through mergeShared's tries
 const mergeTries = 50;
 
 export function mergeShared(
@@ -253,9 +253,9 @@ const lostSharedRefLock = `cannot lock ref '${fetchedNamespace}`;
 // How many tries a command's sync spends: one for a quick look at origin, before planning or after a share already
 // failed, and more, each after a longer wait, to share what the command wrote.
 export const syncTries = {
-  // Stryker disable next-line LzJsNumericLiteral: how many tries a sync spends is policy; the bound is tested through attempts
+  // Stryker disable next-line MuirProteusJsNumericLiteral: how many tries a sync spends is policy; the bound is tested through attempts
   quick: 1,
-  // Stryker disable next-line LzJsNumericLiteral: as above
+  // Stryker disable next-line MuirProteusJsNumericLiteral: as above
   sharing: 5,
 } as const;
 

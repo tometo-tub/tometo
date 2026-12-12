@@ -43,9 +43,9 @@ let current = outside;
 const settingsInEnvironment = ['GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'];
 const hookOffVariable = '_TOMETO_INTERNAL_HOOK_OFF';
 // How long a reader's git may go quiet in the middle of an answer, and how long it gets to end at the end of a run.
-// Stryker disable next-line LzJsNumericLiteral: a limit one millisecond off reads the same
+// Stryker disable next-line MuirProteusJsNumericLiteral: a limit one millisecond off reads the same
 const readerAnswerMs = 60_000;
-// Stryker disable next-line LzJsNumericLiteral: a limit one millisecond off ends the same
+// Stryker disable next-line MuirProteusJsNumericLiteral: a limit one millisecond off ends the same
 const readerEndMs = 5000;
 
 // A run on Windows, where a git start costs 40-100 ms against 2 ms on Linux, reads objects through one long-lived git
@@ -261,12 +261,12 @@ export async function runGitAsync(
     text(child.stderr),
     new Promise<number | null>((resolvePromise, reject) => {
       child.on('error', reject);
-      // Stryker disable next-line LzNodeEventName: both streams are read to their end beside it, so exit and close give the same result
+      // Stryker disable next-line MuirProteusNodeEventName: both streams are read to their end beside it, so exit and close give the same result
       child.on('close', resolvePromise);
     }),
   ]);
 
-  // Stryker disable next-line LzJsNumericLiteral: a code is null only when a signal ends git, which no input to the census causes
+  // Stryker disable next-line MuirProteusJsNumericLiteral: a code is null only when a signal ends git, which no input to the census causes
   return { code: code ?? 2, stdout, stderr };
 }
 
@@ -318,7 +318,7 @@ export function gitReason(stderr: string): string {
   return stderr.trim().replace(/\n.*/s, '').trim();
 }
 
-// Stryker disable next-line LzJsNumericLiteral: how long a fetch or push may take is policy; the limit is tested through timeoutMs
+// Stryker disable next-line MuirProteusJsNumericLiteral: how long a fetch or push may take is policy; the limit is tested through timeoutMs
 export const networkTimeoutMs = 60_000;
 
 // git's tracing prints the command line, and a token in the origin URL with it, where the reason is read from.
@@ -436,7 +436,7 @@ export function treeEntries(listed: string): readonly TreeEntry[] {
     .filter((entry) => entry !== '')
     .map((entry) => {
       const tab = entry.indexOf('\t');
-      // Stryker disable next-line LzJsNumericLiteral: nothing reads the mode, the field the slice's start cuts into
+      // Stryker disable next-line MuirProteusJsNumericLiteral: nothing reads the mode, the field the slice's start cuts into
       const fields = entry.slice(0, tab).split(' ');
       // Stryker disable next-line StringLiteral: git prints a type and an object before every tab, so neither default applies
       const [, type = '', oid = ''] = fields;

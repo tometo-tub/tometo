@@ -43,8 +43,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The per-test Stryker runner and its mutators, from the public lz-node-test repository at a fixed commit.
-  LZ_NODE_TEST_SHA: a78a56c819b78edd21ba935523074512d99c4307
   # nx.json names an Nx Cloud workspace; these checks run without it, apart from Nx Cloud CI.
   NX_NO_CLOUD: 'true'
 
@@ -143,18 +141,6 @@ jobs:
           key: modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json', 'plugins/tometo/package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - id: runner
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/lz-node-test
-          key: lz-node-test-${{ runner.os }}-node24-${{ env.LZ_NODE_TEST_SHA }}
-      # Outside the workspace, so Stryker does not copy it into its sandbox.
-      - if: steps.runner.outputs.cache-hit != 'true'
-        run: |
-          git init -q "$RUNNER_TEMP/lz-node-test"
-          git -C "$RUNNER_TEMP/lz-node-test" fetch -q --depth 1 https://github.com/LayZeeDK/lz-node-test.git "$LZ_NODE_TEST_SHA"
-          git -C "$RUNNER_TEMP/lz-node-test" checkout -q FETCH_HEAD
-          npm ci --prefix "$RUNNER_TEMP/lz-node-test" --ignore-scripts --no-audit --no-fund
       # Stryker's incremental mode compares the group's own scripts and specs; the shard's inputs cover the rest: the
       # files they import or name and the files every run depends on.
       - id: incremental
@@ -169,16 +155,21 @@ jobs:
           PROJECT: ${{ matrix.project }}
           MUTATE: ${{ matrix.mutate }}
           RANGE: ${{ matrix.range }}
-          LZ_NODE_TEST_RUNNER: ${{ runner.temp }}/lz-node-test/packages/stryker-node-test-runner/src/index.ts
+          EVENT: ${{ github.event_name }}
         run: |
-          config=()
+          args=(--mutate "$RANGE" --incremental)
 
           if [ "$PROJECT" = tools ]; then
-            config=(tools/stryker.config.mjs)
+            args=(tools/stryker.config.mjs "${args[@]}")
           fi
 
-          node --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run "${config[@]}" \
-            --mutate "$RANGE" --incremental --reporters clear-text,progress,html
+          # A push to main mutates its ranges afresh, so the results it stores hold what incremental mode cannot see:
+          # code in a spec outside every test, and a test that now kills a static mutant.
+          if [ "$EVENT" = push ]; then
+            args+=(--force)
+          fi
+
+          node node_modules/@stryker-mutator/core/bin/stryker.js run "${args[@]}"
       # Saved after a failed run too: a survivor fails the job, and the next run still reuses every other result.
       - if: ${{ !cancelled() }}
         uses: actions/cache/save@v6

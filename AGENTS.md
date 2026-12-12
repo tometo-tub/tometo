@@ -62,9 +62,10 @@ Develop the scripts test-first, one `node:test` test per red-green-refactor cycl
 setup function it calls (a throwaway git repository for census tests), not shared `before` hooks. Mutation-test
 changes with StrykerJS, one script at a time: `npm exec -- nx mutate-<name> tometo`, where `<name>` is a
 script's name before its first hyphen, so `mutate-store` takes every `store-*.ts` (the `mutate` target takes every
-script). Stryker runs the command runner over `node --test`, or, on a machine with an
-`@layzee/stryker-node-test-runner` checkout, that runner and the checkout's mutators (`stryker.config.mjs` says how).
-The eval tooling has its own target, `MUTATE=<module> npm exec -- nx mutate tools`, with the same runner choice
+script). Stryker runs the `node:test` runner of `@muirjs/siryn-node-test`, which runs per mutant only the tests that
+cover it, with the Node.js and numeric-literal mutators of `@muirjs/proteus-node` and `@muirjs/proteus-js` beside its
+own (`stryker.config.mjs`). Their disable comments name those mutators, such as `MuirProteusJsNumericLiteral`.
+The eval tooling has its own target, `MUTATE=<module> npm exec -- nx mutate tools`, with the same runner and mutators
 (`tools/stryker.config.mjs`); it reports a score and fails no build. Run a heavy mutation test in CI, not on your
 machine. The `mutate` workflow runs on every push to main and every pull request, for the groups the change reaches,
 and `gh workflow run mutate.yml -f ref=<ref> [-f project=<tometo|tools>] [-f mutate=<name>] [-f full=true]` runs it

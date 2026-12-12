@@ -673,7 +673,7 @@ export function parseEvent(path: string, text: string): GardenEvent | string {
 
 /** The (clock, uuid) order that "earliest" and "latest" mean on every replica. */
 function byClock(a: GardenEvent, b: GardenEvent): number {
-  // Stryker disable next-line EqualityOperator,LzJsNumericLiteral: a uuid is its event's file name, so two events never tie on it, and V8's sort reads only whether the result is below 0, so -2, 2 and 0 sort as -1 and 1 do
+  // Stryker disable next-line EqualityOperator,MuirProteusJsNumericLiteral: a uuid is its event's file name, so two events never tie on it, and V8's sort reads only whether the result is below 0, so -2, 2 and 0 sort as -1 and 1 do
   return a.clock - b.clock || (a.uuid < b.uuid ? -1 : 1);
 }
 

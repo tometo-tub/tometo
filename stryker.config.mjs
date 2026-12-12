@@ -3,18 +3,16 @@
 // against its own tests:
 //   npm exec -- nx mutate-weeds tometo      (one mutate-<script> target per script; mutate runs them all)
 // A script split into modules mutates each of them: MUTATE=store mutates store-git.ts, store-log.ts and the rest.
-// The command runner reruns every test of the script for every mutant. With LZ_NODE_TEST_RUNNER set to the source
-// entry of an @layzee/stryker-node-test-runner checkout, Stryker runs per mutant only the tests that cover it, and
-// the checkout's Node.js and numeric-literal mutators run beside Stryker's own:
-//   LZ_NODE_TEST_RUNNER=<checkout>/packages/stryker-node-test-runner/src/index.ts MUTATE=weeds \
-//     node --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run
-// While iterating with that runner, add --incremental (and --mutate "<file>:<from>-<to>" for the changed lines) to
-// rerun only the mutants whose code or covering tests changed. Run once without it before calling a change done: an
-// incremental run copies older results into the report, and it misses changes to test utilities, fixtures and config.
+// The node:test runner of @muirjs/siryn-node-test runs per mutant only the tests that cover it, and the Node.js and
+// numeric-literal mutators of @muirjs/proteus-node and @muirjs/proteus-js run beside Stryker's own.
+// While iterating, add --incremental (and --mutate "<file>:<from>-<to>" for the changed lines) to rerun only the
+// mutants whose code or covering tests changed. Run once without it before calling a change done: an incremental run
+// copies older results into the report, and it misses changes to test utilities, fixtures and config.
 import { globSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { muirProteusJsMutators } from '@muirjs/proteus-js';
+import { muirProteusNodeMutators } from '@muirjs/proteus-node';
 
-const { MUTATE: script = '*', LZ_NODE_TEST_RUNNER: nodeTestRunner } = process.env;
+const { MUTATE: script = '*', CI: ci } = process.env;
 const scripts = 'plugins/tometo/skills/*/scripts';
 const testFiles = `${scripts}/${script}*.test.ts`;
 const mutated = [`${scripts}/${script}.ts`, `${scripts}/${script}-*.ts`];
@@ -25,34 +23,25 @@ if (globSync(mutated, { exclude: notMutated }).length === 0) {
   throw new Error(`MUTATE=${script} names no script in ${scripts}`);
 }
 
-if (nodeTestRunner !== undefined) {
-  const packages = new URL('../../', pathToFileURL(nodeTestRunner));
-  const { lzNodeMutators } = await import(new URL('stryker-node-mutators/src/index.ts', packages).href);
-  const { lzJsMutators } = await import(new URL('stryker-js-mutators/src/index.ts', packages).href);
-
-  await lzNodeMutators();
-  await lzJsMutators({ LzJsNumericLiteral: true });
-}
-
-/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
-const runner =
-  nodeTestRunner === undefined
-    ? { testRunner: 'command', commandRunner: { command: `node --test "${testFiles}"` } }
-    : {
-        testRunner: 'lz-node-test',
-        appendPlugins: [nodeTestRunner],
-        lzNodeTest: { testFiles: [testFiles] },
-        coverageAnalysis: 'perTest',
-        incrementalFile: `reports/stryker-incremental/${script === '*' ? 'all' : script}.json`,
-      };
+await muirProteusNodeMutators();
+await muirProteusJsMutators({ MuirProteusJsNumericLiteral: true });
 
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 const config = {
-  ...runner,
+  appendPlugins: ['@muirjs/siryn-node-test'],
+  testRunner: 'muir-siryn-node-test',
+  muirSirynNodeTest: { testFiles: [testFiles] },
+  coverageAnalysis: 'perTest',
+  incrementalFile: `reports/stryker-incremental/${script === '*' ? 'all' : script}.json`,
   checkers: ['typescript'],
   tsconfigFile: 'plugins/tometo/tsconfig.json',
-  reporters: ['clear-text', 'progress', 'html'],
+  // Grouped checks miss compile errors now and then, and with a break of 100 a missed one fails the run.
+  typescriptChecker: { prioritizePerformanceOverAccuracy: false },
+  // The progress reporter prints nothing without a terminal, as in CI.
+  reporters: ['clear-text', ci ? 'progress-append-only' : 'progress', 'html'],
   thresholds: { high: 100, low: 100, break: 100 },
+  // Eval workspaces, Claude Code worktrees, Nx's cache and old reports stay out of the sandbox.
+  ignorePatterns: ['/.claude', '/.nx', '/.scratch', '/reports'],
   mutate: [...mutated, ...notMutated.map((glob) => `!${glob}`)],
 };
 

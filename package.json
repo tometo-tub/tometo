@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Maintainer tooling for the tometo repository: type-check, lint and test the scripts the plugin ships. Not part of the plugin.",
   "engines": {
-    "node": "^22.18.0 || >=24"
+    "node": "^22.20.0 || ^24.11.0 || >=26.13.0"
   },
   "scripts": {
     "postinstall": "npm ci --prefix plugins/tometo --ignore-scripts --no-audit --no-fund",
@@ -12,6 +12,10 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@muirjs/proteus-js": "~0.0.2",
+    "@muirjs/proteus-node": "~0.0.2",
+    "@muirjs/proteus-node-test": "~0.0.2",
+    "@muirjs/siryn-node-test": "~0.0.2",
     "@nx/devkit": "24.1.1",
     "@nx/eslint": "24.1.1",
     "@nx/eslint-plugin": "24.1.1",

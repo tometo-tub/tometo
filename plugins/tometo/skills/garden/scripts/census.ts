@@ -254,7 +254,7 @@ function revisionAt(cwd: string, env: Env, sha: string): Revision {
       );
 
       // git grep exits 1 when nothing matches, and also when it could not read a file, which it reports only on stderr.
-      // Stryker disable next-line LzJsNumericLiteral: git exits 0, 1 or 128 and above, so > 1 and > 2 split them alike
+      // Stryker disable next-line MuirProteusJsNumericLiteral: git exits 0, 1 or 128 and above, so > 1 and > 2 split them alike
       if (grep.code > 1 || /^error: /m.test(grep.stderr)) {
         throw new Error(`git grep for ${what}: ${grep.stderr.trim()}`);
       }
@@ -404,7 +404,7 @@ export function diffCensus(before: Census | null, after: Census): readonly Patte
 
     const added = (ownEntry(after.hits, id) ?? []).filter((hit) => {
       const key = hitKey(hit);
-      // Stryker disable next-line LzJsNumericLiteral: an unseen key fails left > 0 at -1 as at 0
+      // Stryker disable next-line MuirProteusJsNumericLiteral: an unseen key fails left > 0 at -1 as at 0
       const left = seen.get(key) ?? 0;
 
       if (left > 0) {

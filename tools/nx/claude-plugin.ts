@@ -119,7 +119,7 @@ function scriptNames(pluginRoot: string): readonly string[] {
 
 function mutateTarget(script: string): TargetConfiguration {
   return {
-    command: 'node --conditions=@layzee/source node_modules/@stryker-mutator/core/bin/stryker.js run',
+    command: 'node node_modules/@stryker-mutator/core/bin/stryker.js run',
     options: { env: { MUTATE: script } },
     cache: false,
     parallelism: false,

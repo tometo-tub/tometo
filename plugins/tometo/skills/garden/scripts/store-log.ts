@@ -239,7 +239,7 @@ export function readLog(checkout: Pick<Clone, 'path'>): Replica {
   return readReplica(checkout.path, tip);
 }
 
-// Stryker disable next-line LzJsNumericLiteral: how many tries a writer spends is policy; the bound is tested through append's tries
+// Stryker disable next-line MuirProteusJsNumericLiteral: how many tries a writer spends is policy; the bound is tested through append's tries
 const appendTries = 50;
 
 export function machinePathTest(checkout: Located): (text: string) => boolean {
