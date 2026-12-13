@@ -21,9 +21,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        # The plugin's Node.js floor (its README), the tooling's floor in package.json engines (tools/hygiene.test.ts
-        # checks it; the Stryker runner needs it) and the current LTS.
+        # The plugin's Node.js floor and the tooling's (each package.json's engines; tools/hygiene.test.ts checks both
+        # are here; the Stryker runner needs the tooling's) and the current LTS.
         node: ['22.18.0', '22.20.0', '24']
+        # On the plugin's floor, below the tooling's, only the plugin's tests run (Nx and its local plugin load there);
+        # lint, typecheck, the tooling's tests and Stryker stay on 22.20 and later.
+        include:
+          - node: '22.18.0'
+            run: npm exec -- nx test tometo
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -35,4 +40,4 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: ${{ matrix.run || 'npm run check' }}

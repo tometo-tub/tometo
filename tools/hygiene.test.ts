@@ -301,20 +301,31 @@ test('no file under a node_modules folder is committed, the plugin folder includ
   assert.deepEqual(gitPaths(['--', ':(glob)**/node_modules/**']), []);
 });
 
-test('CI tests the Node.js version package.json names as its floor', () => {
-  const engine = /"node":\s*"(?:>=|\^)([\d.]+)/.exec(readFileSync(join(root, 'package.json'), 'utf8'))?.[1];
-  const matrix = /^\s*node: \[(.*)\]$/m.exec(readFileSync(join(root, '.github/workflows/check.yml'), 'utf8'))?.[1];
+test("CI runs only the plugin's tests on the plugin's floor", () => {
+  const engine = /"node":\s*">=([\d.]+)/.exec(readFileSync(join(root, 'plugins/tometo/package.json'), 'utf8'))?.[1];
+  const narrowed = /- node: '([\d.]+)'\s+run: npm exec -- nx test tometo$/m.exec(
+    readFileSync(join(root, '.github/workflows/check.yml'), 'utf8'),
+  )?.[1];
 
-  assert.ok(engine !== undefined, 'package.json names no ">=" or "^" floor in engines.node');
-  assert.ok(matrix !== undefined, 'check.yml has no node matrix');
-  assert.ok(
-    matrix
-      .split(',')
-      .map((entry) => entry.trim().replaceAll(/['"]/g, ''))
-      .includes(engine),
-    matrix,
-  );
+  assert.equal(narrowed, engine);
 });
+
+for (const manifest of ['package.json', 'plugins/tometo/package.json']) {
+  test(`CI tests the Node.js version ${manifest} names as its floor`, () => {
+    const engine = /"node":\s*"(?:>=|\^)([\d.]+)/.exec(readFileSync(join(root, manifest), 'utf8'))?.[1];
+    const matrix = /^\s*node: \[(.*)\]$/m.exec(readFileSync(join(root, '.github/workflows/check.yml'), 'utf8'))?.[1];
+
+    assert.ok(engine !== undefined, `${manifest} names no ">=" or "^" floor in engines.node`);
+    assert.ok(matrix !== undefined, 'check.yml has no node matrix');
+    assert.ok(
+      matrix
+        .split(',')
+        .map((entry) => entry.trim().replaceAll(/['"]/g, ''))
+        .includes(engine),
+      matrix,
+    );
+  });
+}
 
 test('the own-tools scan finds a named tool', () => {
   assert.ok(ownTools.some((needle) => needle.test('run `/correct` after a fix')));
