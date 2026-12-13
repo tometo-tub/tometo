@@ -21,8 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        # The Node.js floor in package.json engines (tools/hygiene.test.ts checks it) and the current LTS.
-        node: ['22.18.0', '24']
+        # The plugin's Node.js floor (its README), the tooling's floor in package.json engines (tools/hygiene.test.ts
+        # checks it; the Stryker runner needs it) and the current LTS.
+        node: ['22.18.0', '22.20.0', '24']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
