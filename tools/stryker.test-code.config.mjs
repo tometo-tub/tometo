@@ -1,9 +1,8 @@
 // @ts-check
-// Mutation testing for the eval tooling's specs, one spec at a time or all of them:
+// Mutation testing for the eval tooling's specs with the mutators of @muirjs/proteus-node-test, as the plugin's
+// stryker.test-code.config.mjs does, one spec at a time or all of them:
 //   MUTATE=eval-grade npm exec -- nx mutate-test-code tools      (MUTATE names a spec of tools/evals by its module)
-// Each mutant makes an assertion fail, empties the code a try/catch checks, or makes the code assert.throws checks
-// throw an unrelated error, and a test must fail for it. Like tools/stryker.config.mjs, it reports a score and fails
-// no build.
+// Like tools/stryker.config.mjs, it reports a score and fails no build.
 import { globSync } from 'node:fs';
 import { muirProteusNodeTestMutators } from '@muirjs/proteus-node-test';
 import { base } from '../stryker.base.mjs';

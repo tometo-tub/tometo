@@ -34,7 +34,7 @@ test("a code shard names its project's Stryker config", () => {
   );
 });
 
-test("a spec makes a test-code shard over its file in its script's group, run by the test-code config", () => {
+test('a spec is a test-code group of its own, named by its module and run by the test-code config', () => {
   const sources = new Map([[`${scripts}/store-sync.test.ts`, lines(3)]]);
 
   assert.deepEqual(
@@ -48,12 +48,21 @@ test("a spec makes a test-code shard over its file in its script's group, run by
     [
       {
         project: 'tometo',
-        mutate: 'store',
+        mutate: 'store-sync',
         range: `${scripts}/store-sync.test.ts:1-3`,
         name: 'store-sync.test.ts-1',
         config: 'stryker.test-code.config.mjs',
       },
     ],
+  );
+});
+
+test('a spec with no script of its name still makes a test-code group', () => {
+  const sources = new Map([[`${scripts}/git-processes.test.ts`, lines(3)]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ mutate, name }) => [mutate, name]),
+    [['git-processes', 'git-processes.test.ts-1']],
   );
 });
 
@@ -88,17 +97,17 @@ test("a script longer than its group's chunk splits into consecutive line ranges
 
 test('a spec splits by the test-code chunk, which is smaller for groups whose tests build repositories', () => {
   const sources = new Map([
-    [`${scripts}/cli.test.ts`, lines(700)],
-    [`${scripts}/store-git.test.ts`, lines(400)],
+    [`${scripts}/cli.test.ts`, lines(2500)],
+    [`${scripts}/store-git.test.ts`, lines(1300)],
   ]);
 
   assert.deepEqual(
     planShards(sources, 'all').map(({ range }) => range),
     [
-      `${scripts}/cli.test.ts:1-600`,
-      `${scripts}/cli.test.ts:601-700`,
-      `${scripts}/store-git.test.ts:1-300`,
-      `${scripts}/store-git.test.ts:301-400`,
+      `${scripts}/cli.test.ts:1-2400`,
+      `${scripts}/cli.test.ts:2401-2500`,
+      `${scripts}/store-git.test.ts:1-1200`,
+      `${scripts}/store-git.test.ts:1201-1300`,
     ],
   );
 });
@@ -201,15 +210,17 @@ test('a test-code group is planned when its spec or a file the spec reaches chan
 test('a change to the lockfile, a Stryker config, the workflow or this planner plans every group', () => {
   const sources = new Map([
     [`${scripts}/cli.ts`, lines(3)],
+    [`${scripts}/cli.test.ts`, lines(3)],
     ['tools/evals/eval-checks.ts', lines(3)],
   ]);
+
   for (const path of shared) {
-    assert.equal(planShards(sources, [path]).length, 2, path);
+    assert.equal(planShards(sources, [path]).length, 3, path);
   }
 });
 
 test("a shard's inputs change with a file its group imports, not with the group's own scripts or specs", () => {
-  const plan = (cli: string, utility: string, spec: string): readonly string[] =>
+  const plan = (cli: string, utility: string, spec: string): string | undefined =>
     planShards(
       new Map([
         [`${scripts}/cli.ts`, `import { u } from './test-garden.ts';\n${cli}`],
@@ -217,12 +228,12 @@ test("a shard's inputs change with a file its group imports, not with the group'
         [`${scripts}/test-garden.ts`, utility],
       ]),
       'all',
-    ).map(({ inputs }) => inputs);
+    ).find(({ name }) => name === 'cli.ts-1')?.inputs;
   const base = plan('a', 'b', 'c');
 
-  assert.equal(plan('A', 'b', 'c')[0], base[0], 'own script changed');
-  assert.equal(plan('a', 'b', 'C')[0], base[0], 'own spec changed');
-  assert.notEqual(plan('a', 'B', 'c')[0], base[0], 'imported utility changed');
+  assert.equal(plan('A', 'b', 'c'), base, 'own script changed');
+  assert.equal(plan('a', 'b', 'C'), base, 'own spec changed');
+  assert.notEqual(plan('a', 'B', 'c'), base, 'imported utility changed');
 });
 
 test("a test-code shard's inputs change with the code its spec imports, not with the spec itself", () => {
@@ -283,7 +294,7 @@ test('a data file a script imports is read but never mutated', () => {
   );
 });
 
-test('test utilities are read but never mutated', () => {
+test('a spec is mutated as test code and a test utility never', () => {
   const sources = new Map([
     [`${scripts}/cli.ts`, lines(3)],
     [`${scripts}/cli.test.ts`, lines(3)],

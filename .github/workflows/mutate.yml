@@ -5,8 +5,8 @@ name: mutate
 # group of a ref, or the one a project and group name:
 #   gh workflow run mutate.yml -f ref=<branch, tag or a commit on one> [-f project=<tometo|tools>] \
 #     [-f mutate=<group>] [-f full=true]
-# tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job. A group's scripts run
-# on its project's stryker.config.mjs and its specs on stryker.test-code.config.mjs.
+# tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job. Scripts run on their
+# project's stryker.config.mjs, and each spec, a group of its own, on its project's stryker.test-code.config.mjs.
 on:
   push:
     branches: [main]
@@ -24,8 +24,9 @@ on:
         default: ''
       mutate:
         description: >-
-          Only this group. tometo: a script's name before its first hyphen (weeds takes weeds.ts and every weeds-*.ts,
-          and their specs); tools: a module of tools/evals (eval-checks, and eval-checks.test.ts)
+          Only this group. tometo: a script's name before its first hyphen (weeds takes weeds.ts and every weeds-*.ts)
+          or a spec's module (weeds-lines takes weeds-lines.test.ts); tools: a module of tools/evals (eval-checks, and
+          eval-checks.test.ts)
         required: false
         default: ''
       full:

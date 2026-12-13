@@ -1,4 +1,4 @@
-// Plans the mutate workflow's shards: each mutated script or eval module in line ranges small enough for one CI job,
+// Plans the mutate workflow's shards: each script, eval module and spec in line ranges small enough for one CI job,
 // only for the groups a change reaches. Repository-only; nothing here ships with the plugin.
 //   node tools/mutate-shards.ts --all [--project tometo|tools] [--mutate <group>]
 //   node tools/mutate-shards.ts --base <commit>
@@ -23,12 +23,13 @@ type Kind = 'code' | 'test-code';
 
 // Lines per shard, sized for a slowest job of about ten minutes against the 15-minute limit. Measured worst cases in
 // CI, seconds per line: store 16, garden 7, weeds 3.4, the rest 2.4, census 1.8.
-// A spec holds about one assertion, so one test-code mutant, in 11 lines; store and garden tests build repositories.
+// Test code: the first CI run (2026-12-13) took at most 95 s a job over 300 spec lines of store or garden, whose
+// tests build repositories, and 600 of the rest, so these chunks still leave a wide margin.
 const chunkLines: Readonly<
   Record<Kind, { readonly groups: Readonly<Record<string, number>>; readonly other: number }>
 > = {
   code: { groups: { store: 30, garden: 80, census: 300, weeds: 150 }, other: 200 },
-  'test-code': { groups: { store: 300, garden: 300 }, other: 600 },
+  'test-code': { groups: { store: 1200, garden: 1200 }, other: 2400 },
 };
 
 // A script or eval module is mutated as code, a spec as test code; test utilities and data are never mutated.
@@ -42,16 +43,20 @@ function kindOf(path: string): Kind | undefined {
   return file.endsWith('.test.ts') ? 'test-code' : 'code';
 }
 
-function groupOf(path: string): { readonly project: Shard['project']; readonly mutate: string } {
+// A plugin script's group takes every module of its name before the first hyphen; an eval module and a spec are
+// groups of their own, so a test-code run runs only the spec it mutates.
+function groupOf(path: string, kind: Kind): { readonly project: Shard['project']; readonly mutate: string } {
   const project = path.startsWith('tools/') ? 'tools' : 'tometo';
   const module = posix.basename(posix.basename(path, '.ts'), '.test');
 
-  return { project, mutate: project === 'tools' ? module : (module.split('-')[0] ?? module) };
+  return { project, mutate: project === 'tools' || kind === 'test-code' ? module : (module.split('-')[0] ?? module) };
 }
 
-function configOf(project: Shard['project'], kind: Kind): string {
-  return `${project === 'tools' ? 'tools/' : ''}stryker${kind === 'test-code' ? '.test-code' : ''}.config.mjs`;
-}
+// The Stryker config a shard's job runs.
+const configs: Readonly<Record<Shard['project'], Readonly<Record<Kind, string>>>> = {
+  tometo: { code: 'stryker.config.mjs', 'test-code': 'stryker.test-code.config.mjs' },
+  tools: { code: 'tools/stryker.config.mjs', 'test-code': 'tools/stryker.test-code.config.mjs' },
+};
 
 // The specs Stryker runs for a group, as stryker.config.mjs and tools/stryker.config.mjs select them.
 function runsSpec(project: Shard['project'], mutate: string, path: string): boolean {
@@ -88,10 +93,7 @@ export const shared: ReadonlySet<string> = new Set([
   'package-lock.json',
   'plugins/tometo/package-lock.json',
   'stryker.base.mjs',
-  'stryker.config.mjs',
-  'stryker.test-code.config.mjs',
-  'tools/stryker.config.mjs',
-  'tools/stryker.test-code.config.mjs',
+  ...Object.values(configs).flatMap((byKind) => Object.values(byKind)),
   'tsconfig.base.json',
   'plugins/tometo/tsconfig.json',
   'tools/tsconfig.json',
@@ -108,10 +110,10 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
     kind: Kind,
   ): { readonly wanted: boolean; readonly inputs: string } => {
     const roots = paths.filter((path) => {
-      const group = groupOf(path);
-      const inGroup = kindOf(path) === kind && group.project === project && group.mutate === mutate;
+      const pathKind = kindOf(path);
+      const group = pathKind === undefined ? undefined : groupOf(path, pathKind);
+      const inGroup = pathKind === kind && group?.project === project && group.mutate === mutate;
 
-      // A test-code run mutates and runs its group's specs only.
       return inGroup || (kind === 'code' && runsSpec(project, mutate, path));
     });
     const reach = reached(sources, roots);
@@ -137,7 +139,7 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
       return [];
     }
 
-    const { project, mutate } = groupOf(path);
+    const { project, mutate } = groupOf(path, kind);
     const key = `${project}/${mutate}/${kind}`;
     const { wanted, inputs } = plans.get(key) ?? plan(project, mutate, kind);
 
@@ -150,14 +152,16 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
     const file = posix.basename(path);
     const chunk = chunkLines[kind];
 
-    return ranges(text, chunk.groups[mutate] ?? chunk.other).map(([from, to], index): Shard => ({
-      project,
-      mutate,
-      range: `${path}:${String(from)}-${String(to)}`,
-      name: `${file}-${String(index + 1)}`,
-      inputs,
-      config: configOf(project, kind),
-    }));
+    return ranges(text, chunk.groups[mutate.split('-')[0] ?? mutate] ?? chunk.other).map(
+      ([from, to], index): Shard => ({
+        project,
+        mutate,
+        range: `${path}:${String(from)}-${String(to)}`,
+        name: `${file}-${String(index + 1)}`,
+        inputs,
+        config: configs[project][kind],
+      }),
+    );
   });
 }
 
