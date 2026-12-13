@@ -5,7 +5,8 @@ name: mutate
 # group of a ref, or the one a project and group name:
 #   gh workflow run mutate.yml -f ref=<branch, tag or a commit on one> [-f project=<tometo|tools>] \
 #     [-f mutate=<group>] [-f full=true]
-# tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job.
+# tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job. A group's scripts run
+# on its project's stryker.config.mjs and its specs on stryker.test-code.config.mjs.
 on:
   push:
     branches: [main]
@@ -23,8 +24,8 @@ on:
         default: ''
       mutate:
         description: >-
-          Only this group. tometo: a script's name before its first hyphen (weeds takes weeds.ts and every weeds-*.ts);
-          tools: a module of tools/evals (eval-checks)
+          Only this group. tometo: a script's name before its first hyphen (weeds takes weeds.ts and every weeds-*.ts,
+          and their specs); tools: a module of tools/evals (eval-checks, and eval-checks.test.ts)
         required: false
         default: ''
       full:
@@ -152,16 +153,12 @@ jobs:
           restore-keys: stryker-${{ matrix.name }}-${{ matrix.inputs }}-
       - name: Run Stryker
         env:
-          PROJECT: ${{ matrix.project }}
+          CONFIG: ${{ matrix.config }}
           MUTATE: ${{ matrix.mutate }}
           RANGE: ${{ matrix.range }}
           EVENT: ${{ github.event_name }}
         run: |
-          args=(--mutate "$RANGE" --incremental)
-
-          if [ "$PROJECT" = tools ]; then
-            args=(tools/stryker.config.mjs "${args[@]}")
-          fi
+          args=("$CONFIG" --mutate "$RANGE" --incremental)
 
           # A push to main mutates its ranges afresh, so the results it stores hold what incremental mode cannot see:
           # code in a spec outside every test, and a test that now kills a static mutant.

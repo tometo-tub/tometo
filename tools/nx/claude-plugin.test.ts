@@ -174,7 +174,7 @@ test('a plugin folder is a project named in its manifest, with one mutate target
   assert.equal(project?.name, 'p');
   assert.deepEqual(
     Object.keys(project.targets ?? {}).filter((name) => name.startsWith('mutate')),
-    ['mutate', 'mutate-store', 'mutate-weeds'],
+    ['mutate', 'mutate-test-code', 'mutate-store', 'mutate-weeds'],
   );
 });
 
@@ -183,7 +183,7 @@ test('a plugin with no skills folder gets the plugin-wide targets and no per-scr
 
   assert.deepEqual(
     Object.keys((await inferred(root, 'plugins/p/.claude-plugin/plugin.json'))?.projects?.['plugins/p']?.targets ?? {}),
-    ['test', 'lockfile', 'mutate'],
+    ['test', 'lockfile', 'mutate', 'mutate-test-code'],
   );
 });
 
@@ -198,6 +198,21 @@ test('a mutate target runs Stryker uncached and alone, on the scripts its MUTATE
     {
       command: 'node node_modules/@stryker-mutator/core/bin/stryker.js run',
       options: { env: { MUTATE: 'weeds' } },
+      cache: false,
+      parallelism: false,
+    },
+  );
+});
+
+test('a mutate-test-code target runs Stryker uncached and alone on the specs, taking MUTATE from the shell', async (t) => {
+  const root = workspace(t, { 'plugins/p/.claude-plugin/plugin.json': '{ "name": "p" }' });
+
+  assert.deepEqual(
+    (await inferred(root, 'plugins/p/.claude-plugin/plugin.json'))?.projects?.['plugins/p']?.targets?.[
+      'mutate-test-code'
+    ],
+    {
+      command: 'node node_modules/@stryker-mutator/core/bin/stryker.js run stryker.test-code.config.mjs',
       cache: false,
       parallelism: false,
     },

@@ -149,6 +149,11 @@ function pluginTargets(root: string, scripts: readonly string[]): Record<string,
       outputs: [],
     },
     mutate: mutateTarget('*'),
+    'mutate-test-code': {
+      command: 'node node_modules/@stryker-mutator/core/bin/stryker.js run stryker.test-code.config.mjs',
+      cache: false,
+      parallelism: false,
+    },
     ...Object.fromEntries(scripts.map((script) => [`mutate-${script}`, mutateTarget(script)])),
   };
 }

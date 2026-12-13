@@ -16,28 +16,41 @@ export interface Shard {
   readonly range: string;
   readonly name: string;
   readonly inputs: string;
+  readonly config: string;
 }
+
+type Kind = 'code' | 'test-code';
 
 // Lines per shard, sized for a slowest job of about ten minutes against the 15-minute limit. Measured worst cases in
 // CI, seconds per line: store 16, garden 7, weeds 3.4, the rest 2.4, census 1.8.
-const chunkLines: Readonly<Record<string, number>> = { store: 30, garden: 80, census: 300, weeds: 150 };
-const defaultChunkLines = 200;
+// A spec holds about one assertion, so one test-code mutant, in 11 lines; store and garden tests build repositories.
+const chunkLines: Readonly<
+  Record<Kind, { readonly groups: Readonly<Record<string, number>>; readonly other: number }>
+> = {
+  code: { groups: { store: 30, garden: 80, census: 300, weeds: 150 }, other: 200 },
+  'test-code': { groups: { store: 300, garden: 300 }, other: 600 },
+};
 
-function mutated(path: string): boolean {
+// A script or eval module is mutated as code, a spec as test code; test utilities and data are never mutated.
+function kindOf(path: string): Kind | undefined {
   const file = posix.basename(path);
 
-  return (
-    /^(?:plugins\/tometo\/skills\/[^/]+\/scripts|tools\/evals)\/[^/]+\.ts$/.test(path) &&
-    !file.endsWith('.test.ts') &&
-    !file.startsWith('test-')
-  );
+  if (!/^(?:plugins\/tometo\/skills\/[^/]+\/scripts|tools\/evals)\/[^/]+\.ts$/.test(path) || file.startsWith('test-')) {
+    return undefined;
+  }
+
+  return file.endsWith('.test.ts') ? 'test-code' : 'code';
 }
 
 function groupOf(path: string): { readonly project: Shard['project']; readonly mutate: string } {
   const project = path.startsWith('tools/') ? 'tools' : 'tometo';
-  const module = posix.basename(path, '.ts');
+  const module = posix.basename(posix.basename(path, '.ts'), '.test');
 
   return { project, mutate: project === 'tools' ? module : (module.split('-')[0] ?? module) };
+}
+
+function configOf(project: Shard['project'], kind: Kind): string {
+  return `${project === 'tools' ? 'tools/' : ''}stryker${kind === 'test-code' ? '.test-code' : ''}.config.mjs`;
 }
 
 // The specs Stryker runs for a group, as stryker.config.mjs and tools/stryker.config.mjs select them.
@@ -74,8 +87,11 @@ function reached(sources: ReadonlyMap<string, string>, roots: readonly string[])
 export const shared: ReadonlySet<string> = new Set([
   'package-lock.json',
   'plugins/tometo/package-lock.json',
+  'stryker.base.mjs',
   'stryker.config.mjs',
+  'stryker.test-code.config.mjs',
   'tools/stryker.config.mjs',
+  'tools/stryker.test-code.config.mjs',
   'tsconfig.base.json',
   'plugins/tometo/tsconfig.json',
   'tools/tsconfig.json',
@@ -86,11 +102,17 @@ export const shared: ReadonlySet<string> = new Set([
 export function planShards(sources: ReadonlyMap<string, string>, changed: readonly string[] | 'all'): Shard[] {
   const paths = [...sources.keys()];
   const plans = new Map<string, { readonly wanted: boolean; readonly inputs: string }>();
-  const plan = (project: Shard['project'], mutate: string): { readonly wanted: boolean; readonly inputs: string } => {
+  const plan = (
+    project: Shard['project'],
+    mutate: string,
+    kind: Kind,
+  ): { readonly wanted: boolean; readonly inputs: string } => {
     const roots = paths.filter((path) => {
       const group = groupOf(path);
+      const inGroup = kindOf(path) === kind && group.project === project && group.mutate === mutate;
 
-      return runsSpec(project, mutate, path) || (mutated(path) && group.project === project && group.mutate === mutate);
+      // A test-code run mutates and runs its group's specs only.
+      return inGroup || (kind === 'code' && runsSpec(project, mutate, path));
     });
     const reach = reached(sources, roots);
     // Stryker's incremental mode compares the group's own scripts and specs itself; everything else they reach, and
@@ -108,29 +130,35 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
     };
   };
 
-  return [...sources]
-    .filter(([path]) => mutated(path))
-    .flatMap(([path, text]) => {
-      const { project, mutate } = groupOf(path);
-      const key = `${project}/${mutate}`;
-      const { wanted, inputs } = plans.get(key) ?? plan(project, mutate);
+  return [...sources].flatMap(([path, text]) => {
+    const kind = kindOf(path);
 
-      plans.set(key, { wanted, inputs });
+    if (kind === undefined) {
+      return [];
+    }
 
-      if (!wanted) {
-        return [];
-      }
+    const { project, mutate } = groupOf(path);
+    const key = `${project}/${mutate}/${kind}`;
+    const { wanted, inputs } = plans.get(key) ?? plan(project, mutate, kind);
 
-      const file = posix.basename(path);
+    plans.set(key, { wanted, inputs });
 
-      return ranges(text, chunkLines[mutate] ?? defaultChunkLines).map(([from, to], index): Shard => ({
-        project,
-        mutate,
-        range: `${path}:${String(from)}-${String(to)}`,
-        name: `${file}-${String(index + 1)}`,
-        inputs,
-      }));
-    });
+    if (!wanted) {
+      return [];
+    }
+
+    const file = posix.basename(path);
+    const chunk = chunkLines[kind];
+
+    return ranges(text, chunk.groups[mutate] ?? chunk.other).map(([from, to], index): Shard => ({
+      project,
+      mutate,
+      range: `${path}:${String(from)}-${String(to)}`,
+      name: `${file}-${String(index + 1)}`,
+      inputs,
+      config: configOf(project, kind),
+    }));
+  });
 }
 
 // The lines a `// Stryker disable` comment (not `next-line`) covers, up to its restore. Stryker ignores such a comment

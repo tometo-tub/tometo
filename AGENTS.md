@@ -65,12 +65,16 @@ script's name before its first hyphen, so `mutate-store` takes every `store-*.ts
 script). Stryker runs the `node:test` runner of `@muirjs/siryn-node-test`, which runs per mutant only the tests that
 cover it, with the Node.js and numeric-literal mutators of `@muirjs/proteus-node` and `@muirjs/proteus-js` beside its
 own (`stryker.config.mjs`). Their disable comments name those mutators, such as `MuirProteusJsNumericLiteral`.
-The eval tooling has its own target, `MUTATE=<module> npm exec -- nx mutate tools`, with the same runner and mutators
-(`tools/stryker.config.mjs`); it reports a score and fails no build. Run a heavy mutation test in CI, not on your
+The specs are mutation-tested too: `MUTATE=<name> npm exec -- nx mutate-test-code tometo` mutates the
+assertions of `<name>*.test.ts` with the mutators of `@muirjs/proteus-node-test` in place of Stryker's own
+(`stryker.test-code.config.mjs`), and a test must fail for each. The eval tooling has its own targets,
+`MUTATE=<module> npm exec -- nx mutate tools` and `mutate-test-code tools`, with the same runner and mutators
+(`tools/stryker.config.mjs`, `tools/stryker.test-code.config.mjs`); they report a score and fail no build. The
+options all four configs share are in `stryker.base.mjs`. Run a heavy mutation test in CI, not on your
 machine. The `mutate` workflow runs on every push to main and every pull request, for the groups the change reaches,
 and `gh workflow run mutate.yml -f ref=<ref> [-f project=<tometo|tools>] [-f mutate=<name>] [-f full=true]` runs it
-on any ref (`full` ignores cached results). `tools/mutate-shards.ts` splits each group into line ranges that one
-15-minute job finishes; when a job times out, lower the group's lines in its `chunkLines` table. A run takes at most
+on any ref (`full` ignores cached results). `tools/mutate-shards.ts` splits each group's scripts and specs into line
+ranges that one 15-minute job finishes; when a job times out, lower the group's lines in its `chunkLines` table. A run takes at most
 256 jobs and the planner refuses more, so past that, raise a chunk elsewhere or split the workflow by project. Each job
 uploads its HTML report.
 

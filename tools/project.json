@@ -13,6 +13,11 @@
       "command": "node node_modules/@stryker-mutator/core/bin/stryker.js run tools/stryker.config.mjs",
       "cache": false,
       "parallelism": false
+    },
+    "mutate-test-code": {
+      "command": "node node_modules/@stryker-mutator/core/bin/stryker.js run tools/stryker.test-code.config.mjs",
+      "cache": false,
+      "parallelism": false
     }
   }
 }

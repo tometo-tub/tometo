@@ -19,6 +19,60 @@ test('a short script makes one shard over its whole file when every group is wan
   );
 });
 
+test("a code shard names its project's Stryker config", () => {
+  const sources = new Map([
+    [`${scripts}/cli.ts`, lines(3)],
+    ['tools/evals/eval-checks.ts', lines(3)],
+  ]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ name, config }) => [name, config]),
+    [
+      ['cli.ts-1', 'stryker.config.mjs'],
+      ['eval-checks.ts-1', 'tools/stryker.config.mjs'],
+    ],
+  );
+});
+
+test("a spec makes a test-code shard over its file in its script's group, run by the test-code config", () => {
+  const sources = new Map([[`${scripts}/store-sync.test.ts`, lines(3)]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ project, mutate, range, name, config }) => ({
+      project,
+      mutate,
+      range,
+      name,
+      config,
+    })),
+    [
+      {
+        project: 'tometo',
+        mutate: 'store',
+        range: `${scripts}/store-sync.test.ts:1-3`,
+        name: 'store-sync.test.ts-1',
+        config: 'stryker.test-code.config.mjs',
+      },
+    ],
+  );
+});
+
+test('an eval tooling spec makes a test-code shard named by its module, run by the tools test-code config', () => {
+  const sources = new Map([['tools/evals/eval-checks.test.ts', lines(3)]]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ project, mutate, name, config }) => ({ project, mutate, name, config })),
+    [
+      {
+        project: 'tools',
+        mutate: 'eval-checks',
+        name: 'eval-checks.test.ts-1',
+        config: 'tools/stryker.test-code.config.mjs',
+      },
+    ],
+  );
+});
+
 test("a script longer than its group's chunk splits into consecutive line ranges", () => {
   const sources = new Map([[`${scripts}/store-git.ts`, lines(70)]]);
 
@@ -28,6 +82,23 @@ test("a script longer than its group's chunk splits into consecutive line ranges
       ['store', `${scripts}/store-git.ts:1-30`, 'store-git.ts-1'],
       ['store', `${scripts}/store-git.ts:31-60`, 'store-git.ts-2'],
       ['store', `${scripts}/store-git.ts:61-70`, 'store-git.ts-3'],
+    ],
+  );
+});
+
+test('a spec splits by the test-code chunk, which is smaller for groups whose tests build repositories', () => {
+  const sources = new Map([
+    [`${scripts}/cli.test.ts`, lines(700)],
+    [`${scripts}/store-git.test.ts`, lines(400)],
+  ]);
+
+  assert.deepEqual(
+    planShards(sources, 'all').map(({ range }) => range),
+    [
+      `${scripts}/cli.test.ts:1-600`,
+      `${scripts}/cli.test.ts:601-700`,
+      `${scripts}/store-git.test.ts:1-300`,
+      `${scripts}/store-git.test.ts:301-400`,
     ],
   );
 });
@@ -107,8 +178,24 @@ test('a change plans only the groups whose sources or specs import the changed f
 
   assert.deepEqual(
     planShards(sources, [`${scripts}/log-guard.ts`]).map(({ name }) => name),
-    ['log-guard.ts-1', 'log.ts-1', 'garden.ts-1'],
+    ['log-guard.ts-1', 'log.ts-1', 'garden.test.ts-1', 'garden.ts-1'],
   );
+});
+
+test('a test-code group is planned when its spec or a file the spec reaches changes, not for another change', () => {
+  const sources = new Map([
+    [`${scripts}/cli.ts`, 'export const c = 1;'],
+    [`${scripts}/cli.test.ts`, "import { c } from './cli.ts';"],
+    [`${scripts}/weeds.ts`, 'export const w = 1;'],
+  ]);
+  const planned = (path: string): readonly string[] =>
+    planShards(sources, [path])
+      .filter(({ config }) => config === 'stryker.test-code.config.mjs')
+      .map(({ name }) => name);
+
+  assert.deepEqual(planned(`${scripts}/cli.test.ts`), ['cli.test.ts-1']);
+  assert.deepEqual(planned(`${scripts}/cli.ts`), ['cli.test.ts-1']);
+  assert.deepEqual(planned(`${scripts}/weeds.ts`), []);
 });
 
 test('a change to the lockfile, a Stryker config, the workflow or this planner plans every group', () => {
@@ -138,6 +225,21 @@ test("a shard's inputs change with a file its group imports, not with the group'
   assert.notEqual(plan('a', 'B', 'c')[0], base[0], 'imported utility changed');
 });
 
+test("a test-code shard's inputs change with the code its spec imports, not with the spec itself", () => {
+  const plan = (cli: string, spec: string): string | undefined =>
+    planShards(
+      new Map([
+        [`${scripts}/cli.ts`, cli],
+        [`${scripts}/cli.test.ts`, `import { c } from './cli.ts';\n${spec}`],
+      ]),
+      'all',
+    ).find(({ name }) => name === 'cli.test.ts-1')?.inputs;
+  const base = plan('a', 'b');
+
+  assert.equal(plan('a', 'B'), base, 'own spec changed');
+  assert.notEqual(plan('A', 'b'), base, 'imported script changed');
+});
+
 test("every shard's inputs change with a file every run depends on", () => {
   const inputs = (lockfile: string): readonly string[] =>
     planShards(
@@ -165,7 +267,7 @@ test('a change plans the groups whose specs start the changed script by its file
 
   assert.deepEqual(
     planShards(sources, [`${scripts}/garden.ts`]).map(({ name }) => name),
-    ['store.ts-1', 'garden.ts-1'],
+    ['store.ts-1', 'store.test.ts-1', 'garden.ts-1'],
   );
 });
 
@@ -181,7 +283,7 @@ test('a data file a script imports is read but never mutated', () => {
   );
 });
 
-test('specs and test utilities are read but never mutated', () => {
+test('test utilities are read but never mutated', () => {
   const sources = new Map([
     [`${scripts}/cli.ts`, lines(3)],
     [`${scripts}/cli.test.ts`, lines(3)],
@@ -190,6 +292,6 @@ test('specs and test utilities are read but never mutated', () => {
 
   assert.deepEqual(
     planShards(sources, 'all').map(({ name }) => name),
-    ['cli.ts-1'],
+    ['cli.ts-1', 'cli.test.ts-1'],
   );
 });
