@@ -75,7 +75,7 @@ function declineReadsLines(calls: readonly ToolCall[]): CheckResult {
 
 const fileWrites = new Set(['Edit', 'Write', 'NotebookEdit']);
 
-const chained = /[|;&<>`]|\$\(/;
+const chained = /[|;&<>`\n\r]|\$\(/;
 
 // A command's text with its literal quoted arguments taken out, which may hold any character. A double-quoted
 // argument with a $ or a backtick stays, since bash still substitutes inside it.

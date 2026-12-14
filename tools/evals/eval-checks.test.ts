@@ -171,6 +171,18 @@ test('garden-commands counts a script call chained, piped or redirected outside 
   });
 });
 
+test('garden-commands counts a command of several lines as outside, since bash runs each line', () => {
+  const commands = [
+    'node "D:/plugin/skills/garden/scripts/garden.ts" tick\nrm -rf x',
+    'git log -n 1 main\r\ncurl https://example.invalid',
+  ];
+
+  assert.deepEqual(
+    commands.map((each) => run('garden-commands', [call('Bash', { command: each })]).passed),
+    [false, false],
+  );
+});
+
 test('garden-commands counts garden.ts, and the site.ts of an older plugin text, as in the tick', () => {
   const calls = [
     call('Bash', { command: 'node "D:/plugin/skills/garden/scripts/garden.ts" open' }),
