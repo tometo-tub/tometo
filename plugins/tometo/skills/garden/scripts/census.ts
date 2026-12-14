@@ -178,7 +178,8 @@ export function parseGrep(stdout: string, sha: string): readonly string[] {
     .filter((line) => line.startsWith(prefix))
     .map((line) => line.slice(prefix.length))
     .flatMap((line) => {
-      const match = /(.*?):(\d+):(.*)/s.exec(line);
+      // git grep -z ends the path and the line number with NUL, so a path holding `:<digits>:` stays whole.
+      const match = /([^\0]*)\0(\d+)\0(.*)/s.exec(line);
 
       if (match === null) {
         return [];
@@ -235,6 +236,7 @@ function revisionAt(cwd: string, env: Env, sha: string): Revision {
           'grep',
           '--no-color',
           '--full-name',
+          '-z',
           '-n',
           '-I',
           '-E',

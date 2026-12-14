@@ -310,7 +310,11 @@ test('a census taken from a subdirectory counts the whole repository', async (t)
 });
 
 test('git grep output counts only lines of the revision asked for that carry a line number', () => {
-  assert.deepEqual(parseGrep('abc:a.ts:1:x\nxyz:b.ts:2:y\nabc:no line number\n', 'abc'), ['a.ts:1: x']);
+  assert.deepEqual(parseGrep('abc:a.ts\x001\x00x\nxyz:b.ts\x002\x00y\nabc:no line number\n', 'abc'), ['a.ts:1: x']);
+});
+
+test('git grep output files a hit under its whole path when the path holds a colon and digits', () => {
+  assert.deepEqual(parseGrep('abc:src/a:5:b.ts\x003\x00x\n', 'abc'), ['src/a:5:b.ts:3: x']);
 });
 
 test('the delta matches hits by path and text, wherever the line moved', () => {
@@ -358,7 +362,7 @@ test('a census in a folder that does not exist fails with the reason git could n
 });
 
 test('git grep output keeps colons inside the matched text', () => {
-  assert.deepEqual(parseGrep('abc:src/a.ts:3:  const x = { a: 1 } as any;\nother line\n', 'abc'), [
+  assert.deepEqual(parseGrep('abc:src/a.ts\x003\x00  const x = { a: 1 } as any;\nother line\n', 'abc'), [
     'src/a.ts:3: const x = { a: 1 } as any;',
   ]);
 });
