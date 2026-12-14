@@ -97,16 +97,7 @@ test('blind gives the judge each run under a letter with its calls, report, meta
       texts.filter((text) => text.includes('<plugin>/x.ts')).length,
       keyed.map(([letter]) => runJson(letter)),
     ],
-    [
-      ['a', 'b'],
-      [],
-      2,
-      keyed.map(([, runDir]) => ({
-        model: 'sonnet',
-        checkout: checkout(runDir),
-        garden: older(runDir) ? `${checkout(runDir)}.garden` : checkout(runDir),
-      })),
-    ],
+    [['a', 'b'], [], 2, keyed.map(([, runDir]) => ({ model: 'sonnet', checkout: checkout(runDir) }))],
   );
   assert.deepEqual(
     isRecord(key) ? Object.values(key).sort() : [],

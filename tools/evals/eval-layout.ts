@@ -74,8 +74,6 @@ export function olderGardenClone(sample: string): string {
 }
 
 export interface GardenLayout {
-  // Where the run's garden is.
-  readonly garden: string;
   // Where the census patterns file goes.
   readonly patternsFolder: string;
   // The folders a run's session must reach besides the sample.
@@ -87,8 +85,8 @@ export function gardenLayout(sample: string): GardenLayout {
   const older = olderGardenClone(sample);
 
   return existsSync(older)
-    ? { garden: older, patternsFolder: `${older}/.garden`, addDirs: [older] }
-    : { garden: sample, patternsFolder: `${sample}/.tometo`, addDirs: [] };
+    ? { patternsFolder: `${older}/.garden`, addDirs: [older] }
+    : { patternsFolder: `${sample}/.tometo`, addDirs: [] };
 }
 
 // A run folder's eval folder, two levels up.
