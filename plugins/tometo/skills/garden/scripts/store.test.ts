@@ -162,18 +162,20 @@ test('an event file git cannot read stops the read with the error git gives', (t
   assert.throws(() => readLog(openClone(dir)), { message: /^git cat-file --batch: fatal: invalid object type$/ });
 });
 
-test('an append on a log holding the largest clock a whole number allows is refused, and writes nothing', (t) => {
+test('an event whose clock is past the events the log holds is skipped and named, so an append still lands', (t) => {
   const dir = planted(t);
   const clone = openClone(dir);
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const top = { ...addDraft(1), uuid, clock: Number.MAX_SAFE_INTEGER, at: now.toISOString() };
   writeToLogByHand(dir, eventPath(uuid), JSON.stringify(top));
-  const tip = git(dir, ['rev-parse', logRef]);
 
-  assert.throws(() => append(clone, () => ({ drafts: [addDraft(2)] }), now), {
-    message: `${logRef} holds clock 9007199254740991; the next clock would pass the largest whole number`,
-  });
-  assert.equal(git(dir, ['rev-parse', logRef]), tip);
+  append(clone, () => ({ drafts: [addDraft(2)] }), now);
+  const replica = readLog(clone);
+
+  assert.deepEqual(
+    [replica.events.map(({ clock }) => clock), replica.skipped],
+    [[1], [{ path: eventPath(uuid), why: 'clock 9007199254740991 is past the 2 events the log holds' }]],
+  );
 });
 
 test('an append of an event its own reader would skip is refused with the reason, and writes nothing', (t) => {

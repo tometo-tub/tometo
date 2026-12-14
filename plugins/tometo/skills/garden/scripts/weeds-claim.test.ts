@@ -194,7 +194,7 @@ test('claim --class of a class another writer holds prints taken with the holder
   const dir = planted(t);
   addWeed(dir, 'src/a.ts:1');
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
-  const held = { op: 'claim', uuid, clock: 9, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
+  const held = { op: 'claim', uuid, clock: 2, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
   writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
@@ -315,7 +315,7 @@ test('groups --ready leaves out a class another writer holds and keeps one this 
   });
   cli(dir, ['claim', '--class', 'todo-marker'], process.env, now);
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
-  const held = { op: 'claim', uuid, clock: 99, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
+  const held = { op: 'claim', uuid, clock: 2, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
   writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
 
   assert.deepEqual(readyRows(dir), ['todo-marker']);

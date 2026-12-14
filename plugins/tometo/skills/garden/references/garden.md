@@ -176,7 +176,8 @@ deletes it. A run that exits 2 writes no pending census. `weeds.ts` appends even
 plumbing only: a commit per command, moved onto the ref only if no other run moved it first, so two runs on one machine
 both land. An entry in the log it cannot read (an event file that is not JSON, an event the scripts would not write, an
 object the repository lacks, a submodule entry) is skipped and named on stderr with the reason. Among the events the
-scripts would not write: one with no `uuid`, `clock` or `at`, or whose `uuid` is not its file name; one of an unknown
+scripts would not write: one with no `uuid`, `clock` or `at`, whose `uuid` is not its file name, or whose `clock` is
+past the count of the log's entries (a writer's clock is one past the highest it read); one of an unknown
 `op`, of a class that is not a kebab-case class id, or with a line break or control character in a field the scripts
 print; an add whose id is not the weed id of its class, `where` and source, whose layer is not 1 to 6, whose `where` is
 blank or whose source names no kind; a close whose `ids` list is empty or holds something other than a weed id, whose

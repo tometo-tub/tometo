@@ -47,7 +47,7 @@ test('close --id of a weed whose class another writer holds a claim of exits 1, 
   const dir = planted(t);
   const id = addWeed(dir, 'src/a.ts:1');
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
-  const held = { op: 'claim', uuid, clock: 9, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
+  const held = { op: 'claim', uuid, clock: 2, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
   writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
 
   const closed = cli(dir, ['close', '--id', id, '--one-off', 'generated code'], process.env, now);

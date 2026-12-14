@@ -376,7 +376,7 @@ test('bed for a class another writer holds exits 1 and names the holder', (t) =>
   const at = new Date();
   const until = new Date(at.getTime() + 60 * 60 * 1000).toISOString();
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
-  const held = { op: 'claim', uuid, clock: 9, at: at.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
+  const held = { op: 'claim', uuid, clock: 1, at: at.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
   writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until }));
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);

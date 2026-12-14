@@ -211,9 +211,18 @@ export function readReplica(repository: string, tip: string): Replica {
     throw new Error(`${logRef} is in format ${JSON.stringify(format)}, which this version cannot read; update tometo`);
   }
 
+  // A writer's clock is one past the highest it read, and events are never removed, so no event a writer stamped has a
+  // clock past the count of the log's entries. One that does would push every later clock out of range.
+  const entries = blobs.size - 1 + skipped.length;
   const parsed = [...blobs]
     .filter(([path]) => path !== 'garden.json')
-    .map(([path, text]) => ({ path, event: parseEvent(path, text) }));
+    .map(([path, text]) => {
+      const event = parseEvent(path, text);
+
+      return typeof event !== 'string' && event.clock > entries
+        ? { path, event: `clock ${String(event.clock)} is past the ${String(entries)} events the log holds` }
+        : { path, event };
+    });
 
   return {
     tip,
@@ -300,13 +309,7 @@ export function append<T extends { readonly drafts: readonly EventDraft[] }>(
 
     refuseMachinePaths(clone, drafts);
 
-    const maxClock = maxClockOf(replica.events);
-
-    if (!Number.isSafeInteger(maxClock + drafts.length)) {
-      throw new Error(`${logRef} holds clock ${String(maxClock)}; the next clock would pass the largest whole number`);
-    }
-
-    const files = stamp(drafts, maxClock, now).map((event) => ({
+    const files = stamp(drafts, maxClockOf(replica.events), now).map((event) => ({
       path: eventPath(event.uuid),
       text: JSON.stringify(event),
     }));

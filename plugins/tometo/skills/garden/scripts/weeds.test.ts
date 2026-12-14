@@ -1584,7 +1584,7 @@ test('a close of a class another writer holds a claim on exits 1, names the hold
   const claim = {
     op: 'claim',
     uuid,
-    clock: 9,
+    clock: 2,
     at: at.toISOString(),
     class: 'any-type',
     writer: 'w',
