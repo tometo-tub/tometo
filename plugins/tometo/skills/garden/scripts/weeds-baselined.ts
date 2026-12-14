@@ -4,7 +4,7 @@
 // name's group defines too, a baselined id that is no open weed of the class, and a list of every open weed.
 import { definedName, namesOnLines } from './census-duplicates.ts';
 import { censusIn } from './census-seed.ts';
-import { holdsWhole, placeOf } from './log-fields.ts';
+import { placeOf } from './log-fields.ts';
 import { bedCommit } from './log.ts';
 import type { Garden, OpenWeed, TendedTarget } from './log.ts';
 import { catFileBatch, linesOf, noLazyFetch, optionalGit } from './store-git.ts';
@@ -27,6 +27,24 @@ export function checksAtBed(clone: Clone, by: string, checks: readonly string[])
   return objects.find(([, object]) => object.kind !== 'blob')?.[0] ?? texts;
 }
 
+const pathCharacter = /[\w./-]/;
+// What a path may follow inside one path token: nothing, `./` and `../` segments, or an absolute path from `/`. A
+// named folder before it (`lib/src/a.ts`) makes it another file's path.
+const pathLead = /^(?:\/|(?:\.\.?\/)*$)/;
+
+/** Whether text names path whole: as a path token, or its end after a lead pathLead allows. */
+function namesPath(text: string, path: string): boolean {
+  for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
+    const lead = /[\w./-]*$/.exec(text.slice(0, at))?.[0] ?? '';
+
+    if (pathLead.test(lead) && !pathCharacter.test(text.charAt(at + path.length))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function refused(line: string): BaselineRefusal {
   return { said: 'refused', line, drafts: [] };
 }
@@ -45,8 +63,7 @@ export function baselineRefusal(
 ): BaselineRefusal | undefined {
   const ofClass = garden.open.filter((weed) => weed.class === target.class);
   const isBaselined = (weed: OpenWeed): boolean => target.baselined.includes(weed.id);
-  const inCheck = (weed: OpenWeed): boolean =>
-    checkTexts.some((text) => holdsWhole(text, placeOf(weed.where), /[\w./-]/));
+  const inCheck = (weed: OpenWeed): boolean => checkTexts.some((text) => namesPath(text, placeOf(weed.where)));
   const outsideChecks = ofClass.find((weed) => isBaselined(weed) && !inCheck(weed));
 
   if (outsideChecks !== undefined) {

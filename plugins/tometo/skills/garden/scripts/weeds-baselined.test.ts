@@ -71,6 +71,30 @@ test('a tended close-class takes a --baselined weed whose file one of its --chec
   assert.deepEqual([closed.status, closed.stderr, closed.stdout], [0, '', 'closed 1; local\n']);
 });
 
+test('a tended close-class takes a --baselined weed whose file a --check file names from ./ or as an absolute path', (t) => {
+  const dir = checkout(t);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'census:any-type']);
+  const by = tendedBy(dir, 'any-type', {
+    'tsconfig.json': '{ "exclude": ["./src/b.ts", "/repo/src/c.ts"] }\n',
+  });
+
+  const closed = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    by,
+    '--check',
+    'tsconfig.json',
+    '--baselined',
+    `${weedId('any-type', 'src/b.ts:1', 'census:any-type')},${weedId('any-type', 'src/c.ts:1', 'census:any-type')}`,
+  ]);
+
+  assert.deepEqual([closed.status, closed.stderr, closed.stdout], [0, '', 'closed 1; local\n']);
+});
+
 test('a tended close-class refuses a --baselined weed whose file no --check file names, and closes nothing', (t) => {
   const dir = checkout(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
