@@ -395,6 +395,8 @@ function syncWithOrigin(
       ...result
     } = syncOnce(clone, { fetchUrl, pushUrl, timeoutMs, pendingSha, now });
     givenBack = [...givenBack, ...givenBackThisTry];
+    // A try keeps the shared content of each conflict, so a later try lists the path again only after origin changed it
+    // again; a skipped file stays skipped on every try, so the tries list it once.
     conflicts = [...conflicts, ...result.conflicts];
     skipped = [...new Set([...skipped, ...result.skipped])];
 

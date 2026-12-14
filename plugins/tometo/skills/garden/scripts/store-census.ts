@@ -15,7 +15,7 @@ import {
   refsUnder,
 } from './store-git.ts';
 import { commitStream, lostToAnotherWriter } from './store-log.ts';
-import type { Located, LostToAnotherWriter, Clone } from './store-log.ts';
+import type { Located, LostToAnotherWriter } from './store-log.ts';
 
 export const censusRef = `${sharedNamespace}census`;
 
@@ -121,7 +121,7 @@ export function holdsCensusCovering(checkout: Located, pendingSha: string): bool
   return pending !== undefined || covers(checkout, censusAt(checkout, local), pendingSha);
 }
 
-function censusAt(checkout: Pick<Clone, 'path'>, local: string | undefined): Census | undefined {
+function censusAt(checkout: Located, local: string | undefined): Census | undefined {
   return local === undefined ? undefined : readableCensus(checkout.path, local);
 }
 

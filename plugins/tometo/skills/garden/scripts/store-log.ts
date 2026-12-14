@@ -70,11 +70,11 @@ export type LostToAnotherWriter = typeof lostToAnotherWriter;
 // plus the files given.
 export function writeLogIfStill(
   checkout: Located,
-  tip: string | null,
+  tip: string | undefined,
   files: readonly CommitFile[],
   merge?: string,
 ): boolean {
-  const parents = [...(tip === null ? [] : [tip]), ...(merge === undefined ? [] : [merge])];
+  const parents = [...(tip === undefined ? [] : [tip]), ...(merge === undefined ? [] : [merge])];
   const imported = runGit(checkout.path, ['fast-import', '--quiet', '--done', '--date-format=rfc2822'], {
     input: commitStream(checkout, logRef, 'garden: log\n', files, parents),
   });
@@ -83,7 +83,7 @@ export function writeLogIfStill(
     return true;
   }
 
-  if ((refTip(checkout.path, logRef) ?? null) === tip) {
+  if (refTip(checkout.path, logRef) === tip) {
     throw new Error(`git fast-import ${logRef}: ${imported.stderr.trim()}`);
   }
 
@@ -93,7 +93,7 @@ export function writeLogIfStill(
 export const writerKey = 'tometo.writer';
 
 export function startLog(checkout: Located): void {
-  writeLogIfStill(checkout, null, [{ path: 'garden.json', text: JSON.stringify({ format: logFormat }) }]);
+  writeLogIfStill(checkout, undefined, [{ path: 'garden.json', text: JSON.stringify({ format: logFormat }) }]);
 }
 
 export function plantWriter(repository: string): void {
@@ -239,7 +239,7 @@ export function noLogAt(repository: string): Error {
   return new Error(`no garden in ${repository}; run garden.ts open first`);
 }
 
-export function readLog(checkout: Pick<Clone, 'path'>): Replica {
+export function readLog(checkout: Located): Replica {
   const tip = refTip(checkout.path, logRef);
 
   if (tip === undefined) {
