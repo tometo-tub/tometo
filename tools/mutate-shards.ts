@@ -9,17 +9,16 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { configOf, groupOf, type Kind, type Project, runsSpec, strykerConfigs } from './mutation-groups.ts';
 
 export interface Shard {
-  readonly project: 'tometo' | 'tools';
+  readonly project: Project;
   readonly mutate: string;
   readonly range: string;
   readonly name: string;
   readonly inputs: string;
   readonly config: string;
 }
-
-type Kind = 'code' | 'test-code';
 
 // Lines per shard, sized for a slowest job of about ten minutes against the 15-minute limit. Measured worst cases in
 // CI, seconds per line: store 16, garden 7, weeds 3.4, the rest 2.4, census 1.8.
@@ -31,39 +30,6 @@ const chunkLines: Readonly<
   code: { groups: { store: 30, garden: 80, census: 300, weeds: 150 }, other: 200 },
   'test-code': { groups: { store: 1200, garden: 1200 }, other: 2400 },
 };
-
-// A script or eval module is mutated as code, a spec as test code; test utilities and data are never mutated.
-function kindOf(path: string): Kind | undefined {
-  const file = posix.basename(path);
-
-  if (!/^(?:plugins\/tometo\/skills\/[^/]+\/scripts|tools\/evals)\/[^/]+\.ts$/.test(path) || file.startsWith('test-')) {
-    return undefined;
-  }
-
-  return file.endsWith('.test.ts') ? 'test-code' : 'code';
-}
-
-// A plugin script's group takes every module of its name before the first hyphen; an eval module and a spec are
-// groups of their own, so a test-code run runs only the spec it mutates.
-function groupOf(path: string, kind: Kind): { readonly project: Shard['project']; readonly mutate: string } {
-  const project = path.startsWith('tools/') ? 'tools' : 'tometo';
-  const module = posix.basename(posix.basename(path, '.ts'), '.test');
-
-  return { project, mutate: project === 'tools' || kind === 'test-code' ? module : (module.split('-')[0] ?? module) };
-}
-
-// The Stryker config a shard's job runs.
-const configs: Readonly<Record<Shard['project'], Readonly<Record<Kind, string>>>> = {
-  tometo: { code: 'stryker.config.mjs', 'test-code': 'stryker.test-code.config.mjs' },
-  tools: { code: 'tools/stryker.config.mjs', 'test-code': 'tools/stryker.test-code.config.mjs' },
-};
-
-// The specs Stryker runs for a group, as stryker.config.mjs and tools/stryker.config.mjs select them.
-function runsSpec(project: Shard['project'], mutate: string, path: string): boolean {
-  const file = posix.basename(path);
-
-  return file.endsWith('.test.ts') && (project === 'tools' ? path.startsWith('tools/') : file.startsWith(mutate));
-}
 
 // A file depends on every known file it names in a quoted relative path or bare file name: what it imports, and the
 // scripts and data its tests start or read by name, as `join(import.meta.dirname, 'garden.ts')`.
@@ -93,7 +59,8 @@ export const shared: ReadonlySet<string> = new Set([
   'package-lock.json',
   'plugins/tometo/package-lock.json',
   'stryker.base.mjs',
-  ...Object.values(configs).flatMap((byKind) => Object.values(byKind)),
+  ...strykerConfigs,
+  'tools/mutation-groups.ts',
   'tsconfig.base.json',
   'plugins/tometo/tsconfig.json',
   'tools/tsconfig.json',
@@ -110,9 +77,8 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
     kind: Kind,
   ): { readonly wanted: boolean; readonly inputs: string } => {
     const roots = paths.filter((path) => {
-      const pathKind = kindOf(path);
-      const group = pathKind === undefined ? undefined : groupOf(path, pathKind);
-      const inGroup = pathKind === kind && group?.project === project && group.mutate === mutate;
+      const group = groupOf(path);
+      const inGroup = group?.kind === kind && group.project === project && group.mutate === mutate;
 
       return inGroup || (kind === 'code' && runsSpec(project, mutate, path));
     });
@@ -133,13 +99,13 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
   };
 
   return [...sources].flatMap(([path, text]) => {
-    const kind = kindOf(path);
+    const group = groupOf(path);
 
-    if (kind === undefined) {
+    if (group === undefined) {
       return [];
     }
 
-    const { project, mutate } = groupOf(path, kind);
+    const { project, mutate, kind } = group;
     const key = `${project}/${mutate}/${kind}`;
     const { wanted, inputs } = plans.get(key) ?? plan(project, mutate, kind);
 
@@ -159,7 +125,7 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
         range: `${path}:${String(from)}-${String(to)}`,
         name: `${file}-${String(index + 1)}`,
         inputs,
-        config: configs[project][kind],
+        config: configOf(project, kind),
       }),
     );
   });

@@ -7,6 +7,7 @@ import type { CreateDependencies, CreateNodes, ProjectGraphExternalNode, TargetC
 import { DependencyType } from '@nx/devkit';
 import ts from 'typescript';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { scriptGroup } from '../mutation-groups.ts';
 
 interface InstalledPackage {
   readonly version: string;
@@ -110,11 +111,11 @@ export function lockfileDrift(packageJson: unknown, lockfile: Lockfile): readonl
 }
 
 function scriptNames(pluginRoot: string): readonly string[] {
-  const files = globSync('skills/*/scripts/*.ts', { cwd: pluginRoot })
-    .map((path) => basename(path))
-    .filter((file) => !file.endsWith('.test.ts') && !file.startsWith('test-'));
+  const groups = globSync('skills/*/scripts/*.ts', { cwd: pluginRoot }).flatMap(
+    (path) => scriptGroup(basename(path)) ?? [],
+  );
 
-  return [...new Set(files.map((file) => basename(file, '.ts').split('-')[0] ?? file))].sort();
+  return [...new Set(groups)].sort();
 }
 
 function mutateTarget(script: string): TargetConfiguration {
