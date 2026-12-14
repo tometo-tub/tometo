@@ -188,7 +188,7 @@ printed). Leave out each file the range leaves as the base has it (`git -C "<bed
 <path>` exits 0, `<to>` being the range's end): those are base changes the other clone merged in, already reviewed
 when they landed. This clone's own commits can show too when another clone tended on top of them. When a file left is a package manifest, a lockfile, CI, hook or tool config, or a test
 file, report those paths and stop without reading them. Otherwise read the rest of the diff, and when it changes an
-install or lifecycle script or code the checks of step 4 run (a lint rule or plugin, a script), report those files and
+install or lifecycle script or code the checks of step 4 run (a lint rule or plugin, a script, source a test imports), report those files and
 stop. A stop is so a human reviews them before they run on this machine. The report gives the `clear` command from the JSON, for the
 human to run once they have reviewed the range, and says to start any other work in a new session; you never run
 `clear` yourself. `bed` exits 2 when origin's bed no longer holds commits it took that no human reviewed: report
