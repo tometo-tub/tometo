@@ -99,7 +99,7 @@ A previous attempt produced this description, which at ${String(description.leng
 Rewrite it to be under ${String(maxDescription)} characters while keeping the most important trigger words and intent coverage. Respond with only the new description in <new_description> tags.`;
 }
 
-function unquoted(text: string): string {
+function withoutQuotes(text: string): string {
   return text.trim().replace(/^"+|"+$/g, '');
 }
 
@@ -110,5 +110,5 @@ export function parseDescription(text: string): string {
     throw new Error(`the improve call answered without <new_description> tags: ${text}`);
   }
 
-  return unquoted(tagged);
+  return withoutQuotes(tagged);
 }
