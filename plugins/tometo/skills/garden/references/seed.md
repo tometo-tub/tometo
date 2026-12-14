@@ -5,7 +5,8 @@ The census records every current hit as its starting count, so nothing in it is 
 repository already shows instead, so the first tend pass has evidence to work from. Read `weeds.md`, in the same
 folder as this file, first. Queue with the tick's step 4 command, and stay in the repository's working directory
 throughout. Run all four steps: the records and the history find the weeds the census cannot, so a seed that stops
-after the seed list misses them.
+after the seed list misses them. `<skill dir>` in the commands below is the skill's folder, the path the tick's own
+commands in SKILL.md name, with `/` between its folders.
 
 ## 1. The seed list
 
@@ -15,7 +16,7 @@ it lists, naming that reason. The same suppression with the same reason in two o
 file. Before you decide the lines of a census pattern's class, print them with their hits:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" lines --class <class> --census <sha>
+node "<skill dir>/scripts/weeds.ts" lines --class <class> --census <sha>
 ```
 
 It prints each `=` line of the class, each followed by the hits the census holds for it, and last
@@ -24,7 +25,7 @@ says the output was saved to a file, Read that file in parts with an offset and 
 line. Decline with
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" decline --class <class> --where <path> --reason "<why it is no weed>" --census <sha> --read <token>
+node "<skill dir>/scripts/weeds.ts" decline --class <class> --where <path> --reason "<why it is no weed>" --census <sha> --read <token>
 ```
 
 which keeps the line's weed out of the queue for good. `<sha>` is the census's commit, as in the tick's add command,
@@ -111,7 +112,7 @@ Look for reverts, "again", "still", "re-fix", repeated subjects and clean-up run
 20 commits a page at a time, as the tick's step 3 reads its range, with a budget of 72,000 characters (three pages):
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/diffs.ts" <commit>..<sha> --chars 72000
+node "<skill dir>/scripts/diffs.ts" <commit>..<sha> --chars 72000
 ```
 
 `<commit>` is the 21st line's commit in the log above, and `<sha>` the census's commit; with 21 lines or fewer, take
@@ -123,7 +124,7 @@ log scan above flagged, up to five, the clean-ups first. Read each in one page b
 its line in the log:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/diffs.ts" <commit> --chars 24000
+node "<skill dir>/scripts/diffs.ts" <commit> --chars 24000
 ```
 
 A commit that marks `skip` there is too large for the seed pass, and the first commit, which `diffs.ts` refuses as it
