@@ -120,7 +120,7 @@ import type { AddInput, AddOutcome, CloseOutcome, CloseRequest, Group, OpenWeed,
 import { isMainModule, processIo, reasonOf, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 import { claim, claimedByLine, claimRefusalLine } from './weeds-claim.ts';
-import { eventsReportingSkipped, reportShared } from './weeds-report.ts';
+import { eventsReportingSkipped, refuse, reportShared } from './weeds-report.ts';
 import type { SyncSeams } from './weeds-report.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
@@ -403,9 +403,7 @@ function add(io: Io, flags: Flags, now: Date): number {
     );
 
   if (problem !== null) {
-    io.err(`weeds add: ${problem}\n`);
-
-    return 2;
+    return refuse(io, 'add', problem, 2);
   }
 
   // An add without --where failed validation, so every input has its path.
@@ -416,9 +414,7 @@ function add(io: Io, flags: Flags, now: Date): number {
   const offList = seeds === undefined ? null : firstOf(inputs, (input) => offSeedList(seeds, input.class, input.where));
 
   if (offList !== null) {
-    io.err(`weeds add: ${offList}\n`);
-
-    return 2;
+    return refuse(io, 'add', offList, 2);
   }
 
   const named =
@@ -491,9 +487,7 @@ function decline(io: Io, flags: Flags, now: Date): number {
       : '--reason must not be empty');
 
   if (problem !== null) {
-    io.err(`weeds decline: ${problem}\n`);
-
-    return 2;
+    return refuse(io, 'decline', problem, 2);
   }
 
   const clone = openClone(io.cwd);
@@ -501,9 +495,7 @@ function decline(io: Io, flags: Flags, now: Date): number {
   const refusal = declineRefusal(io.cwd, census, request);
 
   if (refusal !== null) {
-    io.err(`weeds decline: ${refusal}\n`);
-
-    return 2;
+    return refuse(io, 'decline', refusal, 2);
   }
 
   if (where === undefined) {
@@ -536,18 +528,14 @@ function lines(io: Io, flags: Flags): number {
       : null);
 
   if (problem !== null) {
-    io.err(`weeds lines: ${problem}\n`);
-
-    return 2;
+    return refuse(io, 'lines', problem, 2);
   }
 
   const census = censusIn(openClone(io.cwd).path, flags.census);
   const read = census === undefined ? undefined : seedLinesRead(census, weedClass);
 
   if (read === undefined || read.lines.length === 0) {
-    io.err(`weeds lines: ${noSeedLine(weedClass)}\n`);
-
-    return 2;
+    return refuse(io, 'lines', noSeedLine(weedClass), 2);
   }
 
   [...read.lines, `read ${weedClass} ${read.token}`].forEach((line) => {
@@ -588,27 +576,21 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
   const request = parseCloseFlags(command, flags);
 
   if (typeof request === 'string') {
-    io.err(`weeds ${command}: ${request}\n`);
-
-    return 2;
+    return refuse(io, command, request, 2);
   }
 
   const clone = openClone(io.cwd);
   const checks = request.kind === 'tended' ? checksAtBed(clone, request.by, request.check) : undefined;
 
   if (typeof checks === 'string') {
-    io.err(`weeds ${command}: --check ${checks} is no file at ${request.by}\n`);
-
-    return 2;
+    return refuse(io, command, `--check ${checks} is no file at ${request.by}`, 2);
   }
 
   const before = sync(clone, { ...seams, attempts: syncTries.quick }, now);
   const refusal = 'class' in request.target ? claimRefusalLine(clone, request.target.class, before, now) : undefined;
 
   if (refusal !== undefined) {
-    io.err(`weeds ${command}: ${refusal}\n`);
-
-    return 1;
+    return refuse(io, command, refusal, 1);
   }
 
   if (!isShared(before)) {
@@ -631,20 +613,14 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
 
   switch (outcome.said) {
     case 'refused': {
-      io.err(`weeds ${command}: ${outcome.line}\n`);
-
-      return 1;
+      return refuse(io, command, outcome.line, 1);
     }
     case 'claimed by another': {
-      io.err(`weeds ${command}: ${claimedByLine(outcome.claim)}\n`);
-
-      return 1;
+      return refuse(io, command, claimedByLine(outcome.claim), 1);
     }
     case 'nothing open': {
       const target = 'id' in request.target ? request.target.id : request.target.class;
-      io.err(`weeds ${command}: nothing open for ${target}\n`);
-
-      return 1;
+      return refuse(io, command, `nothing open for ${target}`, 1);
     }
     case 'closed':
     case 'kept': {
@@ -659,9 +635,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
 
 function claimCommand(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
   if (flags.class !== undefined && !classPattern.test(flags.class)) {
-    io.err('weeds claim: --class must be kebab-case\n');
-
-    return 2;
+    return refuse(io, 'claim', '--class must be kebab-case', 2);
   }
 
   return claim(io, openClone(io.cwd), flags.class ?? null, now, seams);
@@ -672,9 +646,7 @@ function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
   const weedClass = flags.class ?? '';
 
   if (!classPattern.test(weedClass)) {
-    io.err('weeds release: --class must be kebab-case\n');
-
-    return 2;
+    return refuse(io, 'release', '--class must be kebab-case', 2);
   }
 
   const clone = openClone(io.cwd);
@@ -699,18 +671,14 @@ function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
 
 function groups(io: Io, flags: Flags, now: Date): number {
   if (flags.ready && flags.min !== undefined) {
-    io.err('weeds groups: --ready and --min go apart; give one or the other\n');
-
-    return 2;
+    return refuse(io, 'groups', '--ready and --min go apart; give one or the other', 2);
   }
 
   const minText = flags.min ?? '1';
   const min = wholeNumber(minText);
 
   if (!Number.isInteger(min) || min < 1) {
-    io.err(`weeds groups: --min must be a whole number of at least 1, got ${minText}\n`);
-
-    return 2;
+    return refuse(io, 'groups', `--min must be a whole number of at least 1, got ${minText}`, 2);
   }
 
   const clone = openClone(io.cwd);
@@ -800,9 +768,7 @@ function main(argv: readonly string[], io: Io, now: Date, seams: SyncSeams): num
   const stray = named.find((flag) => !command.flags.some((name) => name === flag));
 
   if (stray !== undefined) {
-    io.err(`weeds ${command.name}: --${stray} is not an option of ${command.name}\n`);
-
-    return 2;
+    return refuse(io, command.name, `--${stray} is not an option of ${command.name}`, 2);
   }
 
   const repeated = named.find(
@@ -810,9 +776,7 @@ function main(argv: readonly string[], io: Io, now: Date, seams: SyncSeams): num
   );
 
   if (repeated !== undefined) {
-    io.err(`weeds ${command.name}: --${repeated} goes once with ${command.name}\n`);
-
-    return 2;
+    return refuse(io, command.name, `--${repeated} goes once with ${command.name}`, 2);
   }
 
   return command.run(io, values, now, seams);
