@@ -178,8 +178,8 @@ export function validateAdd(input: AddValues): string | null {
   return input.where === undefined ? (classProblem(input.class) ?? '--where must not be empty') : valuesProblem(input);
 }
 
-/** What is wrong with the values, checking a --where only when one is given. */
-function valuesProblem(input: AddValues): string | null {
+/** What is wrong with the values, checking a --where only when one is given; noteFlag names the flag the note came in. */
+function valuesProblem(input: AddValues, noteFlag: 'note' | 'reason' = 'note'): string | null {
   const wrongClass = classProblem(input.class);
 
   if (wrongClass !== null) {
@@ -190,18 +190,18 @@ function valuesProblem(input: AddValues): string | null {
     return '--where must not be empty';
   }
 
-  const unprintable = firstUnprintable({ where: input.where, source: input.source, note: input.note });
+  const unprintable = firstUnprintable({ where: input.where, source: input.source, [noteFlag]: input.note });
 
   if (unprintable !== null) {
     return unprintable;
   }
 
   if (input.note.length > noteLimit) {
-    return `--note must be one sentence of at most ${String(noteLimit)} characters: the queue is shared with the repository`;
+    return `--${noteFlag} must be one sentence of at most ${String(noteLimit)} characters: the queue is shared with the repository`;
   }
 
   if (credentialShaped.test(input.note)) {
-    return '--note holds what looks like a key or token; the queue is shared with the repository, so name it in words';
+    return `--${noteFlag} holds what looks like a key or token; the queue is shared with the repository, so name it in words`;
   }
 
   if (input.where !== undefined && notRepositoryRelative(input.where)) {
@@ -482,7 +482,7 @@ function decline(io: Io, flags: Flags, now: Date): number {
     declineUsageProblem(request) ??
     firstUnprintable({ in: flags.in, read: flags.read }) ??
     censusProblem(flags.census) ??
-    (hasText(flags.reason) ? valuesProblem(given) : '--reason must not be empty');
+    (hasText(flags.reason) ? valuesProblem(given, 'reason') : '--reason must not be empty');
 
   if (problem !== null) {
     return refuse(io, 'decline', problem, 2);

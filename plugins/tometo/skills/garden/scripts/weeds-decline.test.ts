@@ -464,6 +464,21 @@ test('decline without --where names one seed line in the singular', (t) => {
   assert.deepEqual([declined.status, declined.stdout], [0, 'declined 1 seed line of any-type\n']);
 });
 
+test('decline names --reason when it refuses a reason too long, with a control character or holding a key', (t) => {
+  const dir = planted(t);
+  const declining = (reason: string) =>
+    cli(dir, ['decline', '--class', 'any-type', '--where', 'src/a.ts', '--reason', reason]).stderr;
+
+  assert.deepEqual(
+    [declining('a'.repeat(601)), declining('a\tb'), declining(['sk', '-', 'a1B2'.repeat(6)].join(''))],
+    [
+      'weeds decline: --reason must be one sentence of at most 600 characters: the queue is shared with the repository\n',
+      'weeds decline: --reason must be one line of text without control characters\n',
+      'weeds decline: --reason holds what looks like a key or token; the queue is shared with the repository, so name it in words\n',
+    ],
+  );
+});
+
 test('decline needs a reason and a seed line to keep, and records nothing without them', (t) => {
   const dir = planted(t);
 
