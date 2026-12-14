@@ -1113,6 +1113,48 @@ test('a tended close-class keeps open a --baselined duplicate-function weed whos
   assert.deepEqual(result, [0, '', 'closed 1; local\n']);
 });
 
+test('a tended close-class refuses to close a held duplicate-function weed whose file a check names and still defines', (t) => {
+  const { by, result } = baselinedClose(t, {
+    base: laterTwice,
+    bed: { 'checks/baseline.json': '["src/a.ts", "src/b.ts"]\n' },
+    baselined: 'src/b.ts:1',
+  });
+  const held = weedId('duplicate-function', 'src/a.ts:1', 'census:duplicate');
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: ${held} keeps a copy at ${by}: src/a.ts still defines later, and a --check file names it\n`,
+    '',
+  ]);
+});
+
+test('a tended close-class holds a duplicate-function weed whose file a check names once the bed renamed its copy', (t) => {
+  const { result } = baselinedClose(t, {
+    base: laterTwice,
+    bed: {
+      'checks/baseline.json': '["src/a.ts", "src/b.ts"]\n',
+      'src/a.ts': 'export function afterDelay(): void {}\n',
+    },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [0, '', 'closed 1; local\n']);
+});
+
+test('a tended close-class holds the shared definition once the bed made its group import it, though a check names its file', (t) => {
+  const { result } = baselinedClose(t, {
+    duplicates: { later: ['src/a.ts', 'src/b.ts'], share: ['src/c.ts', 'src/d.ts'] },
+    base: { ...laterTwice, 'src/c.ts': 'export function share(): void {}\n' },
+    bed: {
+      'checks/baseline.json': '["src/a.ts", "src/c.ts"]\n',
+      'src/b.ts': 'import { later } from "./a.ts";\n\nexport const b = later;\n',
+    },
+    baselined: 'src/c.ts',
+  });
+
+  assert.deepEqual(result, [0, '', 'closed 1; local\n']);
+});
+
 test('a tended close-class refuses a baselined duplicate-function weed queued by path whose names the bed removed', (t) => {
   const { id, by, result } = baselinedClose(t, {
     base: laterTwice,

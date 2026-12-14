@@ -1,5 +1,7 @@
 // What a tended close-class may leave open under --baselined: a weed whose copy stays in the check's baseline. It
-// refuses a weed no --check file names, and a duplicate-function weed whose copy the bed renamed or removed.
+// refuses a weed no --check file names, a baselined duplicate-function weed whose copies the bed all renamed or
+// removed, and a held one whose file a --check file names and still defines one of its names that another file of
+// the name's group defines too.
 import { censusIn, definedName, seedPath } from './census.ts';
 import { bedCommit } from './log.ts';
 import type { Garden, OpenWeed } from './log.ts';
@@ -33,7 +35,7 @@ function refused(line: string): BaselineRefusal {
   return { said: 'refused', line, drafts: [] };
 }
 
-/** The first refusal of the class's `--baselined` open weeds, given the texts of the check files at `by`. */
+/** The first refusal of the class's open weeds, baselined or held, given the texts of the check files at `by`. */
 export function baselineRefusal(
   clone: Clone,
   by: string,
@@ -41,24 +43,51 @@ export function baselineRefusal(
   target: BaselinedTarget,
   checkTexts: readonly string[],
 ): BaselineRefusal | undefined {
-  const weeds = garden.open.filter(
-    (weed) => weed.class === target.class && target.baselined?.includes(weed.id) === true,
-  );
-  const unheld = weeds.find((weed) => !checkTexts.some((text) => text.includes(seedPath(weed.where))));
+  const ofClass = garden.open.filter((weed) => weed.class === target.class);
+  const isBaselined = (weed: OpenWeed): boolean => target.baselined?.includes(weed.id) === true;
+  const inCheck = (weed: OpenWeed): boolean => checkTexts.some((text) => text.includes(seedPath(weed.where)));
+  const outsideChecks = ofClass.find((weed) => isBaselined(weed) && !inCheck(weed));
 
-  if (unheld !== undefined) {
-    return refused(`${unheld.id} is in no baseline: no --check file at ${by} names ${seedPath(unheld.where)}`);
+  if (outsideChecks !== undefined) {
+    return refused(
+      `${outsideChecks.id} is in no baseline: no --check file at ${by} names ${seedPath(outsideChecks.where)}`,
+    );
   }
 
   if (target.class !== 'duplicate-function') {
     return undefined;
   }
 
-  const gone = withNoCopy(clone, by, weeds);
+  // Every baselined weed is in a check by now, so the weeds in checks are all a copy can be refused for.
+  const withCopies = copies(clone, by, ofClass.filter(inCheck));
+  const gone = withCopies.find((weed) => isBaselined(weed) && weed.names.length > 0 && weed.kept.length === 0);
 
-  return gone === undefined
+  if (gone !== undefined) {
+    return refused(
+      `${gone.id} has no copy at ${by}: ${seedPath(gone.where)} no longer defines ${gone.names.join(', ')}`,
+    );
+  }
+
+  const keepsCopy = withCopies.find((weed) => !isBaselined(weed) && weed.shared.length > 0);
+
+  return keepsCopy === undefined
     ? undefined
-    : refused(`${gone.id} has no copy at ${by}: ${seedPath(gone.where)} no longer defines ${gone.names.join(', ')}`);
+    : refused(
+        `${keepsCopy.id} keeps a copy at ${by}: ${seedPath(keepsCopy.where)} still defines ${keepsCopy.shared.join(', ')}, and a --check file names it`,
+      );
+}
+
+function definitionsAt(
+  clone: Clone,
+  revision: string,
+  paths: readonly string[],
+): ReadonlyMap<string, ReadonlySet<string | undefined>> {
+  return new Map(
+    catFileBatch(clone.path, paths, (path) => `${revision}:${path}`).map(([path, object]) => [
+      path,
+      new Set(linesOf(object).map(definedName)),
+    ]),
+  );
 }
 
 function linesAt(clone: Clone, revision: string, weeds: readonly OpenWeed[]): ReadonlyMap<string, readonly string[]> {
@@ -76,16 +105,21 @@ function linesOf(object: BatchObject): readonly string[] {
 }
 
 /**
- * The first weed whose file at the bed defines none of its names: the census's duplicate names in its file, or the
- * one of them its line defines where the bed forked from the checkout's HEAD.
+ * Each weed's names, those of them its file at the bed still defines (`kept`), and those of these another file of the
+ * name's census group also defines there (`shared`, still a duplicate): the census's duplicate names in its file, or
+ * the one of them its line defines where the bed forked from the checkout's HEAD.
  * shortcut: a line numbered on a revision older than the fork can miss its name and fall back to every name of the
  * file; record the name when the weed is added if that proves too loose.
  */
-function withNoCopy(
+function copies(
   clone: Clone,
   by: string,
   weeds: readonly OpenWeed[],
-): (OpenWeed & { readonly names: readonly string[] }) | undefined {
+): readonly (OpenWeed & {
+  readonly names: readonly string[];
+  readonly kept: readonly string[];
+  readonly shared: readonly string[];
+})[] {
   const tip = bedCommit(by);
   const mergeBase = optionalGit(clone.path, ['merge-base', 'HEAD', tip], noLazyFetch);
   // Stryker disable next-line StringLiteral: a bed forks from the checkout's history, so merge-base fails only in a broken clone, where HEAD and the index an empty revision reads serve alike
@@ -94,7 +128,7 @@ function withNoCopy(
   const before = linesAt(clone, fork, weeds);
   const after = linesAt(clone, tip, weeds);
 
-  for (const weed of weeds) {
+  const found = weeds.map((weed) => {
     const path = seedPath(weed.where);
     const candidates = duplicates.filter(([, paths]) => paths.includes(path)).map(([name]) => name);
     // 0 for a weed queued by path, whose line index -1 holds nothing.
@@ -104,10 +138,23 @@ function withNoCopy(
     const names = onLine !== undefined && candidates.includes(onLine) ? [onLine] : candidates;
     const defined = new Set(after.get(weed.id)?.map(definedName));
 
-    if (names.length > 0 && !names.some((name) => defined.has(name))) {
-      return { ...weed, names };
-    }
-  }
+    return { ...weed, path, names, kept: names.filter((name) => defined.has(name)) };
+  });
+  const group = new Map(duplicates);
+  const others = ({ path, kept }: (typeof found)[number]): readonly (readonly [string, string])[] =>
+    kept.flatMap((name) =>
+      (group.get(name) ?? []).filter((other) => other !== path).map((other) => [name, other] as const),
+    );
+  const atTip = definitionsAt(clone, tip, [...new Set(found.flatMap(others).map(([, other]) => other))]);
 
-  return undefined;
+  return found.map((weed) => ({
+    ...weed,
+    shared: [
+      ...new Set(
+        others(weed)
+          .filter(([name, other]) => atTip.get(other)?.has(name) === true)
+          .map(([name]) => name),
+      ),
+    ],
+  }));
 }
