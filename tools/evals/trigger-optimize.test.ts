@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   copyPlugin,
+  evalSetQueries,
   improvedText,
   newWorkspaceRefusal,
   recordedIterations,
@@ -216,6 +217,15 @@ test('copyPlugin makes a first copy where no partial copy was left', () => {
   copyPlugin(plugin, join(root, 'copy'), 's', 'new');
 
   assert.deepEqual(readdirSync(join(root, 'copy')), ['skills']);
+});
+
+test('evalSetQueries refuses a set that holds a query twice, whose results would be graded against the first', () => {
+  const set = JSON.stringify([
+    { query: 'tend it', should_trigger: true },
+    { query: 'tend it', should_trigger: false },
+  ]);
+
+  assert.throws(() => evalSetQueries(set, 'e.json'), /^Error: e\.json holds these queries more than once: tend it$/);
 });
 
 test('trigger-optimize refuses a holdout that leaves no training set', () => {
