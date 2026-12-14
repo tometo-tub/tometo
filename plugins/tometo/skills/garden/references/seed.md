@@ -71,7 +71,7 @@ Read the repository's records listed under "Records" in `weeds.md`, as they are 
 once, `git ls-tree -r --name-only <base>`, and read every ADR, changelog, lesson file and ledger of findings it
 names, wherever it sits, with `git show <base>:<path>`, one call per record sent together in one message (`git show`
 of several files runs them together, and a `lesson:` source needs each record's own line numbers); of plans and
-summaries, read the newest five and any whose name or first heading matches a record above. For a record too large to read whole, `git show <base>:<path>` saves its output to a
+summaries, read the newest five and any whose name or first heading names a clean-up, a revert or a lesson. For a record too large to read whole, `git show <base>:<path>` saves its output to a
 file the tool result names: Grep that file with no `head_limit`, and Read the lines you queue from with an offset.
 
 - A lesson, correction or finding that appears twice or more: `repeated-lesson`, `--where` the code it is about,

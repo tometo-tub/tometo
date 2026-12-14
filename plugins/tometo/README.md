@@ -125,7 +125,9 @@ this applies: its close did not end `synced`, or the close named the bed on stde
 A tick runs in the `gardener` agent. It reads the repository with read-only git commands and writes only
 through its three scripts, which keep the queue and the census in the garden's refs. It never edits planning records, agent
 instructions, hooks or settings. Tend passes propose hooks and permission rules in their report; they never build
-them.
+them. The agent holds the whole Bash tool, and only its instructions and your permission rules keep it to those
+commands: the plugin pre-approves its scripts and read-only git, and anything else asks you. Run no tick in a session
+that skips permission prompts (`bypassPermissions`), where nothing asks.
 
 The agent runs on your session's model. To run every subagent, the gardener included, on one model, set
 `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.
