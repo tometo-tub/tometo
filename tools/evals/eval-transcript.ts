@@ -57,8 +57,9 @@ export function sessionTranscripts(projects: string, cwd: string, session: strin
     { agent: 'main', file: join(folder, `${session}.jsonl`) },
     ...agents.sort().map((name) => {
       const meta: unknown = JSON.parse(readFileSync(join(subagents, name.replace(/\.jsonl$/, '.meta.json')), 'utf8'));
+      const agentType = isRecord(meta) ? meta['agentType'] : undefined;
 
-      return { agent: String(isRecord(meta) ? meta['agentType'] : name), file: join(subagents, name) };
+      return { agent: typeof agentType === 'string' ? agentType : name, file: join(subagents, name) };
     }),
   ];
 }

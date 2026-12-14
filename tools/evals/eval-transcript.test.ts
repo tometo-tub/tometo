@@ -5,7 +5,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { sessionTranscripts, toolCalls } from './eval-transcript.ts';
 
-function projectsWith(cwd: string, session: string, agents: readonly { id: string; agentType: string }[]): string {
+function projectsWith(
+  cwd: string,
+  session: string,
+  agents: readonly { id: string; agentType: string | undefined }[],
+): string {
   const projects = mkdtempSync(join(tmpdir(), 'eval-transcript-'));
   const folder = join(projects, cwd.replace(/[^A-Za-z0-9]/g, '-'));
   mkdirSync(join(folder, session, 'subagents'), { recursive: true });
@@ -90,6 +94,15 @@ test("a session's transcripts are its own file and each subagent's, named by age
     { agent: 'main', file: join(folder, 's1.jsonl') },
     { agent: 'tometo:gardener', file: join(folder, 's1', 'subagents', 'agent-a1.jsonl') },
   ]);
+});
+
+test('a subagent whose meta file names no agent type is named by its transcript file', () => {
+  const projects = projectsWith('D:\\sample', 's1', [{ id: 'a1', agentType: undefined }]);
+
+  assert.deepEqual(
+    sessionTranscripts(projects, 'D:\\sample', 's1').map(({ agent }) => agent),
+    ['main', 'agent-a1.jsonl'],
+  );
 });
 
 test('a tool call the session never got a result for, as when it was stopped, has an empty result', () => {
