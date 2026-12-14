@@ -44,7 +44,8 @@
 //   node weeds.ts close-class --class <kebab> <kind of close>
 //     The kind of close is exactly one of: --tended tometo/<class>@<commit> --check <where the check lives>
 //     [--baselined <id>,<id>] (a tend pass added a check; close-class only), --one-off <reason> (no check written),
-//     --keep <reason> (the weed is deliberate). Values are one line of text without control characters.
+//     --keep <reason> (the weed is deliberate). Values are one line of text without control characters, and a
+//     --one-off or --keep reason is refused past 600 characters or holding a key, as add's --note is.
 //     --check goes once per check file, a path spelled two ways (`./a`, `a`) counting once; each must be a file the
 //     tended commit holds (else exit 2 with `--check <path> is no file at <bed>`) and must not hold `, `,
 //     which joins them in the close's check field (else exit 2).
@@ -166,6 +167,17 @@ const noteLimit = 600;
 const credentialShaped =
   /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abprs]-[\w-]+|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*)|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
+/** What is wrong with text bound for origin's log as a note or reason; flag names the flag it came in. */
+function noteProblem(note: string, flag: string): string | null {
+  if (note.length > noteLimit) {
+    return `--${flag} must be one sentence of at most ${String(noteLimit)} characters: the queue is shared with the repository`;
+  }
+
+  return credentialShaped.test(note)
+    ? `--${flag} holds what looks like a key or token; the queue is shared with the repository, so name it in words`
+    : null;
+}
+
 /** An add's values, or a decline's; `where` is undefined when no --where was given. */
 type AddValues = Omit<AddInput, 'where'> & { readonly where: string | undefined };
 
@@ -196,12 +208,10 @@ function valuesProblem(input: AddValues, noteFlag: 'note' | 'reason' = 'note'): 
     return unprintable;
   }
 
-  if (input.note.length > noteLimit) {
-    return `--${noteFlag} must be one sentence of at most ${String(noteLimit)} characters: the queue is shared with the repository`;
-  }
+  const wrongNote = noteProblem(input.note, noteFlag);
 
-  if (credentialShaped.test(input.note)) {
-    return `--${noteFlag} holds what looks like a key or token; the queue is shared with the repository, so name it in words`;
+  if (wrongNote !== null) {
+    return wrongNote;
   }
 
   if (input.where !== undefined && notRepositoryRelative(input.where)) {
@@ -278,6 +288,12 @@ export function parseCloseFlags(command: 'close' | 'close-class', flags: CloseFl
 
   const { kind, by } = chosen;
   const { check, baselined } = flags;
+
+  const wrongReason = kind === 'tended' ? null : noteProblem(by, kind === 'kept' ? 'keep' : kind);
+
+  if (wrongReason !== null) {
+    return wrongReason;
+  }
 
   if (baselined !== undefined && (byId || kind !== 'tended')) {
     return '--baselined goes with close-class --tended only';

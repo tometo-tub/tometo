@@ -274,6 +274,26 @@ test('a tended close-class records a --check spelled two ways once, in its plain
   assert.deepEqual(typeof closing === 'string' ? closing : closing.check, ['checks/a.mjs']);
 });
 
+test('a close refuses a --keep reason past 600 characters, which the shared queue would publish, and takes one of 600', () => {
+  assert.deepEqual(
+    [
+      parseCloseFlags('close', { id: 'abc', keep: 'a'.repeat(601) }),
+      typeof parseCloseFlags('close', { id: 'abc', keep: 'a'.repeat(600) }),
+    ],
+    ['--keep must be one sentence of at most 600 characters: the queue is shared with the repository', 'object'],
+  );
+});
+
+test('a close-class refuses a --one-off reason holding a key or token, naming the flag it came in', () => {
+  // Built from parts, so no secret scanner reads this file as holding a key.
+  const key = ['AK', 'IA', 'ABCD2345'.repeat(2)].join('');
+
+  assert.equal(
+    parseCloseFlags('close-class', { class: 'any-type', 'one-off': `generated with ${key}` }),
+    '--one-off holds what looks like a key or token; the queue is shared with the repository, so name it in words',
+  );
+});
+
 test('close-class refuses --id beside --class rather than drop it', () => {
   assert.equal(
     parseCloseFlags('close-class', { id: 'abc', class: 'any-type', keep: 'on purpose' }),

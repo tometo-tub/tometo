@@ -64,7 +64,8 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `tometo.email` when both are set, and dated in UTC, so none names the machine's time zone.
   - Permissions: carries its own rules, for reading its own files and running its own scripts and read-only git
     commands. Anything else falls back to your own settings.
-  - Shared text: a weed's note and a decline's reason are refused past 600 characters or when they hold a key or
+  - Shared text: a weed's note, a decline's reason and a close's `--keep` or `--one-off` reason are refused past 600
+    characters or when they hold a key or
     token of a common shape (GitHub, AWS, OpenAI-style or Slack tokens, a JWT, a PEM private key). A read skips, and
     names, an event whose `clock` is past the number of events the log holds, and a census whose duplicate-function
     names or paths hold a control character is not a census.
