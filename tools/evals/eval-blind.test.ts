@@ -27,6 +27,14 @@ test('blindText replaces each plugin path, however a call spelled it, and the co
   );
 });
 
+test('blindText replaces a configuration name in any letter case', () => {
+  assert.equal(blindText('Baseline beat BASELINE', [], ['baseline']), '<config> beat <config>');
+});
+
+test('blindText leaves a configuration name inside a longer word alone', () => {
+  assert.equal(blindText('the new garden renewed', [], ['new']), 'the <config> garden renewed');
+});
+
 // An iteration with one graded garden-seed run per configuration on Sonnet.
 function gradedIteration(): string {
   const iteration = mkdtempSync(join(tmpdir(), 'eval-blind-')).replaceAll('\\', '/');

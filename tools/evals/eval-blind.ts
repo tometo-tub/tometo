@@ -22,7 +22,7 @@ function escaped(text: string): string {
 }
 
 // Every spelling of a plugin path a session's calls use: forward slashes, backslashes, JSON-escaped backslashes and
-// Git Bash's /d/ form, in any letter case.
+// Git Bash's /d/ form, in any letter case; and each configuration name as a whole word, in any letter case.
 export function blindText(text: string, plugins: readonly string[], configs: readonly string[]): string {
   const spellings = plugins.flatMap((plugin) => {
     return [plugin.replaceAll('/', '\\\\'), plugin.replaceAll('/', '\\'), plugin, plugin.replace(/^(\w):/, '/$1')];
@@ -32,7 +32,10 @@ export function blindText(text: string, plugins: readonly string[], configs: rea
     text,
   );
 
-  return configs.reduce((blinded, config) => blinded.replaceAll(config, '<config>'), withoutPlugins);
+  return configs.reduce(
+    (blinded, config) => blinded.replace(new RegExp(`(?<!\\w)${escaped(config)}(?!\\w)`, 'gi'), '<config>'),
+    withoutPlugins,
+  );
 }
 
 const letters = 'abcdefghijklmnopqrstuvwxyz';
