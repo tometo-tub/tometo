@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { type TestContext, test } from 'node:test';
@@ -264,8 +264,9 @@ test("a plugin's lockfile target checks its package.json against its lockfile, c
         '{projectRoot}/package.json',
         '{projectRoot}/package-lock.json',
         '{workspaceRoot}/tools/nx/claude-plugin.ts',
-        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/log-fields.ts',
-        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/garden-names.ts',
+        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.ts',
+        '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.test.ts',
+        '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/test-*.ts',
         { runtime: 'npm --version' },
       ],
       outputs: [],
@@ -273,7 +274,8 @@ test("a plugin's lockfile target checks its package.json against its lockfile, c
   );
 });
 
-// A cache input that names a moved or renamed file keys the cache on nothing, without an error.
+// A cache input that names a moved or renamed file, or a glob that matches none, keys the cache on nothing, without an
+// error.
 test('every file a target of this workspace names as an input exists', async () => {
   const root = join(import.meta.dirname, '../..');
   const manifest = 'plugins/tometo/.claude-plugin/plugin.json';
@@ -290,7 +292,9 @@ test('every file a target of this workspace names as an input exists', async () 
 
   assert.notDeepEqual(named, []);
   assert.deepEqual(
-    named.filter((path) => !existsSync(join(root, path))),
+    named.filter((path) =>
+      path.includes('*') ? globSync(path, { cwd: root }).length === 0 : !existsSync(join(root, path)),
+    ),
     [],
   );
 });

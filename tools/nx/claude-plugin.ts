@@ -144,9 +144,11 @@ function pluginTargets(root: string, scripts: readonly string[]): Record<string,
         '{projectRoot}/package.json',
         '{projectRoot}/package-lock.json',
         '{workspaceRoot}/tools/nx/claude-plugin.ts',
-        // claude-plugin.ts loads isRecord from log-fields.ts, which loads garden-names.ts.
-        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/log-fields.ts',
-        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/garden-names.ts',
+        // claude-plugin.ts loads isRecord from the garden scripts; every script but the specs and test utilities, so
+        // an import that module takes on later is an input too.
+        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.ts',
+        '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.test.ts',
+        '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/test-*.ts',
         { runtime: 'npm --version' },
       ],
       outputs: [],
