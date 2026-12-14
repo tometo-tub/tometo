@@ -250,10 +250,10 @@ export function planClose(
   const garden = replay(events, now);
   const leftOpen = request.kind === 'tended' ? request.target.baselined : [];
   // A close of a class also ends this writer's claim of it; a close by id leaves the claim as it is.
-  const [closing, endsClaim] =
-    'id' in target
-      ? ([garden.open.filter((weed) => weed.id === target.id), false] as const)
-      : ([garden.open.filter((weed) => weed.class === target.class && !leftOpen.includes(weed.id)), true] as const);
+  const endsClaim = 'class' in target;
+  const closing = garden.open.filter((weed) =>
+    'id' in target ? weed.id === target.id : weed.class === target.class && !leftOpen.includes(weed.id),
+  );
   const first = closing[0];
 
   if (first === undefined) {

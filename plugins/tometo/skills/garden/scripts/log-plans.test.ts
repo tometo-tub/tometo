@@ -18,7 +18,7 @@ import {
   weedId,
 } from './log.ts';
 import type { AddInput, GardenEvent } from './log.ts';
-import { add, at, claim, close, later, now, release, tend } from './test-events.ts';
+import { add, at, claim, close, eventsNow as now, later, release, tend } from './test-events.ts';
 
 function input(overrides: Partial<AddInput> = {}): AddInput {
   return { class: 'any-type', where: 'src/a.ts:1', source: 'census:any-type', note: 'cast', layer: 2, ...overrides };

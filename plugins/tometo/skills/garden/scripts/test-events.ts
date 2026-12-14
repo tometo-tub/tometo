@@ -1,7 +1,7 @@
 import { weedId } from './log.ts';
 import type { AddEvent, ClaimEvent, CloseEvent, ReleaseEvent, TendedClose } from './log.ts';
 
-export const now = new Date('2026-11-11T12:00:00.000Z');
+export const eventsNow = new Date('2026-11-11T12:00:00.000Z');
 export const at = '2026-11-11T10:00:00.000Z';
 export const later = '2026-11-11T16:00:00.000Z';
 

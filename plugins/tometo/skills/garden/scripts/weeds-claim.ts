@@ -9,9 +9,8 @@ import { configValue } from './store-git.ts';
 import { append, readLog } from './store-log.ts';
 import type { Clone } from './store-log.ts';
 import { isShared, sync, syncTries } from './store-sync.ts';
-import type { SyncResult } from './store-sync.ts';
+import type { SyncResult, SyncSeams } from './store-sync.ts';
 import { eventsReportingSkipped, reportSyncNotes } from './weeds-report.ts';
-import type { SyncSeams } from './weeds-report.ts';
 
 export function claimRefusalLine(clone: Clone, weedClass: string, pre: SyncResult, now: Date): string | undefined {
   if (!isShared(pre)) {

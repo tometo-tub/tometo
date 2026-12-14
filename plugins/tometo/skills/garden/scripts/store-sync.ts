@@ -110,6 +110,9 @@ export interface SyncOptions {
   readonly census?: string | undefined;
 }
 
+/** The sync options a test may set: how a sync waits between tries, and its time limit. */
+export type SyncSeams = Pick<SyncOptions, 'wait' | 'timeoutMs'>;
+
 const nothingMerged = { pushedEvents: 0, conflicts: [], skipped: [] } as const;
 
 const nothingShared = { ...nothingMerged, notes: [] } as const;

@@ -2,45 +2,34 @@
 // The checks weeds.ts runs on an add's values and on a close's flags before it opens the garden.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { AddInput } from './log.ts';
+import { addInput } from './test-weeds.ts';
 import { parseCloseFlags, validateAdd } from './weeds.ts';
 
-function input(overrides: Partial<AddInput> = {}): AddInput {
-  return {
-    class: 'hollow-assertion',
-    where: 'src/a.spec.ts:3',
-    source: 'census:hollow-assertion',
-    note: 'assert.ok(true)',
-    layer: 2,
-    ...overrides,
-  };
-}
-
 test('validation refuses a bad class, an empty place, a source without a kind, and a layer out of range', () => {
-  assert.equal(validateAdd(input()), null);
-  assert.match(validateAdd(input({ class: 'Bad Class' })) ?? '', /kebab/);
-  assert.match(validateAdd(input({ where: ' ' })) ?? '', /where/);
-  assert.match(validateAdd(input({ source: 'abc1234' })) ?? '', /kind/);
-  assert.match(validateAdd(input({ layer: 7 })) ?? '', /layer/);
+  assert.equal(validateAdd(addInput()), null);
+  assert.match(validateAdd(addInput({ class: 'Bad Class' })) ?? '', /kebab/);
+  assert.match(validateAdd(addInput({ where: ' ' })) ?? '', /where/);
+  assert.match(validateAdd(addInput({ source: 'abc1234' })) ?? '', /kind/);
+  assert.match(validateAdd(addInput({ layer: 7 })) ?? '', /layer/);
 });
 
 test('validation refuses a repeated-lesson whose source is not a record, naming the class to queue under', () => {
   assert.equal(
-    validateAdd(input({ class: 'repeated-lesson', source: 'commit:a366e49b' })),
+    validateAdd(addInput({ class: 'repeated-lesson', source: 'commit:a366e49b' })),
     "--class repeated-lesson takes --source lesson:<path>:<line>, a record that holds the lesson; queue a clean-up that did not hold under the mistake's own class",
   );
 });
 
 test('validation takes a repeated-lesson whose source is a lesson record', () => {
-  assert.equal(validateAdd(input({ class: 'repeated-lesson', source: 'lesson:docs/lessons.md:12' })), null);
+  assert.equal(validateAdd(addInput({ class: 'repeated-lesson', source: 'lesson:docs/lessons.md:12' })), null);
 });
 
 test('validation refuses a place, source or note holding a control character, which list would print raw', () => {
   assert.deepEqual(
     [
-      validateAdd(input({ where: 'src/a.ts:1\nadded deadbeef00' })),
-      validateAdd(input({ source: 'commit:abc1234\r' })),
-      validateAdd(input({ note: 'cast\tto any' })),
+      validateAdd(addInput({ where: 'src/a.ts:1\nadded deadbeef00' })),
+      validateAdd(addInput({ source: 'commit:abc1234\r' })),
+      validateAdd(addInput({ note: 'cast\tto any' })),
     ],
     [
       '--where must be one line of text without control characters',
@@ -52,7 +41,7 @@ test('validation refuses a place, source or note holding a control character, wh
 
 test('validation refuses a note past 600 characters, which the shared queue would publish, and takes one of 600', () => {
   assert.deepEqual(
-    [validateAdd(input({ note: 'a'.repeat(601) })), validateAdd(input({ note: 'a'.repeat(600) }))],
+    [validateAdd(addInput({ note: 'a'.repeat(601) })), validateAdd(addInput({ note: 'a'.repeat(600) }))],
     ['--note must be one sentence of at most 600 characters: the queue is shared with the repository', null],
   );
 });
@@ -73,8 +62,8 @@ test('validation refuses a note holding a key or token of a known shape, and tak
 
   assert.deepEqual(
     [
-      ...shapes.map((shape) => validateAdd(input({ note: `the config holds ${shape} in clear` }))),
-      validateAdd(input({ note: `copied in commit ${'a'.repeat(40)} from the old retry wrapper` })),
+      ...shapes.map((shape) => validateAdd(addInput({ note: `the config holds ${shape} in clear` }))),
+      validateAdd(addInput({ note: `copied in commit ${'a'.repeat(40)} from the old retry wrapper` })),
     ],
     [...shapes.map(() => refusal), null],
   );
@@ -83,7 +72,7 @@ test('validation refuses a note holding a key or token of a known shape, and tak
 test('validation also refuses line and paragraph separators and bidirectional controls', () => {
   assert.deepEqual(
     [0x2028, 0x2029, 0x202e].map((codePoint) =>
-      validateAdd(input({ note: `cast${String.fromCodePoint(codePoint)}to any` })),
+      validateAdd(addInput({ note: `cast${String.fromCodePoint(codePoint)}to any` })),
     ),
     Array.from({ length: 3 }, () => '--note must be one line of text without control characters'),
   );
@@ -96,14 +85,14 @@ test('validation refuses an absolute --where, so no machine path reaches the sha
       'C:\\Users\\ada\\repo\\src\\a.ts:1',
       'd:/repo/src/a.ts',
       '\\\\server\\share\\a.ts',
-    ].map((where) => validateAdd(input({ where }))),
+    ].map((where) => validateAdd(addInput({ where }))),
     Array.from({ length: 4 }, () => '--where must be a repository-relative path'),
   );
 });
 
 test('validation takes a one-letter root file with a line, which no drive path looks like', () => {
   assert.deepEqual(
-    ['a:1', 'b:12', 'C:foo', 'c:1x'].map((where) => validateAdd(input({ where }))),
+    ['a:1', 'b:12', 'C:foo', 'c:1x'].map((where) => validateAdd(addInput({ where }))),
     [null, null, '--where must be a repository-relative path', '--where must be a repository-relative path'],
   );
 });
@@ -118,14 +107,14 @@ test('validation refuses a --where in a home folder or above the repository, and
       'src\\..\\..\\a.ts',
       'src/a..b.ts:1',
       '.github/x.yml',
-    ].map((where) => validateAdd(input({ where }))),
+    ].map((where) => validateAdd(addInput({ where }))),
     [...Array.from({ length: 5 }, () => '--where must be a repository-relative path'), null, null],
   );
 });
 
 test('validation refuses a --where that ends at a parent folder, with nothing after the two dots', () => {
   assert.deepEqual(
-    ['..', 'src/..', 'src\\..'].map((where) => validateAdd(input({ where }))),
+    ['..', 'src/..', 'src\\..'].map((where) => validateAdd(addInput({ where }))),
     Array.from({ length: 3 }, () => '--where must be a repository-relative path'),
   );
 });
@@ -133,7 +122,7 @@ test('validation refuses a --where that ends at a parent folder, with nothing af
 test('validation refuses a lesson source whose path is not repository-relative, and leaves other kinds alone', () => {
   assert.deepEqual(
     ['lesson:/home/ada/notes.md', 'lesson:../notes.md', 'lesson:docs/notes.md', 'commit:/abc'].map((source) =>
-      validateAdd(input({ source })),
+      validateAdd(addInput({ source })),
     ),
     [
       '--source lesson:<path> must be a repository-relative path',
@@ -150,20 +139,20 @@ test('validation takes the joiners that words and emoji need in paths and notes'
 
   assert.deepEqual(
     [
-      validateAdd(input({ where: `src/mi${nonJoiner}khaham.ts:1` })),
-      validateAdd(input({ note: `copied from the ${joiner} sequence` })),
+      validateAdd(addInput({ where: `src/mi${nonJoiner}khaham.ts:1` })),
+      validateAdd(addInput({ note: `copied from the ${joiner} sequence` })),
     ],
     [null, null],
   );
 });
 
 test('validation takes layers 1 and 6, refuses 0 and 1.5, and matches the whole class and source', () => {
-  assert.equal(validateAdd(input({ layer: 1 })), null);
-  assert.equal(validateAdd(input({ layer: 6 })), null);
-  assert.match(validateAdd(input({ layer: 0 })) ?? '', /layer/);
-  assert.match(validateAdd(input({ layer: 1.5 })) ?? '', /layer/);
-  assert.match(validateAdd(input({ class: 'any-type!' })) ?? '', /kebab/);
-  assert.match(validateAdd(input({ source: 'see commit:abc' })) ?? '', /kind/);
+  assert.equal(validateAdd(addInput({ layer: 1 })), null);
+  assert.equal(validateAdd(addInput({ layer: 6 })), null);
+  assert.match(validateAdd(addInput({ layer: 0 })) ?? '', /layer/);
+  assert.match(validateAdd(addInput({ layer: 1.5 })) ?? '', /layer/);
+  assert.match(validateAdd(addInput({ class: 'any-type!' })) ?? '', /kebab/);
+  assert.match(validateAdd(addInput({ source: 'see commit:abc' })) ?? '', /kind/);
 });
 
 test('close-class refuses a class that is not kebab-case, so its control characters never reach the output', () => {

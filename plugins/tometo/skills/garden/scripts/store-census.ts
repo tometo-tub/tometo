@@ -2,8 +2,7 @@
 // (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the garden keeps.
 import { z } from 'zod';
 import { localNamespace, sharedNamespace } from './garden-names.ts';
-import { escapeUnprintable, isStampedTime, objectIdPattern, unprintablePattern } from './log-fields.ts';
-import { isRecord } from './log-fields.ts';
+import { escapeUnprintable, isRecord, isStampedTime, objectIdPattern, unprintablePattern } from './log-fields.ts';
 import {
   catFileBatch,
   git,

@@ -10,12 +10,8 @@ import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { logFiles } from './test-log.ts';
 import { cli, cliChecked, closeUnderClaim, tendedBy } from './test-weeds.ts';
 
-function checkout(t: TestContext): string {
-  return planted(t);
-}
-
 test('a tended close-class leaves the weeds named in --baselined open and closes the rest', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   const weeds = ['src/a.ts:1', 'src/b.ts:1', 'src/c.ts:1'].map((where) => {
     cli(dir, ['add', '--class', 'any-type', '--where', where, '--source', 'census:any-type']);
 
@@ -46,7 +42,7 @@ test('a tended close-class leaves the weeds named in --baselined open and closes
 });
 
 test('a tended close-class takes a --baselined weed whose file one of its --check files names', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
   const by = tendedBy(dir, 'any-type', {
@@ -72,7 +68,7 @@ test('a tended close-class takes a --baselined weed whose file one of its --chec
 });
 
 test('a tended close-class takes a --baselined weed whose file a --check file names from ./ or as an absolute path', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'census:any-type']);
@@ -96,7 +92,7 @@ test('a tended close-class takes a --baselined weed whose file a --check file na
 });
 
 test('a tended close-class refuses a --baselined weed whose file no --check file names, and closes nothing', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
   const b = weedId('any-type', 'src/b.ts:1', 'census:any-type');
@@ -121,7 +117,7 @@ test('a tended close-class refuses a --baselined weed whose file no --check file
 });
 
 test('a tended close-class refuses a --baselined weed whose path a --check file holds only inside a longer path', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
   const b = weedId('any-type', 'src/b.ts:1', 'census:any-type');
@@ -159,7 +155,7 @@ interface BaselinedClose {
 // A tended close of src/a.ts:1 and the baselined weed, with a census of `duplicates` taken at the base.
 function baselinedClose(t: TestContext, setup: BaselinedClose) {
   const { weedClass = 'duplicate-function', duplicates = { later: ['src/a.ts', 'src/b.ts'] } } = setup;
-  const dir = checkout(t);
+  const dir = planted(t);
   const base = commit(dir, setup.base);
   writeCensusText(dir, censusText(base, { duplicates }));
 
@@ -202,7 +198,7 @@ function addedNames(dir: string): readonly unknown[] {
 // A checkout whose src/a.ts and src/b.ts both hold `text`, with a census of that commit in which both define the
 // duplicate names later and share.
 function twoNamesCensused(t: TestContext, text: string): { readonly dir: string; readonly census: string } {
-  const dir = checkout(t);
+  const dir = planted(t);
   const census = commit(dir, { 'src/a.ts': text, 'src/b.ts': text });
   writeCensusText(
     dir,
@@ -505,7 +501,7 @@ test('a tended close-class of another class leaves its baselined weed open whate
 });
 
 test('a tended close-class refuses a --baselined id that is no open weed of the class, and closes nothing', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'hollow-assertion', '--where', 'src/b.ts:1', '--source', 'census:x']);
   const other = weedId('hollow-assertion', 'src/b.ts:1', 'census:x');
@@ -538,7 +534,7 @@ test('a tended close-class refuses a --baselined id that is no open weed of the 
 });
 
 test('a tended close-class that baselines every open weed is refused: its check holds none of them', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   const by = tendedBy(dir, 'any-type', { 'eslint.config.mjs': "export default [{ ignores: ['src/a.ts'] }];\n" });
 
@@ -561,7 +557,7 @@ test('a tended close-class that baselines every open weed is refused: its check 
 });
 
 test('a --baselined weed no check names is refused before a --baselined id that is no open weed', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
   const b = weedId('any-type', 'src/b.ts:1', 'census:any-type');
@@ -586,7 +582,7 @@ test('a --baselined weed no check names is refused before a --baselined id that 
 });
 
 test('a --baselined duplicate-function weed with no copy left is refused before every open weed counts as baselined', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   const base = commit(dir, laterTwice);
   writeCensusText(dir, censusText(base, { duplicates: { later: ['src/a.ts', 'src/b.ts'] } }));
   const ids = ['src/a.ts:1', 'src/b.ts:1'].map((where) => {

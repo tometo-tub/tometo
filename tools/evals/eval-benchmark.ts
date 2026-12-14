@@ -243,7 +243,12 @@ export function benchmarkMarkdown(result: Benchmark): string {
     format: (value: number) => string,
   ): string => {
     const own = summary[config];
-    const { mean, stddev } = isConfigSummary(own) ? own[metric] : stats([]);
+
+    if (!isConfigSummary(own)) {
+      throw new Error(`run_summary holds no summary of configuration "${config}"`);
+    }
+
+    const { mean, stddev } = own[metric];
 
     return `${format(mean)} ± ${format(stddev)}`;
   };

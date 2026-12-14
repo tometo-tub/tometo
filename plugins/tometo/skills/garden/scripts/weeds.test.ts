@@ -4,27 +4,15 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { TestContext } from 'node:test';
 import { test } from 'node:test';
 import { maxClockOf, planAdd, replay, stamp, weedId } from './log.ts';
-import type { AddEvent, AddInput, AddOutcome, EventDraft, GardenEvent } from './log.ts';
+import type { AddEvent, AddOutcome, EventDraft, GardenEvent } from './log.ts';
 import { commit, now, repo } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
-import { cli, closeUnderClaim, script, seedListed, tendedBy } from './test-weeds.ts';
+import { addInput, cli, closeUnderClaim, script, seedListed, tendedBy } from './test-weeds.ts';
 import { addStatus } from './weeds.ts';
 import type { BaseLabel } from './weeds-landed.ts';
-
-function input(overrides: Partial<AddInput> = {}): AddInput {
-  return {
-    class: 'hollow-assertion',
-    where: 'src/a.spec.ts:3',
-    source: 'census:hollow-assertion',
-    note: 'assert.ok(true)',
-    layer: 2,
-    ...overrides,
-  };
-}
 
 function grow(events: readonly GardenEvent[], ...drafts: EventDraft[]): GardenEvent[] {
   return [...events, ...stamp(drafts, maxClockOf(events), now)];
@@ -52,13 +40,9 @@ function idOf(status: string): string {
   return status.trim().split(' ')[1] ?? '';
 }
 
-function checkout(t: TestContext): string {
-  return planted(t);
-}
-
 test('add prints added for a new weed and seen for the same class, place and source', () => {
-  const first = planAdd([], input(), now);
-  const again = planAdd(grow([], draftOf(first)), input(), now);
+  const first = planAdd([], addInput(), now);
+  const again = planAdd(grow([], draftOf(first)), addInput(), now);
 
   assert.deepEqual(
     [addStatus(first, notOffBase), addStatus(again, notOffBase)],
@@ -67,10 +51,10 @@ test('add prints added for a new weed and seen for the same class, place and sou
 });
 
 test('add prints a regrown weed with the bed and check of the tend pass it came back after', () => {
-  const first = draftOf(planAdd([], input({ where: 'src/a.spec.ts:3', source: 'commit:aaa1111' }), now));
+  const first = draftOf(planAdd([], addInput({ where: 'src/a.spec.ts:3', source: 'commit:aaa1111' }), now));
   const tended = tending(first.id, 'tometo/hollow-assertion@bbb2222', 'eslint.config.mjs', 'hollow-assertion');
 
-  const back = planAdd(grow([], first, tended), input({ where: 'src/b.spec.ts:8', source: 'commit:ccc3333' }), now);
+  const back = planAdd(grow([], first, tended), addInput({ where: 'src/b.spec.ts:8', source: 'commit:ccc3333' }), now);
 
   assert.equal(
     addStatus(back, notOffBase),
@@ -79,10 +63,10 @@ test('add prints a regrown weed with the bed and check of the tend pass it came 
 });
 
 test('add prints kept for a weed closed with keep, which stays out of the queue', () => {
-  const first = draftOf(planAdd([], input(), now));
+  const first = draftOf(planAdd([], addInput(), now));
   const events = grow([], first, closing(first.id, 'kept', 'intentional: generated code'));
 
-  const back = planAdd(events, input(), now);
+  const back = planAdd(events, addInput(), now);
 
   assert.equal(addStatus(back, notOffBase), `kept ${back.id}`);
   assert.deepEqual(replay(events, now).open, []);
@@ -109,7 +93,7 @@ test('groups refuses a --min written other than as plain digits, as an exponent'
 });
 
 test('through the CLI a weed is added, seen, regrown after a close, and kept out after a keep', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   const add = ['add', '--class', 'hollow-assertion', '--where', 'src/a.spec.ts:3', '--source', 'census:x'];
 
   const statuses = [
@@ -363,7 +347,7 @@ test('through the CLI a one-off close and a keep each record their reason and ki
 });
 
 test('list shows a regrown weed with the bed and check it came back after', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'commit:aaa1111']);
   const by = tendedBy(dir, 'any-type', { 'eslint.config.mjs': 'export default [];\n' });
   closeUnderClaim(dir, ['close-class', '--class', 'any-type', '--tended', by, '--check', 'eslint.config.mjs']);
@@ -379,7 +363,7 @@ test('list shows a regrown weed with the bed and check it came back after', (t) 
 });
 
 test('a mistyped flag is a usage error, not ignored', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
 
   const result = cli(dir, ['list', '--clas', 'hollow-assertion']);
 
@@ -388,7 +372,7 @@ test('a mistyped flag is a usage error, not ignored', (t) => {
 });
 
 test("another command's flag is a usage error, not ignored", (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
 
   const results = [cli(dir, ['list', '--ready']), cli(dir, ['list', '--min', '3']), cli(dir, ['claim', '--id', 'x'])];
 
@@ -403,7 +387,7 @@ test("another command's flag is a usage error, not ignored", (t) => {
 });
 
 test('groups refuses a --min that is not a positive whole number, rather than hiding every class', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
 
   for (const min of ['two', '0']) {
     const result = cli(dir, ['groups', '--min', min]);
@@ -414,7 +398,7 @@ test('groups refuses a --min that is not a positive whole number, rather than hi
 });
 
 test('groups refuses --ready with --min, as the usage gives one or the other', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
 
   const result = cli(dir, ['groups', '--ready', '--min', '3']);
 
@@ -425,7 +409,7 @@ test('groups refuses --ready with --min, as the usage gives one or the other', (
 });
 
 test('the CLI takes no --file, so it writes nowhere but the repository', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   const target = join(dir, 'profile');
 
   const result = cli(dir, [
@@ -446,7 +430,7 @@ test('the CLI takes no --file, so it writes nowhere but the repository', (t) => 
 });
 
 test('groups prints a header, then a row per class with its layer or a dash and the date first seen', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type', '--layer', '3']);
   cli(dir, ['add', '--class', 'todo-marker', '--where', 'src/b.ts:1', '--source', 'census:todo-marker']);
 
@@ -466,7 +450,7 @@ test('groups prints a header, then a row per class with its layer or a dash and 
 });
 
 test('groups --min leaves out classes with fewer open weeds', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'todo-marker', '--where', 'src/c.ts:1', '--source', 'census:todo-marker']);
@@ -480,7 +464,7 @@ test('groups --min leaves out classes with fewer open weeds', (t) => {
 });
 
 test('groups takes a --min of more than one digit, and leaves out a class in fewer places', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
 
   const result = cli(dir, ['groups', '--min', '10']);
@@ -492,7 +476,7 @@ test('groups takes a --min of more than one digit, and leaves out a class in few
 });
 
 test('groups --min counts places: a class whose open weeds all sit in one file is left out', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
   ['412', '476', '499'].forEach((line) => {
@@ -508,7 +492,7 @@ test('groups --min counts places: a class whose open weeds all sit in one file i
 });
 
 test('close takes one weed by id and leaves the rest of its class open', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   const target = idOf(
     cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']).stdout,
   );
@@ -658,7 +642,7 @@ test('a tend close refuses a check that is not repository-relative and writes no
 });
 
 test('a tend close takes a whole class: close by id refuses --tended and leaves the class untended', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   const target = idOf(
     cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']).stdout,
   );
@@ -694,7 +678,7 @@ test('a close refuses a reason or check holding a control character, which later
 });
 
 test('a close-class under a claim whose class has nothing open any more exits 1 and names its target', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type']).status, 0);
   cli(dir, ['close', '--id', weedId('any-type', 'src/a.ts:1', 'census:any-type'), '--one-off', 'fixed by hand']);
@@ -706,7 +690,7 @@ test('a close-class under a claim whose class has nothing open any more exits 1 
 });
 
 test('a close by id that finds nothing open exits 1 and names the id', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
 
   const result = cli(dir, ['close', '--id', '0123456789', '--one-off', 'generated code']);
 
@@ -728,7 +712,7 @@ test('closing a class of several weeds appends one close event naming each weed'
 });
 
 test('add says which flag is wrong', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
 
   const result = cli(dir, ['add', '--class', 'any-type', '--source', 'census:any-type']);
 
@@ -737,7 +721,7 @@ test('add says which flag is wrong', (t) => {
 });
 
 test('add refuses a --census that is not a full commit id, as git would read an option or a ref there', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
 
   const result = cli(dir, [
     'add',
@@ -758,7 +742,7 @@ test('add refuses a --census that is not a full commit id, as git would read an 
 });
 
 test('list prints each open weed as id, class, place, source and note, and --class keeps one class', (t) => {
-  const dir = checkout(t);
+  const dir = planted(t);
   const id = idOf(
     cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']).stdout,
   );
@@ -874,7 +858,7 @@ test('a close of a class another writer holds a claim on exits 1, names the hold
 });
 
 test('an unknown command prints the usage line', (t) => {
-  const result = cli(checkout(t), ['prune']);
+  const result = cli(planted(t), ['prune']);
 
   assert.equal(result.status, 2);
   assert.match(

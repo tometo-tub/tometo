@@ -12,7 +12,7 @@ import {
   runGarden,
   writeCensusText,
 } from './test-garden.ts';
-import { addWeed, cli, tendedBed } from './test-weeds.ts';
+import { claimAnyType, tendedBed } from './test-weeds.ts';
 
 test('sync --census says the census stays local when no branch fetched from origin holds its commit', (t) => {
   const dir = planted(t);
@@ -59,12 +59,6 @@ test('sync --census says the census stays pending when another sync in this repo
     [0, `garden: another sync moved the census first; the census of ${sha} stays pending for the next sync\n`],
   );
 });
-
-function claimAnyType(dir: string): void {
-  addWeed(dir, 'src/a.ts:1');
-  const claimed = cli(dir, ['claim', '--class', 'any-type']);
-  assert.equal(claimed.status, 0, claimed.stderr);
-}
 
 test('open says which claim its sync gave back, and who holds the class', (t) => {
   const { first, second } = sharedPair(t);

@@ -3,13 +3,14 @@ import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { bedBranch, bedBy, bedFolder } from './garden-names.ts';
 import { weedId } from './log.ts';
+import type { AddInput } from './log.ts';
 import { openClone } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { capturingIo, commit, git, now, scriptRun } from './test-repo.ts';
 import type { ScriptRun } from './test-repo.ts';
 import { censusText, planted, writeCensus, writeCensusText } from './test-garden.ts';
 import { run } from './weeds.ts';
-import type { SyncSeams } from './weeds-report.ts';
+import type { SyncSeams } from './store-sync.ts';
 
 export const script = join(import.meta.dirname, 'weeds.ts');
 
@@ -67,6 +68,25 @@ export function addWeed(dir: string, where: string, weedClass = 'any-type'): str
   assert.equal(added.status, 0, added.stderr);
 
   return weedId(weedClass, where, 'census:x');
+}
+
+/** Adds an any-type weed at src/a.ts:1 and claims the class; both must exit 0. */
+export function claimAnyType(dir: string): void {
+  addWeed(dir, 'src/a.ts:1');
+  const claimed = cli(dir, ['claim', '--class', 'any-type']);
+  assert.equal(claimed.status, 0, claimed.stderr);
+}
+
+/** The values of a hollow-assertion add at src/a.spec.ts:3, with any of them replaced. */
+export function addInput(overrides: Partial<AddInput> = {}): AddInput {
+  return {
+    class: 'hollow-assertion',
+    where: 'src/a.spec.ts:3',
+    source: 'census:hollow-assertion',
+    note: 'assert.ok(true)',
+    layer: 2,
+    ...overrides,
+  };
 }
 
 // close-class acts only under the repository's own claim of the class.

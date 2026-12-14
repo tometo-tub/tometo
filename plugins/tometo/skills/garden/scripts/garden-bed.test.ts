@@ -19,13 +19,7 @@ import { commit, git, init, repo, startedCommands, startedGits } from './test-re
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { bareRemote, planted, sharedPair, runGarden } from './test-garden.ts';
-import { cli } from './test-weeds.ts';
-
-function claimAnyType(dir: string): void {
-  const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
-  const claimed = cli(dir, ['claim', '--class', 'any-type']);
-  assert.deepEqual([added.status, claimed.status], [0, 0], added.stderr + claimed.stderr);
-}
+import { claimAnyType, cli } from './test-weeds.ts';
 
 function claimed(t: TestContext): string {
   const dir = planted(t);

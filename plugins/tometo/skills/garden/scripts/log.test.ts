@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groupWeeds, maxClockOf, replay, stamp, weedId } from './log.ts';
 import type { Garden, OpenWeed, TendedClose } from './log.ts';
-import { add, at, claim, close, now, release, tend } from './test-events.ts';
+import { add, at, claim, close, eventsNow as now, release, tend } from './test-events.ts';
 
 function statuses(garden: Garden, ids: readonly string[]): Record<string, string | undefined> {
   return Object.fromEntries(

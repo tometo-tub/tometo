@@ -122,7 +122,6 @@ import { isMainModule, processIo, reasonOf, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 import { claim, claimedByLine, claimRefusalLine } from './weeds-claim.ts';
 import { eventsReportingSkipped, refuse, reportShared } from './weeds-report.ts';
-import type { SyncSeams } from './weeds-report.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
 import { append, openClone, readLog } from './store-log.ts';
@@ -135,6 +134,7 @@ import { declineRefusal, declineUsageProblem, noSeedLine, seedLinesRead } from '
 import type { Decline } from './weeds-decline.ts';
 import type { Clone } from './store-log.ts';
 import { isShared, sync, syncTries } from './store-sync.ts';
+import type { SyncSeams } from './store-sync.ts';
 
 function firstUnprintable(values: Readonly<Record<string, string | readonly string[] | undefined>>): string | null {
   const flag = Object.entries(values).find(([, value]) =>
@@ -270,8 +270,10 @@ export function parseCloseFlags(command: 'close' | 'close-class', flags: CloseFl
       : '--id goes with close; close-class takes --class alone';
   }
 
-  if (!byId && !classPattern.test(target)) {
-    return '--class must be kebab-case';
+  const wrongClass = byId ? null : classProblem(target);
+
+  if (wrongClass !== null) {
+    return wrongClass;
   }
 
   const unprintable = firstUnprintable({
@@ -535,7 +537,7 @@ function lines(io: Io, flags: Flags): number {
   const weedClass = flags.class ?? '';
 
   const problem =
-    (classPattern.test(weedClass) ? null : '--class must be kebab-case') ??
+    classProblem(weedClass) ??
     censusProblem(flags.census) ??
     (weedClass === 'duplicate-function'
       ? 'duplicate-function takes no token; decline its files one at a time on quoted words'
@@ -594,7 +596,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
   }
 
   const clone = openClone(io.cwd);
-  const checks = request.kind === 'tended' ? checksAtBed(clone, request.by, request.check) : undefined;
+  const checks = request.kind === 'tended' ? checksAtBed(clone, request.by, request.check) : [];
 
   if (typeof checks === 'string') {
     return refuse(io, command, `--check ${checks} is no file at ${request.by}`, 2);
@@ -616,7 +618,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
     (replica): CloseOutcome | BaselineRefusal => {
       const events = eventsReportingSkipped(io, replica);
       const refusal =
-        request.kind === 'tended' && checks !== undefined
+        request.kind === 'tended'
           ? baselineRefusal(clone, request.by, replay(events, now), request.target, checks)
           : undefined;
 
@@ -648,8 +650,10 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
 }
 
 function claimCommand(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
-  if (flags.class !== undefined && !classPattern.test(flags.class)) {
-    return refuse(io, 'claim', '--class must be kebab-case', 2);
+  const wrongClass = flags.class === undefined ? null : classProblem(flags.class);
+
+  if (wrongClass !== null) {
+    return refuse(io, 'claim', wrongClass, 2);
   }
 
   return claim(io, openClone(io.cwd), flags.class ?? null, now, seams);
@@ -659,8 +663,10 @@ function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
   // Stryker disable next-line StringLiteral: a release without --class fails validation, and so does the mutant's text
   const weedClass = flags.class ?? '';
 
-  if (!classPattern.test(weedClass)) {
-    return refuse(io, 'release', '--class must be kebab-case', 2);
+  const wrongClass = classProblem(weedClass);
+
+  if (wrongClass !== null) {
+    return refuse(io, 'release', wrongClass, 2);
   }
 
   const clone = openClone(io.cwd);

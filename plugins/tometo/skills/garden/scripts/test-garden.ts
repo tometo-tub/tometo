@@ -239,15 +239,7 @@ export function pendCensus(
   const sha = git(dir, ['rev-parse', 'HEAD']);
   const hits = found.hits ?? {};
   const counts = Object.fromEntries(Object.entries(hits).map(([id, items]) => [id, items.length]));
-  const census = {
-    rev: 'main',
-    sha,
-    takenAt: '2026-11-13T00:00:00.000Z',
-    counts,
-    hits,
-    duplicates: found.duplicates ?? {},
-  };
-  writePendingCensus({ path: dir }, sha, JSON.stringify(census));
+  writePendingCensus({ path: dir }, sha, censusText(sha, { counts, hits, duplicates: found.duplicates ?? {} }));
 
   return { sha, pending: git(dir, ['rev-parse', pendingCensusRef(sha)]) };
 }

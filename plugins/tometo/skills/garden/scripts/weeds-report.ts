@@ -4,10 +4,7 @@ import type { Io } from './cli.ts';
 import { escapeUnprintable } from './log-fields.ts';
 import type { GardenEvent } from './log.ts';
 import type { Replica } from './store-log.ts';
-import type { SyncOptions, SyncResult } from './store-sync.ts';
-
-/** The sync options a test may set: how a sync waits between tries, and its time limit. */
-export type SyncSeams = Pick<SyncOptions, 'wait' | 'timeoutMs'>;
+import type { SyncResult } from './store-sync.ts';
 
 /** Prints `weeds <command>: <line>` on stderr and returns `exit`: 2 for a usage problem, 1 for a refusal. */
 export function refuse(io: Io, command: string, line: string, exit: 1 | 2): number {
