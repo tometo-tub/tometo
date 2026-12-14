@@ -2,8 +2,7 @@
 
 Run on every tick until a seed pass is recorded, in this clone or another (`garden.ts open` reports `seeded: false`).
 The census records every current hit as its starting count, so nothing in it is "new"; the seed pass queues what the
-repository already shows instead, so the first tend pass has evidence to work from. Read `weeds.md`, in the same
-folder as this file, first. Queue with the tick's step 4 command, and stay in the repository's working directory
+repository already shows instead, so the first tend pass has evidence to work from. Queue with the tick's step 4 command, and stay in the repository's working directory
 throughout. Run all four steps: the records and the history find the weeds the census cannot, so a seed that stops
 after the seed list misses them. `<skill dir>` in the commands below is the skill's folder, the path the tick's own
 commands in SKILL.md name, with `/` between its folders.

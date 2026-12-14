@@ -266,7 +266,7 @@ install through a link: it rewrites the repository's own `node_modules`. Tools t
 
 A bed stays until its branch is merged into the base or a human drops it. Stop any process a check left running in the
 bed, such as Nx's daemon: on Windows git cannot move or remove a folder a process holds open. Remove the bed with:
-unlink `node_modules` first (`rm "<bed>/node_modules"`, no `-r`; on Windows `cmd //c rmdir "<bed>\node_modules"`), then
+remove a linked `node_modules` first with the command above (never a recursive delete, which empties the checkout's), then
 `git worktree remove "<bed>"`, then `git branch -D tometo/<class>` only once the change has landed:
 `git merge-base --is-ancestor tometo/<class> <base>` exits 0, or the base holds a commit that carries the same change.
 Once it has landed, delete its shared copy on `origin` too: `git push origin --delete refs/tometo/beds/<class>`; no sync
