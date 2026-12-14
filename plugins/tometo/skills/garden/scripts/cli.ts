@@ -41,7 +41,9 @@ export function processIo(): Io {
 }
 
 export function commandFailed(name: string, io: Io, error: unknown): number {
-  io.err(`${name}: ${error instanceof Error ? error.message : String(error)}\n`);
+  // A message can carry a path or git's words about origin's objects, so each of its lines is escaped.
+  const message = error instanceof Error ? error.message : String(error);
+  io.err(`${name}: ${message.split('\n').map(escapeUnprintable).join('\n')}\n`);
 
   return 2;
 }

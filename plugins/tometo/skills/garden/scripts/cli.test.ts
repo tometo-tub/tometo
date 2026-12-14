@@ -53,6 +53,17 @@ test('a command whose folder cannot be read, as after the folder was deleted, ex
   assert.deepEqual([code, stderr], [2, 'weeds: ENOENT: no such file or directory, uv_cwd\n']);
 });
 
+test('a command that fails with a message holding a control character prints it escaped, keeping its line breaks', () => {
+  let stderr = '';
+  const io = { cwd: '.', env: process.env, out: () => {}, err: (text: string) => (stderr += text) } satisfies Io;
+
+  runCommand('weeds', io, () => {
+    throw new Error('the log names \u001b[2Jx\nhint: y');
+  });
+
+  assert.equal(stderr, 'weeds: the log names \\u{1b}[2Jx\nhint: y\n');
+});
+
 test("the process's own io reads the folder only when the command asks for it", (t) => {
   t.mock.method(process, 'cwd', () => {
     throw new Error('ENOENT: no such file or directory, uv_cwd');
