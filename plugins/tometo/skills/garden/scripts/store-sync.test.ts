@@ -175,6 +175,30 @@ test('a file in the shared log that is not an event file is named and not copied
   assert.deepEqual([result.skipped, git(second, ['ls-tree', '-r', '--name-only', logRef])], [[stray], 'garden.json']);
 });
 
+test('a submodule at an event path in the shared log is named and not copied when the repository merges events of its own', (t) => {
+  const { first, second } = sharedPair(t);
+  const path = eventPath('0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6');
+  writeEntriesToLogByHand(first, [`160000 ${git(first, ['rev-parse', 'HEAD'])}\t${path}`]);
+  sync(openClone(first), { attempts: 1 });
+  addWeed(second, 'src/b.ts:1');
+
+  const result = sync(openClone(second), { attempts: 1 });
+
+  assert.deepEqual([result.state, result.skipped], ['synced', [path]]);
+});
+
+test("a shared log whose tip on origin is an annotated tag of a log commit merges with the repository's own events", (t) => {
+  const { first, second, remote } = sharedPair(t);
+  addWeed(first, 'src/a.ts:1');
+  git(first, ['tag', '-a', '-m', 'x', 'log-tag', logRef]);
+  git(first, ['push', '-q', remote, `refs/tags/log-tag:${logRef}`]);
+  addWeed(second, 'src/b.ts:1');
+
+  const result = sync(openClone(second), { attempts: 1 });
+
+  assert.equal(result.state, 'synced');
+});
+
 test('an origin that cannot be reached leaves the repository offline, with what git said', (t) => {
   const dir = planted(t);
   git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);

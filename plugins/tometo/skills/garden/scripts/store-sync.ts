@@ -48,6 +48,8 @@ function emptyTreeLike(oid: string): string {
 
 interface Change {
   readonly status: string;
+  /** Whether the shared log holds a file at the path, not a submodule, a symbolic link or nothing. */
+  readonly sharedFile: boolean;
   readonly sharedOid: string;
   readonly localOid: string;
   readonly path: string;
@@ -67,9 +69,9 @@ function diffTree(repository: string, shared: string, local: string): readonly C
       index * 2 + 2,
     );
     // Stryker disable next-line StringLiteral: as above
-    const [, , sharedOid = '', localOid = '', status = ''] = meta.split(' ');
+    const [sharedMode = '', , sharedOid = '', localOid = '', status = ''] = meta.split(' ');
 
-    return { status, sharedOid, localOid, path };
+    return { status, sharedFile: sharedMode.startsWith(':100'), sharedOid, localOid, path };
   });
 }
 
@@ -174,7 +176,9 @@ function mergeOnce(checkout: Located, tips: Tips): Merged | LostToAnotherWriter 
   }
 
   const fromShared = changes.filter(({ status }) => status !== 'A');
-  const copied = fromShared.filter(({ path }) => path === 'garden.json' || eventPathPattern.test(path));
+  const copied = fromShared.filter(
+    ({ path, sharedFile }) => sharedFile && (path === 'garden.json' || eventPathPattern.test(path)),
+  );
   const conflicts = copied.filter(({ status }) => status === 'M').map(({ path }) => path);
   const skipped = fromShared.filter((change) => !copied.includes(change)).map(({ path }) => path);
   const localAddsNothing = !changes.some(({ status }) => status === 'A');
