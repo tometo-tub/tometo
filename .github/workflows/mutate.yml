@@ -37,11 +37,12 @@ on:
 permissions:
   contents: read
 
-# A newer run for the same pull request, branch or ref cancels the one in progress.
+# A newer run for the same pull request, branch or ref cancels the one in progress. A manual run has a group of its
+# own, so a push to main never cancels a full run on main, nor a manual run a push run.
 concurrency:
   group: >-
     mutate-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number)
-    || inputs.ref || github.ref_name }}
+    || inputs.ref && format('dispatch-{0}', inputs.ref) || github.ref_name }}
   cancel-in-progress: true
 
 env:
