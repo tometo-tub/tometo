@@ -4,11 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { test } from 'node:test';
-import { mayPointAtARepository } from './store-git.ts';
 import { readStrategies, readStrategyVariable } from './store-git-objects.ts';
 import type { ReadStrategy } from './store-git-objects.ts';
 import { writePendingCensus } from './store-census.ts';
-import { commit, git, repo } from './test-repo.ts';
+import { commit, envPointingAtNoRepository, git, repo } from './test-repo.ts';
 import { bareRemote, censusText, planted, sharedPair, runGardenProcess } from './test-garden.ts';
 import { addWeed, cliProcess } from './test-weeds.ts';
 
@@ -27,7 +26,7 @@ function gitStarts(
   const nodeOptions = [process.env['NODE_OPTIONS'], `--import=${startsModule}`].filter(
     (option) => option !== undefined,
   );
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
+  const env = envPointingAtNoRepository();
   const reads = strategy === undefined ? {} : { [readStrategyVariable]: strategy };
 
   assert.equal(run({ ...env, ...reads, NODE_OPTIONS: nodeOptions.join(' '), _TOMETO_INTERNAL_GIT_STARTS: starts }), 0);

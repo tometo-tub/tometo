@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 import type { Io } from './cli.ts';
 import { isRecord } from './log-guard.ts';
 import { gitStartChannel } from './store-git-reader.ts';
-import { mayPointAtARepository } from './store-git.ts';
+import { inRun, mayPointAtARepository } from './store-git.ts';
+import { readStrategyVariable } from './store-git-objects.ts';
+import type { ReadStrategy } from './store-git-objects.ts';
 
 // A git variable inherited from the shell that may point git at a repository, such as a hook's GIT_DIR, would add the
 // scripts' --local-env-vars read to every run, so the tests see what a plain terminal sees.
@@ -89,6 +91,16 @@ export function startedGits(t: TestContext): () => readonly StartedGit[] {
       env: options?.env,
       input: typeof options?.input === 'string' ? options.input : undefined,
     }));
+}
+
+// The test process's environment without the git variables that may point git at a repository.
+export function envPointingAtNoRepository(): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
+}
+
+// Runs command as one run of the scripts in that environment, reading through strategy.
+export function inRunReadingThrough<T>(strategy: ReadStrategy, command: () => T): T {
+  return inRun({ ...envPointingAtNoRepository(), [readStrategyVariable]: strategy }, command);
 }
 
 export interface ScriptRun {

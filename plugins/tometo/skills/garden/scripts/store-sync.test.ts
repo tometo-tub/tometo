@@ -7,13 +7,13 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { eventPath } from './log.ts';
 import { isRecord } from './log-guard.ts';
-import { inRun, mayPointAtARepository } from './store-git.ts';
-import { readStrategies, readStrategyVariable } from './store-git-objects.ts';
+import { inRun } from './store-git.ts';
+import { readStrategies } from './store-git-objects.ts';
 import { logRef, openClone } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { isShared, lostRaceOf, mergeShared, sleep, sync } from './store-sync.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
-import { commit, git, repo, scriptProcess, startedCommands, startedGits } from './test-repo.ts';
+import { commit, git, inRunReadingThrough, repo, scriptProcess, startedCommands, startedGits } from './test-repo.ts';
 import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
 import {
   anotherSyncMovesTheCensusFirst,
@@ -905,9 +905,8 @@ test('a sync turns the hooks and signing off for the gits that write, and for no
   // With the key set, the sync also asks git remote get-url.
   git(second, ['config', 'transfer.credentialsInUrl', 'die']);
   const started = startedGits(t);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-  inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openClone(second), { attempts: 1, census: base }));
+  inRunReadingThrough('spawn', () => sync(openClone(second), { attempts: 1, census: base }));
 
   assert.ok(started().some(({ args }) => args.includes('get-url')));
   const turnsHooksOff = (args: readonly string[]): boolean => args.some((arg) => arg.startsWith('core.hooksPath='));
@@ -934,18 +933,13 @@ test('a sync turns the hooks and signing off for the gits that write, and for no
 
 test('every push a sync starts names only the garden log, the census or a bed, and never a bed with the log', (t) => {
   const { first, second, base } = withALogACensusAndABedToShare(t);
-  const spawned = t.mock.method(childProcess, 'spawnSync');
-  syncBuiltinESMExports();
-  t.after(() => {
-    spawned.mock.restore();
-    syncBuiltinESMExports();
-  });
+  const started = startedGits(t);
 
   sync(openClone(first), { attempts: 1 });
   sync(openClone(second), { attempts: 1, census: base });
   sync(openClone(first), { attempts: 1 });
-  const pushes = spawned.mock.calls
-    .map(({ arguments: [, args] }) => (Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : []))
+  const pushes = started()
+    .map(({ args }) => args)
     .filter((args) => args.includes('push'));
 
   assert.deepEqual(
@@ -960,9 +954,8 @@ for (const strategy of readStrategies) {
     bareRemote(dir);
     sync(openClone(dir), { attempts: 1 });
     const started = startedCommands(t);
-    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-    const result = inRun({ ...env, [readStrategyVariable]: strategy }, () => sync(openClone(dir), { attempts: 1 }));
+    const result = inRunReadingThrough(strategy, () => sync(openClone(dir), { attempts: 1 }));
 
     assert.deepEqual(
       [result.state, started],
@@ -979,9 +972,8 @@ for (const strategy of readStrategies) {
 test('a sync of a checkout with no origin lists its remotes and stops, with no further config read', (t) => {
   const dir = planted(t);
   const started = startedCommands(t);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-  const result = inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openClone(dir), { attempts: 1 }));
+  const result = inRunReadingThrough('spawn', () => sync(openClone(dir), { attempts: 1 }));
 
   assert.deepEqual([result.state, started], ['local', ['rev-parse', 'rev-parse', 'config', 'remote']]);
 });
@@ -992,9 +984,8 @@ test('a sync that pushes a weed and gives back no claim fetches, compares the lo
   sync(openClone(dir), { attempts: 1 });
   addWeed(dir, 'src/a.ts:1');
   const started = startedCommands(t);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !mayPointAtARepository(name)));
 
-  const result = inRun({ ...env, [readStrategyVariable]: 'spawn' }, () => sync(openClone(dir), { attempts: 1 }));
+  const result = inRunReadingThrough('spawn', () => sync(openClone(dir), { attempts: 1 }));
 
   assert.deepEqual(
     [result.state, started],
@@ -1018,17 +1009,12 @@ test('a sync that pushes a weed and gives back no claim fetches, compares the lo
 });
 
 function fetchArgs(t: TestContext, dir: string, env: NodeJS.ProcessEnv): readonly string[] {
-  const spawned = t.mock.method(childProcess, 'spawnSync');
-  syncBuiltinESMExports();
-  t.after(() => {
-    spawned.mock.restore();
-    syncBuiltinESMExports();
-  });
+  const started = startedGits(t);
 
   inRun(env, () => sync(openClone(dir), { attempts: 1 }));
 
-  const fetch = spawned.mock.calls
-    .map(({ arguments: [, args] }) => (Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : []))
+  const fetch = started()
+    .map(({ args }) => args)
     .find((args) => args.includes('fetch'));
   assert.ok(fetch !== undefined, 'the sync ran a fetch');
 
