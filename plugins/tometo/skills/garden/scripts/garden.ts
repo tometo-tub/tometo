@@ -325,26 +325,7 @@ function main(argv: readonly string[], io: Io): number {
       return printSummary(io, openCommand(io, located, parsed.base, now));
     }
     case 'sync': {
-      requireGarden(located.path);
-
-      if (parsed.census !== undefined && !holdsCensusCovering(located, parsed.census)) {
-        io.err(`garden: no census of ${parsed.census} to record: run census.ts --rev ${parsed.census} first\n`);
-
-        return 1;
-      }
-
-      const left =
-        parsed.seeded && parsed.census !== undefined ? recordSeed(withWriter(located), parsed.census, now) : [];
-
-      if (left.length > 0) {
-        left.forEach((line) => {
-          io.err(`garden: seed line neither queued nor declined: ${escapeUnprintable(line)}\n`);
-        });
-
-        return 1;
-      }
-
-      return printSummary(io, syncCommand(io, located, parsed.census, now));
+      return syncCommand(io, located, parsed.census, parsed.seeded, now);
     }
     case 'bed': {
       return bedCommand(io, located, parsed.bedClass, parsed.base, now);
@@ -375,7 +356,29 @@ function openCommand(io: Io, located: Located, requested: string | undefined, no
   return { ...opened, base, seeded, shared: shared.state, reason: printableReason(shared) };
 }
 
-function syncCommand(io: Io, located: Located, census: string | undefined, now: Date): SyncSummary {
+function syncCommand(io: Io, located: Located, census: string | undefined, seeded: boolean, now: Date): number {
+  requireGarden(located.path);
+
+  if (census !== undefined && !holdsCensusCovering(located, census)) {
+    io.err(`garden: no census of ${census} to record: run census.ts --rev ${census} first\n`);
+
+    return 1;
+  }
+
+  const left = seeded && census !== undefined ? recordSeed(withWriter(located), census, now) : [];
+
+  if (left.length > 0) {
+    left.forEach((line) => {
+      io.err(`garden: seed line neither queued nor declined: ${escapeUnprintable(line)}\n`);
+    });
+
+    return 1;
+  }
+
+  return printSummary(io, syncAndReport(io, located, census, now));
+}
+
+function syncAndReport(io: Io, located: Located, census: string | undefined, now: Date): SyncSummary {
   const clone = withWriter(located);
   const shared = sync(clone, { attempts: syncTries.sharing, census }, now);
   reportSync(io, shared);
