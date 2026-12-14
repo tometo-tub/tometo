@@ -160,20 +160,18 @@ test('resume continues the run session with the resume prompt and the case setti
   const second = run === undefined ? null : resumeRun(gardenCase(), 'E:/evals', run);
 
   assert.deepEqual(
-    [first, second?.args.slice(-2), second?.args.slice(2, 4)],
+    [first, second?.slice(-2), second?.slice(2, 4)],
     [
-      {
-        args: [
-          ...['--cwd', sample, '--prompt-file', 'E:/evals/prompts/resume.md'],
-          ...['--out', `${outputs}/result-resume-1.json`, '--plugin-dir', 'P:/new', '--model', 'sonnet'],
-          ...['--timeout-min', '14', '--allow', 'Edit Write', '--resume', 's1'],
-        ],
-      },
+      [
+        ...['--cwd', sample, '--prompt-file', 'E:/evals/prompts/resume.md'],
+        ...['--out', `${outputs}/result-resume-1.json`, '--plugin-dir', 'P:/new', '--model', 'sonnet'],
+        ...['--timeout-min', '14', '--allow', 'Edit Write', '--resume', 's1'],
+      ],
       ['--resume', 's2'],
       ['--prompt-file', 'E:/evals/prompts/resume.md'],
     ],
   );
-  assert.equal(second?.args[5], `${outputs}/result-resume-2.json`);
+  assert.equal(second?.[5], `${outputs}/result-resume-2.json`);
 });
 
 test('findEvalCase reads the named case from evals.json, with no rules unless it names some, and refuses an unknown name', () => {

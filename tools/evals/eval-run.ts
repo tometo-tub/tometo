@@ -191,18 +191,23 @@ export function scaffold(sample: Sample, origin: string, patterns: string): void
   copyFileSync(patterns, `${folder}/patterns.json`);
 }
 
-export function slimArgs(evalCase: EvalCase, evalsDir: string, run: PlannedRun): string[] {
+export function slimArgs(
+  evalCase: EvalCase,
+  evalsDir: string,
+  run: PlannedRun,
+  out = `${run.runDir}/outputs/result.json`,
+): string[] {
   return [
     ...['--cwd', run.sample, '--prompt-file', `${evalsDir}/${evalCase.prompt}`],
     ...gardenLayout(run.sample).addDirs.flatMap((dir) => ['--add-dir', dir]),
-    ...['--out', `${run.runDir}/outputs/result.json`, '--plugin-dir', run.plugin, '--model', run.model],
+    ...['--out', out, '--plugin-dir', run.plugin, '--model', run.model],
     ...['--timeout-min', String(evalCase.timeoutMinutes), '--allow', evalCase.allow],
     ...(evalCase.rules === null ? [] : ['--rules', `${evalsDir}/${evalCase.rules}`]),
   ];
 }
 
 // A stopped run goes on in its own session, from its latest output file, into result-resume-<n>.json beside it.
-export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun): { readonly args: string[] } {
+export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun): string[] {
   const outputs = `${run.runDir}/outputs`;
   const resumes = existsSync(outputs)
     ? readdirSync(outputs).flatMap((name) => /^result-resume-(\d+)\.json$/.exec(name)?.[1] ?? [])
@@ -215,10 +220,9 @@ export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun)
     throw new Error(`${latest} names no session to resume`);
   }
 
-  const args = slimArgs({ ...evalCase, prompt: 'prompts/resume.md' }, evalsDir, run);
-  args[args.indexOf('--out') + 1] = `${outputs}/result-resume-${String(last + 1)}.json`;
+  const out = `${outputs}/result-resume-${String(last + 1)}.json`;
 
-  return { args: [...args, '--resume', session] };
+  return [...slimArgs({ ...evalCase, prompt: 'prompts/resume.md' }, evalsDir, run, out), '--resume', session];
 }
 
 // A run with a result is done; `run` starts the others, so raising an iteration's runs keeps the runs done. A limit
@@ -472,7 +476,7 @@ if (isMainModule(import.meta.url)) {
     }
 
     const argsOf = (run: PlannedRun): string[] =>
-      command === 'resume' ? resumeRun(evalCase, evalsDir, run).args : slimArgs(evalCase, evalsDir, run);
+      command === 'resume' ? resumeRun(evalCase, evalsDir, run) : slimArgs(evalCase, evalsDir, run);
     // A run with no session to resume refuses here, before the lock is taken.
     plan.forEach(argsOf);
     const waves = Math.ceil(plan.length / concurrency);
