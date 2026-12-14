@@ -80,7 +80,8 @@ when such a pattern is in `grew`, read its new hits in the commits by hand. A li
 after `new` define it since the last census, those after `already` defined it before. Below, `<short sha>` is `sha`
 shortened with `git rev-parse --short <sha>`. Done when it exits 0; then take the first case below that holds.
 
-- `seeded` was false: run the seed pass in `${CLAUDE_SKILL_DIR}/references/seed.md` in place of steps 3 to 5,
+- `seeded` was false: read `${CLAUDE_SKILL_DIR}/references/weeds.md`, then run the seed pass in
+  `${CLAUDE_SKILL_DIR}/references/seed.md` in place of steps 3 to 5,
   whatever the census says; it ends with its own sync and report. A seed pass cut short runs again on the next tick.
 - `behind` is true: another run already read past this base commit. Reply with the one line
   `garden: <base> at <short sha> is behind the garden's census`, and stop.
@@ -176,8 +177,8 @@ show. Take them one at a time:
 The script prints `added`, `seen`, `regrown` or `kept`. Report a `regrown` weed on the reply's `regrown:` line
 with the check its line names. Report a `(check: <where> not on the base)` line as a check that has not landed, not one that failed, and a
 `(check: <where>, base unknown)` line as a check whose landing is unknown. Done when every weed from steps 2 and 3
-printed one of those words, and every file of a new duplicate had its own `git show <sha>:<path>` and is either
-queued or a documented copy.
+printed one of those words, and every file "New duplicates" names to judge had its own `git show <sha>:<path>` and is
+either queued or a documented copy.
 
 ## 5. Group, record, report
 
