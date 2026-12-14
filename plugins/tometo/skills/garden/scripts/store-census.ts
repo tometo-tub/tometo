@@ -2,7 +2,7 @@
 // (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the garden keeps.
 import { z } from 'zod';
 import { localNamespace, sharedNamespace } from './garden-names.ts';
-import { isStampedTime, objectIdPattern } from './log-fields.ts';
+import { isStampedTime, objectIdPattern, unprintablePattern } from './log-fields.ts';
 import { isRecord } from './log-guard.ts';
 import {
   catFileBatch,
@@ -37,11 +37,18 @@ export interface Census {
 }
 
 // A record parsed as its entries: z.record drops a "__proto__" key, and a duplicated function can have that name.
-function recordOf<TValue>(value: z.ZodType<TValue>): z.ZodType<Readonly<Record<string, TValue>>> {
+function recordOf<TValue>(
+  value: z.ZodType<TValue>,
+  key: z.ZodType<string> = z.string(),
+): z.ZodType<Readonly<Record<string, TValue>>> {
   return z
-    .preprocess((input) => (isRecord(input) ? Object.entries(input) : null), z.array(z.tuple([z.string(), value])))
+    .preprocess((input) => (isRecord(input) ? Object.entries(input) : null), z.array(z.tuple([key, value])))
     .transform((entries) => Object.fromEntries(entries));
 }
+
+// A duplicate's name and paths are printed and become lines of a cat-file batch, so a census from origin holding a line
+// break or control character in one is no census these scripts wrote.
+const printable = z.string().refine((text) => !unprintablePattern.test(text));
 
 const censusSchema = z
   .object({
@@ -50,7 +57,7 @@ const censusSchema = z
     takenAt: z.string().refine(isStampedTime),
     counts: recordOf(z.int().nonnegative()),
     hits: recordOf(z.array(z.string())),
-    duplicates: recordOf(z.array(z.string())),
+    duplicates: recordOf(z.array(printable), printable),
   })
   .refine(({ counts, hits }) => Object.keys(counts).every((id) => Object.hasOwn(hits, id)));
 

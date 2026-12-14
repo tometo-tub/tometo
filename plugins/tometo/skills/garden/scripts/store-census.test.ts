@@ -123,6 +123,22 @@ test('each malformed part of a census reads as not a census', () => {
   );
 });
 
+test('a census whose duplicate name or path holds a control character reads as not a census', () => {
+  const census = (duplicates: Readonly<Record<string, readonly string[]>>): unknown => ({
+    rev: 'main',
+    sha: 'a'.repeat(40),
+    takenAt: '2026-11-13T00:00:00.000Z',
+    counts: {},
+    hits: {},
+    duplicates,
+  });
+
+  assert.deepEqual(
+    [parseCensus(census({ 'format\u001b[2J': ['a.ts', 'b.ts'] })), parseCensus(census({ format: ['a.ts', 'b\n.ts'] }))],
+    [null, null],
+  );
+});
+
 test('a census whose sha is a revision expression rather than a commit id reads as not a census', (t) => {
   const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
