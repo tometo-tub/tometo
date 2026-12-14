@@ -16,6 +16,7 @@
 //     Exit 0 on success, 2 on a usage or git error, no garden, or a garden census that is not a census.
 // Patterns: patterns.json beside this script, extended or overridden (same id) by the checkout's .tometo/patterns.json,
 // or, when the checkout has none, by the patterns the garden's census carries. A pattern without paths searches sourceGlobs.
+// A file whose path holds a line break, control character or bidirectional control is left out of hits and duplicates.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -25,7 +26,7 @@ import bundledPatterns from './patterns.json' with { type: 'json' };
 import type { Io } from './cli.ts';
 import { definedName, definitionPrefilter } from './census-duplicates.ts';
 import { seedList, splitHit } from './census-seed.ts';
-import { byCodeUnit, classPattern, escapeUnprintable, firstReason } from './log-fields.ts';
+import { byCodeUnit, classPattern, escapeUnprintable, firstReason, unprintablePattern } from './log-fields.ts';
 import { gitAsync, gitEnv, inRun, runGitAsync } from './store-git.ts';
 import { openClone } from './store-log.ts';
 import type { Clone } from './store-log.ts';
@@ -166,11 +167,15 @@ function cut(text: string): string {
   return characters.length > hitTextCap ? `${characters.slice(0, hitTextCap).join('')}...` : text;
 }
 
-/**
- * One hit as `path:line: text`, its text cut to hitTextCap; the delta compares hits by path and text, so moved lines
- * are not new, and both censuses it compares cut their text here.
- */
-export function parseGrep(stdout: string, sha: string): readonly string[] {
+/** One line git grep found: its path as git gave it, its line number, and its text trimmed and cut to hitTextCap. */
+export interface GrepHit {
+  readonly path: string;
+  readonly line: string;
+  readonly text: string;
+}
+
+/** The hits of git grep -z output at commit `sha`. */
+function grepHits(stdout: string, sha: string): readonly GrepHit[] {
   const prefix = `${sha}:`;
 
   return stdout
@@ -188,8 +193,22 @@ export function parseGrep(stdout: string, sha: string): readonly string[] {
       // Stryker disable next-line StringLiteral: a match fills every group, so no default applies
       const [, path = '', lineNo = '', text = ''] = match;
 
-      return [`${path}:${lineNo}: ${cut(text.trim())}`];
+      // The census refuses such a path on read, so a hit in it is left out rather than make the census unreadable.
+      return unprintablePattern.test(path) ? [] : [{ path, line: lineNo, text: cut(text.trim()) }];
     });
+}
+
+/**
+ * A hit as the census holds it, `path:line: text`; the delta compares hits by path and text, so moved lines are not
+ * new, and both censuses it compares cut their text in grepHits.
+ */
+function hitText(hit: GrepHit): string {
+  return `${hit.path}:${hit.line}: ${hit.text}`;
+}
+
+/** The hits of git grep -z output at commit `sha`, as the census holds them. */
+export function parseGrep(stdout: string, sha: string): readonly string[] {
+  return grepHits(stdout, sha).map(hitText);
 }
 
 function hitKey(hit: string): string {
@@ -210,7 +229,7 @@ interface Revision {
   /** The number of non-merge commits from `earlier` to this one. */
   readonly commitsSince: (earlier: Revision) => Promise<number>;
   /** The hits of an extended regex in the files that match specs; what names the search in an error. */
-  readonly grep: (regex: string, specs: readonly string[], what: string) => Promise<readonly string[]>;
+  readonly grep: (regex: string, specs: readonly string[], what: string) => Promise<readonly GrepHit[]>;
 }
 
 /** The commit rev names in the checkout at cwd. */
@@ -255,7 +274,7 @@ function revisionAt(cwd: string, env: Env, sha: string): Revision {
         throw new Error(`git grep for ${what}: ${grep.stderr.trim()}`);
       }
 
-      return parseGrep(grep.stdout, sha);
+      return grepHits(grep.stdout, sha);
     },
   };
 }
@@ -294,7 +313,7 @@ export async function censusAt(
     sha: revision.sha,
     takenAt: now.toISOString(),
     counts: Object.fromEntries(results.map(([id, hits]) => [id, hits.length])),
-    hits: Object.fromEntries(results.map(([id, hits]) => [id, hits.slice(0, hitCap)])),
+    hits: Object.fromEntries(results.map(([id, hits]) => [id, hits.slice(0, hitCap).map(hitText)])),
     duplicates,
   };
 }
@@ -308,14 +327,16 @@ interface Definition {
 
 async function definitionsAt(revision: Revision, exclude: readonly string[]): Promise<readonly Definition[]> {
   const specs = pathspecs(sourceGlobs, [...exclude, '**/*.spec.*', '**/*.test.*', '**/*.d.ts', dotDirectories]);
-  const hits = await revision.grep(definitionPrefilter, specs, 'definitions');
 
+  return definitionsIn(await revision.grep(definitionPrefilter, specs, 'definitions'));
+}
+
+/** The module-scope definitions among the hits of the definition prefilter, each with the path git gave its hit. */
+export function definitionsIn(hits: readonly GrepHit[]): readonly Definition[] {
   return hits.flatMap((hit) => {
-    const parts = splitHit(hit);
-    // Stryker disable next-line StringLiteral: every hit has the path:line: text shape, and neither default is a definition
-    const name = definedName(parts?.text ?? '');
+    const name = definedName(hit.text);
 
-    return parts === null || name === undefined ? [] : [{ name, path: parts.path }];
+    return name === undefined ? [] : [{ name, path: hit.path }];
   });
 }
 

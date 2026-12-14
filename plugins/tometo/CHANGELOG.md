@@ -68,7 +68,7 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     characters or when they hold a key or
     token of a common shape (GitHub, AWS, OpenAI-style or Slack tokens, a JWT, a PEM private key). A read skips, and
     names, an event whose `clock` is past the number of events the log holds, and a census whose duplicate-function
-    names or paths hold a control character is not a census.
+    names or paths hold a control character is not a census; a census leaves out every file whose path holds one.
 - `tend` skill (`/tometo:tend [<class>] [--base <branch>]`): takes one class of queued weeds, adds the
   check that keeps it from growing back, then fixes or baselines every instance.
   - Claim: claims its class first, so no other clone tends it at the same time. A claim lasts six hours, and the

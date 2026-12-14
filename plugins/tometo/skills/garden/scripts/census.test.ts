@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   censusAt,
+  definitionsIn,
   diffCensus,
   diffDuplicates,
   mergePatternSets,
@@ -315,6 +316,19 @@ test('git grep output counts only lines of the revision asked for that carry a l
 
 test('git grep output files a hit under its whole path when the path holds a colon and digits', () => {
   assert.deepEqual(parseGrep('abc:src/a:5:b.ts\x003\x00x\n', 'abc'), ['src/a:5:b.ts:3: x']);
+});
+
+test('git grep output leaves out a hit whose path holds a tab, line separator or bidirectional control', () => {
+  const stdout = ['a\tb.ts', 'a b.ts', 'a‮b.ts', 'c.ts'].map((path) => `abc:${path}\x001\x00x\n`).join('');
+
+  assert.deepEqual(parseGrep(stdout, 'abc'), ['c.ts:1: x']);
+});
+
+// NTFS forbids a colon in a file name, so these feed the parsed hit in rather than commit such a file.
+test('a definition is filed under the path git gave, though that path holds a colon, digits and a space', () => {
+  assert.deepEqual(definitionsIn([{ path: 'src/a:5: b.ts', line: '3', text: 'function retry() {' }]), [
+    { name: 'retry', path: 'src/a:5: b.ts' },
+  ]);
 });
 
 test('the delta matches hits by path and text, wherever the line moved', () => {
