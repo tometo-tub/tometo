@@ -84,8 +84,8 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     Yarn 1, Yarn 4 or later). `garden.ts bed` also prints `run` and `tool`, the forms that run a package script and a
     tool in the bed from the checkout, `back`, the call back to the checkout, and `taken`, the range of commits from
     the bed another clone shared that no human has reviewed yet, with `clear`, the command that forgets them. The tend
-    pass lists their files before any install or check runs, and stops for a human when they change any file but
-    documentation; `bed` names the range on every run until that human runs `clear`, and exits 2 when origin's bed
+    pass lists their files before any install or check runs, and stops for a human when they change any file the
+    base does not already hold; `bed` names the range on every run until that human runs `clear`, and exits 2 when origin's bed
     no longer holds such commits. A class tended again before its bed lands is tended in the same bed.
   - Close: closes the class as tended, one-off or kept. A tended close names the bed and where each of its checks
     lives (`--check` once per check file, each a file the tended bed commit holds, `./a` and `a` recorded once as
