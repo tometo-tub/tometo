@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readFileSync, rmSync, symlinkSync } from 'node:f
 import { join } from 'node:path';
 import { git, gitReason, gitSucceeds, objectIds, optionalGit, runGit } from './store-git.ts';
 import { fetchedBedRef } from './store-beds.ts';
-import { bedBranch, bedFolder } from './garden-names.ts';
+import { bedBranch, bedFolder, localNamespace } from './garden-names.ts';
 import { isRecord } from './log-fields.ts';
 
 /** A package manager's commands for a bed, each given the bed's path quoted for the shell. */
@@ -107,21 +107,41 @@ export type BedSummary = {
   readonly start: string;
   readonly created: boolean;
   /** The commits taken from another clone's shared bed, as `<from>..<to>`; absent when it took none. */
-  readonly shared?: string;
+  readonly taken?: string;
 } & CommandForms &
   ({ readonly deps: Exclude<Deps, 'install'> } | { readonly deps: 'install'; readonly install: string });
 
-// From where the shared bed parts from this clone's own commits, so its diff holds none of them.
-function sharedRange(top: string, from: string, shared: string): { readonly shared?: string } {
-  const parted = optionalGit(top, ['merge-base', from, shared]) ?? from;
+export function unreviewedRef(bedClass: string): string {
+  return `${localNamespace}unreviewed/beds/${bedClass}`;
+}
 
-  return parted === shared ? {} : { shared: `${parted}..${shared}` };
+// Another clone's commits stay named from where they first parted from this clone's own, so their diff holds none of
+// this clone's, until a human deletes the ref after reading them; a run that fails after its merge loses nothing.
+function takenRange(
+  top: string,
+  bedClass: string,
+  { from, sharedTip, unreviewed }: { readonly from: string; readonly sharedTip: string; readonly unreviewed?: string },
+): { readonly taken?: string } {
+  const parted = unreviewed ?? git(top, ['merge-base', from, sharedTip]);
+
+  if (parted === sharedTip) {
+    return {};
+  }
+
+  git(top, ['update-ref', unreviewedRef(bedClass), parted]);
+
+  return { taken: `${parted}..${sharedTip}` };
 }
 
 export function makeBed(top: string, bedClass: string, base: string): BedSummary {
   const branch = bedBranch(bedClass);
   const branchRef = `refs/heads/${branch}`;
-  const [start, branchTip, shared] = objectIds(top, [`${base}^{commit}`, branchRef, fetchedBedRef(bedClass)]);
+  const [start, branchTip, sharedTip, unreviewed] = objectIds(top, [
+    `${base}^{commit}`,
+    branchRef,
+    fetchedBedRef(bedClass),
+    unreviewedRef(bedClass),
+  ]);
 
   if (start === undefined) {
     throw new Error(`the base ${base} names no commit in the repository; pass the base garden.ts open reported`);
@@ -138,7 +158,14 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
     throw new Error(`${bed} is not the worktree of ${branch}; move it aside, then run bed again`);
   }
 
-  const took = shared === undefined ? {} : sharedRange(top, branchTip ?? start, shared);
+  const taken =
+    sharedTip === undefined
+      ? {}
+      : takenRange(top, bedClass, {
+          from: branchTip ?? start,
+          sharedTip,
+          ...(hasBranch && unreviewed !== undefined ? { unreviewed } : {}),
+        });
 
   if (hasBranch) {
     if (entry === undefined) {
@@ -152,21 +179,21 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
       throw new Error(`a merge is in progress in ${bed}; finish or abort it, then run bed again`);
     }
 
-    if (shared !== undefined) {
-      mergeInto(bed, shared, `origin's ${branch}`);
+    if (sharedTip !== undefined) {
+      mergeInto(bed, sharedTip, `origin's ${branch}`);
     }
 
     mergeInto(bed, start, base);
   } else {
-    git(top, ['worktree', 'add', '-q', '-b', branch, bed, shared ?? start]);
+    git(top, ['worktree', 'add', '-q', '-b', branch, bed, sharedTip ?? start]);
 
-    if (shared !== undefined) {
+    if (sharedTip !== undefined) {
       mergeInto(bed, start, base);
     }
   }
 
   const deps = plantDeps(top, bed);
-  const made = { bed, branch, start, created: !hasBranch, ...took, ...commandForms(top, bed) };
+  const made = { bed, branch, start, created: !hasBranch, ...taken, ...commandForms(top, bed) };
 
   return deps === 'install'
     ? { ...made, deps, install: managerOf(bed).install(posixShellQuoted(bed)) }

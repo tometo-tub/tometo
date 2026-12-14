@@ -43,30 +43,46 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
   );
 });
 
-test("bed names the range of another clone's commits it took from the shared bed, and none when it took none", (t) => {
+test("bed names another clone's commits on every run until their review ref is deleted, then only the ones after", (t) => {
   const { dir, tip, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  git(dir, ['update-ref', '-d', 'refs/tometo-local/unreviewed/beds/any-type']);
+  const reviewed = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const before = git(bed, ['rev-parse', 'HEAD']);
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
   const merged = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const first = `${String(made.get('start'))}..${tip}`;
 
   assert.deepEqual(
-    [made.get('shared'), again.get('shared'), merged.get('shared')],
-    [`${String(made.get('start'))}..${tip}`, undefined, `${before}..${later}`],
+    [made.get('taken'), again.get('taken'), reviewed.get('taken'), merged.get('taken')],
+    [first, first, undefined, `${before}..${later}`],
   );
 });
 
-test("bed names another clone's commits from where they part from the local bed's own, so its diff holds only theirs", (t) => {
+test("bed names another clone's later commits from where they part from the local bed's own, so their diff holds only theirs", (t) => {
   const { dir, tip, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  git(dir, ['update-ref', '-d', 'refs/tometo-local/unreviewed/beds/any-type']);
   commit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { 'src/d.ts': 'export const d = 4;\n' });
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
-  assert.equal(result.summary.get('shared'), `${tip}..${later}`);
+  assert.equal(result.summary.get('taken'), `${tip}..${later}`);
+});
+
+test("bed run again after a base conflict it left for a hand merge still names the other clone's commits", (t) => {
+  const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const parted = git(dir, ['rev-parse', 'HEAD']);
+  commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 2);
+  git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['merge', '-q', '-X', 'ours', '-m', 'merge main', 'main']);
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.deepEqual([result.status, result.summary.get('taken')], [0, `${parted}..${tip}`]);
 });
 
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
