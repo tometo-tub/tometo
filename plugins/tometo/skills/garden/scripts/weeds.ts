@@ -700,7 +700,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
     (replica): CloseOutcome | BaselineRefusal => {
       const events = eventsReportingSkipped(io, replica);
       const refusal =
-        'class' in request.target && checks !== undefined
+        request.kind === 'tended' && checks !== undefined
           ? baselineRefusal(clone, request.by, replay(events, now), request.target, checks)
           : undefined;
 
@@ -717,16 +717,6 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
     }
     case 'claimed by another': {
       io.err(`weeds ${command}: ${claimedByLine(outcome.claim)}\n`);
-
-      return 1;
-    }
-    case 'baselined not open': {
-      io.err(`weeds ${command}: ${outcome.id} is no open weed of ${outcome.class}\n`);
-
-      return 1;
-    }
-    case 'all baselined': {
-      io.err(`weeds ${command}: every open weed of ${outcome.class} is baselined; the check holds none of them\n`);
 
       return 1;
     }

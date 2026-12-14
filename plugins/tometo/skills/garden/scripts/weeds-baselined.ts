@@ -1,19 +1,14 @@
 // What a tended close-class may leave open under --baselined: a weed whose copy stays in the check's baseline. It
 // refuses a weed no --check file names, a baselined duplicate-function weed whose copies the bed all renamed or
-// removed, and a held one whose file a --check file names and still defines one of its names that another file of
-// the name's group defines too.
+// removed, a held one whose file a --check file names and still defines one of its names that another file of the
+// name's group defines too, a baselined id that is no open weed of the class, and a list of every open weed.
 import { definedName, namesOnLines } from './census-duplicates.ts';
 import { censusIn } from './census-seed.ts';
 import { holdsWhole, placeOf } from './log-fields.ts';
 import { bedCommit } from './log.ts';
-import type { Garden, OpenWeed } from './log.ts';
+import type { Garden, OpenWeed, TendedTarget } from './log.ts';
 import { catFileBatch, linesOf, noLazyFetch, optionalGit } from './store-git.ts';
 import type { Clone } from './store-log.ts';
-
-export interface BaselinedTarget {
-  readonly class: string;
-  readonly baselined?: readonly string[];
-}
 
 /** A refused `--baselined` list: the close records nothing and prints `line`. */
 export interface BaselineRefusal {
@@ -36,16 +31,20 @@ function refused(line: string): BaselineRefusal {
   return { said: 'refused', line, drafts: [] };
 }
 
-/** The first refusal of the class's open weeds, baselined or held, given the texts of the check files at `by`. */
+/**
+ * The first refusal of the tended close's `--baselined` list, given the texts of the check files at `by`: a baselined
+ * weed no check names, then for duplicate-function a copy refused, then a baselined id that is no open weed of the
+ * class, then a list that leaves the close nothing to close.
+ */
 export function baselineRefusal(
   clone: Clone,
   by: string,
   garden: Garden,
-  target: BaselinedTarget,
+  target: TendedTarget,
   checkTexts: readonly string[],
 ): BaselineRefusal | undefined {
   const ofClass = garden.open.filter((weed) => weed.class === target.class);
-  const isBaselined = (weed: OpenWeed): boolean => target.baselined?.includes(weed.id) === true;
+  const isBaselined = (weed: OpenWeed): boolean => target.baselined.includes(weed.id);
   const inCheck = (weed: OpenWeed): boolean =>
     checkTexts.some((text) => holdsWhole(text, placeOf(weed.where), /[\w./-]/));
   const outsideChecks = ofClass.find((weed) => isBaselined(weed) && !inCheck(weed));
@@ -56,12 +55,33 @@ export function baselineRefusal(
     );
   }
 
-  if (target.class !== 'duplicate-function') {
-    return undefined;
+  // Every baselined weed is in a check by now, so the weeds in checks are all a copy can be refused for.
+  const copyRefusal =
+    target.class === 'duplicate-function' ? copiesRefusal(clone, by, ofClass.filter(inCheck), isBaselined) : undefined;
+
+  if (copyRefusal !== undefined) {
+    return copyRefusal;
   }
 
-  // Every baselined weed is in a check by now, so the weeds in checks are all a copy can be refused for.
-  const withCopies = copies(clone, by, ofClass.filter(inCheck));
+  const notOpen = target.baselined.find((id) => !ofClass.some((weed) => weed.id === id));
+
+  if (notOpen !== undefined) {
+    return refused(`${notOpen} is no open weed of ${target.class}`);
+  }
+
+  return target.baselined.length > 0 && ofClass.every(isBaselined)
+    ? refused(`every open weed of ${target.class} is baselined; the check holds none of them`)
+    : undefined;
+}
+
+/** A baselined duplicate-function weed with no copy left at `by`, else a held one that keeps a shared copy. */
+function copiesRefusal(
+  clone: Clone,
+  by: string,
+  weeds: readonly OpenWeed[],
+  isBaselined: (weed: OpenWeed) => boolean,
+): BaselineRefusal | undefined {
+  const withCopies = copies(clone, by, weeds);
   const gone = withCopies.find((weed) => isBaselined(weed) && weed.names.length > 0 && weed.kept.length === 0);
 
   if (gone !== undefined) {

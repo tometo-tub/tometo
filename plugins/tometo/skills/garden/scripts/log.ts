@@ -215,22 +215,25 @@ export function latestTendedClose(events: readonly GardenEvent[], weedClass: str
     );
 }
 
-/** The kind and its data travel together, as in a close event. */
-export type CloseRequest = {
-  readonly target:
-    | { readonly id: string }
-    /** `baselined`: weeds whose copies stay in the check's baseline, which the close leaves open. */
-    | { readonly class: string; readonly baselined?: readonly string[] };
-} & (
-  | { readonly kind: 'tended'; readonly by: string; readonly check: readonly string[] }
-  | { readonly kind: 'one-off' | 'kept'; readonly by: string; readonly check: null }
-);
+/** A tended close's class; `baselined`: weeds whose copies stay in the check's baseline, which the close leaves open. */
+export interface TendedTarget {
+  readonly class: string;
+  readonly baselined: readonly string[];
+}
+
+/** The kind and its data travel together, as in a close event; a tended close takes a whole class. */
+export type CloseRequest =
+  | { readonly target: TendedTarget; readonly kind: 'tended'; readonly by: string; readonly check: readonly string[] }
+  | {
+      readonly target: { readonly id: string } | { readonly class: string };
+      readonly kind: 'one-off' | 'kept';
+      readonly by: string;
+      readonly check: null;
+    };
 
 export type CloseOutcome =
   | { readonly said: 'nothing open'; readonly drafts: readonly [] }
   | { readonly said: 'claimed by another'; readonly claim: ClaimEvent; readonly drafts: readonly [] }
-  | { readonly said: 'baselined not open'; readonly id: string; readonly class: string; readonly drafts: readonly [] }
-  | { readonly said: 'all baselined'; readonly class: string; readonly drafts: readonly [] }
   | {
       readonly said: 'closed' | 'kept';
       readonly closed: readonly string[];
@@ -245,28 +248,14 @@ export function planClose(
 ): CloseOutcome {
   const { target, ...close } = request;
   const garden = replay(events, now);
-
-  if ('class' in target) {
-    const notOpen = target.baselined?.find(
-      (id) => !garden.open.some((weed) => weed.id === id && weed.class === target.class),
-    );
-
-    if (notOpen !== undefined) {
-      return { said: 'baselined not open', id: notOpen, class: target.class, drafts: [] };
-    }
-  }
-
+  const leftOpen = request.kind === 'tended' ? request.target.baselined : [];
   const closing = garden.open.filter((weed) =>
-    'id' in target
-      ? weed.id === target.id
-      : weed.class === target.class && !(target.baselined?.includes(weed.id) ?? false),
+    'id' in target ? weed.id === target.id : weed.class === target.class && !leftOpen.includes(weed.id),
   );
   const first = closing[0];
 
   if (first === undefined) {
-    return 'class' in target && target.baselined?.[0] !== undefined
-      ? { said: 'all baselined', class: target.class, drafts: [] }
-      : { said: 'nothing open', drafts: [] };
+    return { said: 'nothing open', drafts: [] };
   }
 
   const held = heldByAnother(garden, first.class, writer);

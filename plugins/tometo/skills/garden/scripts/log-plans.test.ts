@@ -166,33 +166,6 @@ test("a tended close of a class leaves its baselined weeds open and joins the ch
   });
 });
 
-test('a close of a class refuses a baselined id that is no open weed of that class, and closes nothing', () => {
-  const events = [add('a1', 1, 'x'), add('a2', 2, 'y', { class: 'other' })];
-  const closing = (baselined: readonly string[]) =>
-    planClose(events, { target: { class: 'any-type', baselined: [...baselined] }, ...tendedBy }, 'w', now);
-
-  assert.deepEqual(
-    [closing(['q']), closing(['y'])],
-    [
-      { said: 'baselined not open', id: 'q', class: 'any-type', drafts: [] },
-      { said: 'baselined not open', id: 'y', class: 'any-type', drafts: [] },
-    ],
-  );
-});
-
-test('a close of a class whose open weeds are all baselined says so, and one with nothing open and none baselined does not', () => {
-  const closing = (events: readonly GardenEvent[], baselined: readonly string[]) =>
-    planClose(events, { target: { class: 'any-type', baselined: [...baselined] }, ...tendedBy }, 'w', now);
-
-  assert.deepEqual(
-    [closing([add('a1', 1, 'x')], ['x']), closing([], [])],
-    [
-      { said: 'all baselined', class: 'any-type', drafts: [] },
-      { said: 'nothing open', drafts: [] },
-    ],
-  );
-});
-
 test('a keep says kept', () => {
   const keep = { kind: 'kept', by: 'on purpose', check: null } as const;
 

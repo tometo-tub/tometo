@@ -535,3 +535,60 @@ test('a tended close-class that baselines every open weed is refused: its check 
     [1, 'weeds close-class: every open weed of any-type is baselined; the check holds none of them\n', 1],
   );
 });
+
+test('a --baselined weed no check names is refused before a --baselined id that is no open weed', (t) => {
+  const dir = checkout(t);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
+  const b = weedId('any-type', 'src/b.ts:1', 'census:any-type');
+  const by = tendedBy(dir, 'any-type', { 'eslint.config.mjs': "export default [{ ignores: ['src/c.ts'] }];\n" });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    by,
+    '--check',
+    'eslint.config.mjs',
+    '--baselined',
+    `0123456789,${b}`,
+  ]);
+
+  assert.deepEqual(
+    [result.status, result.stderr],
+    [1, `weeds close-class: ${b} is in no baseline: no --check file at ${by} names src/b.ts\n`],
+  );
+});
+
+test('a --baselined duplicate-function weed with no copy left is refused before every open weed counts as baselined', (t) => {
+  const dir = checkout(t);
+  const base = commit(dir, laterTwice);
+  writeCensusText(dir, censusText(base, { duplicates: { later: ['src/a.ts', 'src/b.ts'] } }));
+  const ids = ['src/a.ts:1', 'src/b.ts:1'].map((where) => {
+    cli(dir, ['add', '--class', 'duplicate-function', '--where', where, '--source', 'census:duplicate']);
+
+    return weedId('duplicate-function', where, 'census:duplicate');
+  });
+  const by = tendedBy(dir, 'duplicate-function', {
+    'checks/baseline.json': '["src/a.ts", "src/b.ts"]\n',
+    'src/b.ts': 'export function afterDelay(): void {}\n',
+  });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'duplicate-function',
+    '--tended',
+    by,
+    '--check',
+    'checks/baseline.json',
+    '--baselined',
+    ids.join(','),
+  ]);
+
+  assert.deepEqual(
+    [result.status, result.stderr],
+    [1, `weeds close-class: ${ids[1] ?? ''} has no copy at ${by}: src/b.ts no longer defines later\n`],
+  );
+});
