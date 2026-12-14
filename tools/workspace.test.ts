@@ -74,6 +74,23 @@ test('the plugin project has every target npm run check runs', async () => {
   );
 });
 
+// Nx Cloud CI runs the commands of npm run check as steps of its own, through npx and without Prettier's cache.
+test('Nx Cloud CI runs the commands npm run check runs', () => {
+  const manifest = readJson(join(root, 'package.json'));
+  const scripts = isRecord(manifest) ? manifest['scripts'] : undefined;
+  const check = isRecord(scripts) ? scripts['check'] : undefined;
+  const pipeline = readFileSync(join(root, '.nx/pipelines/ci.yaml'), 'utf8');
+
+  assert.ok(typeof check === 'string', 'package.json has no scripts.check');
+  assert.deepEqual(
+    [...pipeline.matchAll(/^ +run: npx (.+)$/gm)].map(([, command]) => command).sort(),
+    check
+      .split(' && ')
+      .map((command) => command.replace(' --cache', ''))
+      .sort(),
+  );
+});
+
 // Node.js resolves a bare import by walking up the folders, so a missing plugin install falls back to the root's
 // packages unseen.
 test("each plugin package resolves from the plugin's own node_modules at its locked version", () => {
