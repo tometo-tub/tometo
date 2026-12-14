@@ -39,7 +39,7 @@ import { append, logRef, machinePathTest, openClone, plantWriter, readLog, start
 import { commit, git, now, repo, scriptProcess, startedCommands } from './test-repo.ts';
 import { configEnv, planted } from './test-garden.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
-import { cli, cliProcess, homeAt, script } from './test-weeds.ts';
+import { cli, cliProcess, homeAt, script, tempAt } from './test-weeds.ts';
 
 async function exitOf(cwd: string, args: readonly string[]): Promise<number | null> {
   return (await scriptProcess(script, cwd, args)).status;
@@ -262,6 +262,20 @@ test('a path that does not stand alone where a text first holds it is looked for
   const holdsMachinePath = machinePathTestOf(t, '~');
 
   assert.equal(holdsMachinePath('a~~'), true);
+});
+
+test('a text that names a folder in the temp folder holds a path on this machine', (t) => {
+  tempAt(t, 'Q:\\scratch\\tmp');
+  const holdsMachinePath = machinePathTestOf(t);
+
+  assert.equal(holdsMachinePath('logged to Q:\\scratch\\tmp\\run-1\\out.log'), true);
+});
+
+test('a text that names a folder of the home folder in the short form the temp folder starts with holds a path on this machine', (t) => {
+  tempAt(t, 'Q:\\Users\\GARDEN~1\\AppData\\Local\\Temp');
+  const holdsMachinePath = machinePathTestOf(t);
+
+  assert.equal(holdsMachinePath('see Q:\\Users\\GARDEN~1\\Desktop\\notes.txt'), true);
 });
 
 test('a recursive tree listing as every git version prints it reads as each entry type, object and path', () => {

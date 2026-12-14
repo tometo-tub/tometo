@@ -109,7 +109,16 @@ export function editCheckByHand(garden: string, check: string): void {
 }
 
 export function homeAt(t: TestContext, folder: string): void {
-  ['HOME', 'USERPROFILE'].forEach((name) => {
+  envAt(t, ['HOME', 'USERPROFILE'], folder);
+}
+
+/** Points os.tmpdir() at folder for this test, on Windows (TEMP, TMP) and elsewhere (TMPDIR). */
+export function tempAt(t: TestContext, folder: string): void {
+  envAt(t, ['TEMP', 'TMP', 'TMPDIR'], folder);
+}
+
+function envAt(t: TestContext, names: readonly string[], folder: string): void {
+  names.forEach((name) => {
     const was = process.env[name];
     t.after(() => {
       if (was === undefined) {

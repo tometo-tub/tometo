@@ -1,6 +1,6 @@
 // The garden and its log: which repository holds it, and how events are read from and appended to refs/tometo/log.
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { sharedNamespace } from './garden-names.ts';
@@ -244,7 +244,10 @@ const appendTries = 50;
 
 export function machinePathTest(checkout: Located): (text: string) => boolean {
   const fold = (text: string): string => text.replaceAll(/[\\/]+/g, '/').toLowerCase();
-  const paths = [homedir(), checkout.path]
+  // Windows gives the temp folder as <home>\AppData\Local\Temp, in the home folder's 8.3 short form when its name is
+  // long; that home covers every path in the temp folder too.
+  const tempOrItsHome = fold(tmpdir()).replace(/\/appdata\/local\/temp\/?$/, '');
+  const paths = [homedir(), tempOrItsHome, checkout.path]
     .map((path) => fold(path).replace(/\/$/, ''))
     .filter((path) => !/^(?:[a-z]:)?$/.test(path))
     // Git Bash writes d:/x as /d/x, WSL as /mnt/d/x and Cygwin as /cygdrive/d/x.
