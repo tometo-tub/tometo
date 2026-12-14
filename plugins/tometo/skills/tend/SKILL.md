@@ -180,12 +180,12 @@ and the `run`, `tool` and `back` forms the bed rules above use.
 It syncs first and makes the bed only while you hold the claim; exit 1 stops the pass, and you report its line as it
 is. On a bed that exists it merges the base in first, keeping the bed's work. When another clone tended the class
 before, the bed starts from, or merges in, the bed that clone shared.
-When `git -C "<bed>" log --oneline <start>..HEAD` lists commits, they are an earlier pass's work, perhaps another
-clone's that nobody here has reviewed. Before the install or any check runs in the bed, read their diff
-(`git -C "<bed>" diff <start>...HEAD`); when it changes a package manifest, a lockfile, an install or lifecycle
-script, CI, hook or tool config, or code the checks of step 4 run (a lint rule or plugin, a test file, a script),
-report those files and stop, so a human reviews them before they run on this machine. The report then also says to
-start any other work in a new session.
+When its JSON has `shared`, the bed took that range of commits from the bed another clone shared, work nobody here
+has reviewed; this clone's own earlier passes never show there. Before the install or any check runs in the bed, read
+their diff (`git -C "<bed>" diff <shared>`, the range as printed); when it changes a package manifest, a lockfile, an
+install or lifecycle script, CI, hook or tool config, or code the checks of step 4 run (a lint rule or plugin, a test
+file, a script), report those files and stop, so a human reviews them before they run on this machine, and say in the
+report to start any other work in a new session. Only this step and your permission rules hold that gate.
 When its `deps` is `install`, run the command its `install` field names before anything else in the bed: the bed has
 no dependencies until you do. When it is `linked` and a later step changes the bed's dependencies (a new lint
 plugin, say), remove the link and install first, as `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` says

@@ -454,6 +454,21 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
   );
 });
 
+test("bed names the range of another clone's commits it took from the shared bed, and none when it took none", (t) => {
+  const { dir, tip, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const before = git(bed, ['rev-parse', 'HEAD']);
+  const later = share({ 'src/c.ts': 'export const c = 3;\n' });
+  const merged = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+
+  assert.deepEqual(
+    [made.get('shared'), again.get('shared'), merged.get('shared')],
+    [`${String(made.get('start'))}..${tip}`, undefined, `${before}..${later}`],
+  );
+});
+
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
   const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);

@@ -106,6 +106,8 @@ export type BedSummary = {
   readonly branch: string;
   readonly start: string;
   readonly created: boolean;
+  /** The commits taken from another clone's shared bed, as `<from>..<to>`; absent when it took none. */
+  readonly shared?: string;
 } & CommandForms &
   ({ readonly deps: Exclude<Deps, 'install'> } | { readonly deps: 'install'; readonly install: string });
 
@@ -128,6 +130,12 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
   ) {
     throw new Error(`${bed} is not the worktree of ${branch}; move it aside, then run bed again`);
   }
+
+  const from = branchTip ?? start;
+  const took =
+    shared !== undefined && !gitSucceeds(top, ['merge-base', '--is-ancestor', shared, from])
+      ? { shared: `${from}..${shared}` }
+      : {};
 
   if (hasBranch) {
     if (entry === undefined) {
@@ -155,7 +163,7 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
   }
 
   const deps = plantDeps(top, bed);
-  const made = { bed, branch, start, created: !hasBranch, ...commandForms(top, bed) };
+  const made = { bed, branch, start, created: !hasBranch, ...took, ...commandForms(top, bed) };
 
   return deps === 'install'
     ? { ...made, deps, install: managerOf(bed).install(posixShellQuoted(bed)) }

@@ -222,7 +222,8 @@ with the base merged into it, else at the base's commit. Run again on a bed that
 `origin`'s bed of the class in first when there is one, then the base, so weeds that landed on the base since the bed
 was made are in the bed too; when the bed's folder is gone but its branch is not, it adds the folder again from the
 branch, with the work committed there, before the merge. The merge commit runs no git hooks and is not signed. It prints
-JSON with `bed`, `branch`, `start`, `created`, `run`, `tool`, `back` and `deps`, and `install` when `deps` is `install`.
+JSON with `bed`, `branch`, `start`, `created`, `run`, `tool`, `back` and `deps`, `install` when `deps` is `install`,
+and `shared` when it took commits from the bed another clone shared: their range, `<from>..<to>`.
 `run` and `tool` run a package script and a tool in the bed from the checkout, for the bed's package manager; `back`
 returns to the checkout after a `tool` form that starts with `cd`. `start` is the base's commit, written `<start>`
 below, so `git diff <start>` shows the bed's own change. `bed` exits 2 on a class that is not a kebab-case class id;
