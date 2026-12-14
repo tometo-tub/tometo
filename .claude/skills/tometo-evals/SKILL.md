@@ -10,6 +10,10 @@ benchmark and an analyst step), with runs as slim `claude -p` sessions and no hu
 judges decide. Cases and assertions: `.claude/evals/tometo/evals.json`. Everything a round writes goes under
 `.claude/evals/tometo-workspace/`, which git ignores.
 
+Three words name one thing each here. A **configuration** (`new_skill` or `old_skill`) runs one **plugin text**, the
+plugin's files at one commit. A **sample** is the clone of the sample repository that one run works in. A
+**run dir** (`<run dir>`) is the folder under the iteration dir where `eval-run.ts` keeps one run's outputs.
+
 `eval-run.ts` reads its settings from the environment; its header says which subcommand reads which:
 `LZ_EVAL_SAMPLES_ROOT` (a folder for the samples, outside this repository), `LZ_EVAL_SAMPLE_ORIGIN` (the bare origin
 of the sample repository), `LZ_EVAL_RUN_SLIM` (the path of the slim runner, `run-slim.ts`), and on a shared machine
@@ -21,7 +25,7 @@ option), and the runs are unsandboxed on this machine, so run only plugin texts 
 
 ## 1. Set up the iteration
 
-1. Put each plugin text in its own checkout: `git worktree add <dir> <commit>` outside this repository, with folder
+1. Put each plugin text in its own worktree: `git worktree add <dir> <commit>` outside this repository, with folder
    names that do not say which text is which (`wt-a`, `wt-b`), then `npm ci --prefix <dir>/plugins/tometo` in
    that fresh worktree.
 2. Write `.claude/evals/tometo-workspace/iteration-<n>/iteration.json`, `new_skill` (the change) first and
@@ -98,7 +102,7 @@ Done when every run exited 0, itself or through a resume.
 After raising `runs` (step 5), judge only the new runs and keep the verdicts of the runs judged before. First move each
 `judge-<case>-<n>/` folder, its `judge-<case>-<n>.key.json` and its `judge-<case>-<n>.md` aside to
 `judge-<case>-<n>-runs-1-<old runs>` (keeping each suffix), because `blind` refuses a judge folder that exists; then
-name the new run folders to `blind`, for judge 1 too. For judges 2 and 3, count the pass counts over every run, and
+name the new run dirs to `blind`, for judge 1 too. For judges 2 and 3, count the pass counts over every run, and
 blind only runs that have no `llm-grades-2.json` (judge 2) or `llm-grades-3.json` (judge 3) yet. `blind` takes at most
 26 runs at once, and raising `runs` from three to ten gives 28 new runs per case, so blind one model's runs at a time:
 blind, judge and unblind one model, move its judge files aside as above (with the model in the name), then the next.
@@ -125,7 +129,7 @@ Done when `benchmark.md`, `summary.md` and `analysis.md` exist.
 ## 5. Decide
 
 Read `benchmark.md`, `summary.md`, `analysis.md` and the judges' `judge-<case>-<n>.md` files. Name every assertion
-where `new_skill` did worse for a model, and trace each to text that differs or call it one sample. Unless the request
+where `new_skill` did worse for a model, and trace each to text that differs or call it chance. Unless the request
 names another rule, keep the change only where no judged or script assertion got worse for any model.
 
 When the results are not clear, raise `runs` from three to ten instead of deciding, and keep the runs already done:

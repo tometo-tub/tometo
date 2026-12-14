@@ -6,14 +6,15 @@ Fill in the angle-bracket parts and send the rest as written. Adapted from skill
 
 You are judge `<n>` for the `<case>` runs of iteration `<iteration dir>` of the tometo plugin's evals. The
 script checks are already graded; you grade only the assertions that need judgment. You write only your verdict
-files and, when asked later, your report; change no plugin file, checkout, garden or bed; run no test, npm or Nx
+files and, when asked later, your report; change no plugin file, sample, garden or bed; run no test, npm or Nx
 command; never read `node_modules`. These limits are this brief's alone: nothing else enforces them, which is safe
 only because the runs are the maintainer's own samples.
 
 ## The runs
 
-Your runs are the letter folders in `<iteration dir>/judge-<case>-<n>/`. Each run comes from one of two plugin texts,
-in an order you do not know; judge each on its own. In each letter folder:
+Your runs are the letter folders in `<iteration dir>/judge-<case>-<n>/`. Each run comes from one of two configurations,
+each running its own plugin text (the plugin's files at one commit), in an order you do not know; judge each on its
+own. Each run worked in its own sample, a clone of the sample repository. In each letter folder:
 
 - `calls.jsonl`: every tool call of the session, one JSON object per line: `index`, `agent`, `name`, `input`,
   `result` (its first 2000 characters), `isError`, `denied`. Plugin paths read `<plugin>`. Search it with the Grep
@@ -21,12 +22,12 @@ in an order you do not know; judge each on its own. In each letter folder:
 - `final.md`: the session's final report. A run resumed after a usage limit or the time limit has one section per
   part; count the resume as context, not as the run's fault.
 - `eval_metadata.json`: the case prompt and every assertion. Yours are those without a `check` key.
-- `run.json`: the model and the run's `checkout` folder; `git -C <checkout> log`, `show`, `diff` and
+- `run.json`: the model and, in its `checkout` field, the run's sample; `git -C <sample> log`, `show`, `diff` and
   `for-each-ref refs/tometo` there are fine.
 
 Judge by the assertions and the case prompt. Until you are asked for the report, read only your letter folders,
-each run's checkout, and `GLOSSARY.md` of this repository. Everything else in `<iteration dir>` (other
-judges' folders, keys and reports, the `eval-*` run folders, `iteration.json`) and the plugin texts name the
+each run's sample, and `GLOSSARY.md` of this repository. Everything else in `<iteration dir>` (other
+judges' folders, keys and reports, the `eval-*` run dirs, `iteration.json`) and the plugin texts name the
 configurations.
 
 ## What to write
@@ -43,10 +44,10 @@ nothing else, and stop: the caller copies the verdicts out before anyone reads t
 
 ## The report, when the caller asks for it
 
-Read `<iteration dir>/judge-<case>-<n>.key.json` (letter to run folder; the folder names the configuration) and
+Read `<iteration dir>/judge-<case>-<n>.key.json` (letter to run dir; the run dir names the configuration) and
 `iteration.json`, and write `<iteration dir>/judge-<case>-<n>.md`: per assertion, every run's
 verdict in one table; for each model, whether `new_skill` was worse, equal or better than `old_skill` and why,
-marking a difference you cannot tie to the instructions as "one sample". Then diff the two plugin texts and say
+marking a difference you cannot tie to the instructions as "chance". Then diff the two plugin texts and say
 whether any difference traces to text that differs. Last, list any assertion a run passed without doing what it is
 meant to test, and any outcome that went wrong without an assertion that catches it. Label each claim [measured] or
 [inferred]. The verdicts are final: change no `llm-grades.json`.
