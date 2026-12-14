@@ -8,7 +8,7 @@ import { weedId } from './log.ts';
 import { commit } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { logFiles } from './test-log.ts';
-import { cli, closeUnderClaim, tendedBy } from './test-weeds.ts';
+import { cli, cliChecked, closeUnderClaim, tendedBy } from './test-weeds.ts';
 
 function checkout(t: TestContext): string {
   return planted(t);
@@ -190,7 +190,7 @@ function twoNamesCensused(t: TestContext, text: string): { readonly dir: string;
 
 // A duplicate-function add of `where`, as a seed pass makes it, naming the census its lines are numbered on.
 function addDuplicate(dir: string, where: string, census: string): void {
-  cli(dir, [
+  cliChecked(dir, [
     'add',
     '--class',
     'duplicate-function',

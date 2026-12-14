@@ -40,6 +40,28 @@ export function cliWith(
   return { status, stdout: captured.stdout(), stderr: captured.stderr() };
 }
 
+/** A setup run of weeds.ts, which must exit 0. */
+export function cliChecked(cwd: string, args: readonly string[], env = process.env): ScriptRun {
+  const ran = cli(cwd, args, env);
+  assert.equal(ran.status, 0, `${args[0] ?? ''}: ${ran.stderr}`);
+
+  return ran;
+}
+
+/** The weed that comes back after a tended close of any-type: src/b.ts:1, added by commit ccc3333. */
+export function comeBack(cwd: string, extra: readonly string[] = [], env = process.env): ScriptRun {
+  return cliChecked(
+    cwd,
+    ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333', ...extra],
+    env,
+  );
+}
+
+/** What weeds add prints for the weed that came back after the close the bed at `tip` tended, naming `check`. */
+export function regrownLine(tip: string, check: string, label = ''): string {
+  return `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: ${check}${label})\n`;
+}
+
 export function addWeed(dir: string, where: string, weedClass = 'any-type'): string {
   const added = cli(dir, ['add', '--class', weedClass, '--where', where, '--source', 'census:x']);
   assert.equal(added.status, 0, added.stderr);
