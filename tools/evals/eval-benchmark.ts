@@ -142,15 +142,22 @@ export function writeBenchmark(iteration: string, skillName: string, timestamp: 
 
   const folders = gradedRuns(iteration);
 
-  // Judge 2 reads every run of a model and case or none of them (the skill's step 3).
+  // Judges 1 and 2 each read every run of a model and case or none of them (the skill's step 3), so the pass rates of
+  // one case all count the same assertions; judge 3 reads only the splits.
   for (const evalName of new Set(folders.map((folder) => folder.evalName))) {
     const inEval = folders.filter((folder) => folder.evalName === evalName);
-    const unread = inEval.filter(({ runDir }) => !existsSync(join(runDir, judgeFiles[1])));
 
-    if (unread.length > 0 && unread.length < inEval.length) {
-      const names = unread.map(({ config, run }) => `${evalName}/${config}/run-${String(run)}`).join(', ');
+    for (const [index, file] of judgeFiles.slice(0, 2).entries()) {
+      const judge = String(index + 1);
+      const unread = inEval.filter(({ runDir }) => !existsSync(join(runDir, file)));
 
-      throw new Error(`judge 2 read some runs of ${evalName} but not ${names}; blind those for judge 2`);
+      if (unread.length > 0 && unread.length < inEval.length) {
+        const names = unread.map(({ config, run }) => `${evalName}/${config}/run-${String(run)}`).join(', ');
+
+        throw new Error(
+          `judge ${judge} read some runs of ${evalName} but not ${names}; blind those for judge ${judge}`,
+        );
+      }
     }
   }
 
