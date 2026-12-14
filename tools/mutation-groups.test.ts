@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { scriptGroup, strykerRun } from './mutation-groups.ts';
+import { runsSpec, scriptGroup, strykerRun } from './mutation-groups.ts';
 
 const root = join(import.meta.dirname, '..');
 
@@ -9,6 +10,19 @@ test("a plugin script's group is its name before the first hyphen; a spec, a tes
   assert.deepEqual(
     ['store-sync.ts', 'weeds.ts', 'store-sync.test.ts', 'test-repo.ts', 'patterns.json'].map(scriptGroup),
     ['store', 'weeds', undefined, undefined, undefined],
+  );
+});
+
+test('every plugin spec runs under the code group of some plugin script, so no spec drops out of a group run', () => {
+  const folder = 'plugins/tometo/skills/garden/scripts';
+  const files = readdirSync(join(root, folder));
+  const groups = [...new Set(files.flatMap((file) => scriptGroup(file) ?? []))];
+
+  assert.deepEqual(
+    files.filter(
+      (file) => file.endsWith('.test.ts') && !groups.some((group) => runsSpec('tometo', group, `${folder}/${file}`)),
+    ),
+    [],
   );
 });
 
