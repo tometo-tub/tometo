@@ -489,7 +489,10 @@ function add(io: Io, flags: Flags, now: Date): number {
     return 2;
   }
 
-  const named = flags.class === 'duplicate-function' ? withDefinedNames(clone, flags.census, inputs) : inputs;
+  const named =
+    flags.class === 'duplicate-function' && flags.census !== undefined
+      ? withDefinedNames(clone, flags.census, inputs)
+      : inputs;
   const offBase = offBaseIn(io.cwd, clone.path, flags.census);
   // The status is worked out before the event is written, so a git failure in the bed check writes nothing.
   const { status } = append(
@@ -514,11 +517,7 @@ function add(io: Io, flags: Flags, now: Date): number {
  * Each input, with the census duplicate name of its file that its line defines at the --census commit, which numbers
  * the lines of a seed or tick add. An add with no --census (the tend pass, numbering on the base) records no name.
  */
-function withDefinedNames(clone: Clone, census: string | undefined, inputs: readonly AddInput[]): AddInput[] {
-  if (census === undefined) {
-    return [...inputs];
-  }
-
+function withDefinedNames(clone: Clone, census: string, inputs: readonly AddInput[]): AddInput[] {
   const duplicates = Object.entries(censusIn(clone.path, census)?.duplicates ?? {});
 
   return catFileBatch(clone.path, inputs, (input) => `${census}:${seedPath(input.where)}`).map(([input, object]) => {
