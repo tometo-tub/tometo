@@ -19,7 +19,7 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { eventPath, weedId } from './log.ts';
-import { isRecord } from './log-guard.ts';
+import { isRecord } from './log-fields.ts';
 import type { EventDraft } from './log.ts';
 import {
   catFileBatch,

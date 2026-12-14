@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { git, gitReason, gitSucceeds, objectIds, optionalGit, runGit } from './store-git.ts';
 import { fetchedBedRef } from './store-beds.ts';
 import { bedBranch, bedFolder } from './garden-names.ts';
-import { isRecord } from './log-guard.ts';
+import { isRecord } from './log-fields.ts';
 
 /** A package manager's commands for a bed, each given the bed's path quoted for the shell. */
 interface PackageManager {

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { escapeUnprintable, holdsWhole } from './log-fields.ts';
+import { escapeUnprintable, holdsWhole, isRecord } from './log-fields.ts';
+
+test('a record is a non-null object that is not an array', () => {
+  assert.deepEqual([{}, { a: 1 }, null, [], 'x', 1].map(isRecord), [true, true, false, false, false, false]);
+});
 
 test('an unprintable character is written as its code point in hex', () => {
   assert.equal(escapeUnprintable('a\u001bb'), 'a\\u{1b}b');

@@ -1,6 +1,6 @@
 // The eval cases' script assertions: each reads a run's tool calls (every agent of the session) and returns whether it
 // held, with the calls that show it. Repository-only; nothing here ships with the plugin.
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import type { ToolCall } from './eval-transcript.ts';
 
 export interface CheckResult {

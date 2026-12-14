@@ -3,7 +3,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { judgeFiles, parseGrading, parseTiming, type Grading, type Timing } from './eval-grade.ts';
 import { evalFolderOf, gradedRuns, readIteration, readJson } from './eval-layout.ts';
 import { summaryTable } from './eval-summary.ts';

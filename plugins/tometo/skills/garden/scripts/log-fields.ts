@@ -2,9 +2,13 @@
 // layers, stamped times and printable text. The event schemas hold an event's fields to them, and the other scripts
 // hold what they read or are given to them. Neither needs the events or the replay for that, and these change less
 // often than the log does. It also escapes the text it would not print, and turns a failed schema parse into one
-// message: the first reason the schema gives.
+// message: the first reason the schema gives, and tells a JSON record from the other values JSON holds.
 import type { z } from 'zod';
 import { bedBy } from './garden-names.ts';
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 export const objectIdPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 

@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CreateDependencies, CreateNodes, ProjectGraphExternalNode, TargetConfiguration } from '@nx/devkit';
 import { DependencyType } from '@nx/devkit';
 import ts from 'typescript';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { scriptGroup } from '../mutation-groups.ts';
 
 interface InstalledPackage {
@@ -144,7 +144,9 @@ function pluginTargets(root: string, scripts: readonly string[]): Record<string,
         '{projectRoot}/package.json',
         '{projectRoot}/package-lock.json',
         '{workspaceRoot}/tools/nx/claude-plugin.ts',
-        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/log-guard.ts',
+        // claude-plugin.ts loads isRecord from log-fields.ts, which loads garden-names.ts.
+        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/log-fields.ts',
+        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/garden-names.ts',
         { runtime: 'npm --version' },
       ],
       outputs: [],

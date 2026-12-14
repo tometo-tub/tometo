@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { localNamespace, sharedNamespace } from './garden-names.ts';
 import { escapeUnprintable, isStampedTime, objectIdPattern, unprintablePattern } from './log-fields.ts';
-import { isRecord } from './log-guard.ts';
+import { isRecord } from './log-fields.ts';
 import {
   catFileBatch,
   git,

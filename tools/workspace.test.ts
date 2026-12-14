@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import { createProjectGraphAsync } from '@nx/devkit';
-import { isRecord } from '../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../plugins/tometo/skills/garden/scripts/log-fields.ts';
 
 const root = join(import.meta.dirname, '..');
 const plugin = join(root, 'plugins/tometo');

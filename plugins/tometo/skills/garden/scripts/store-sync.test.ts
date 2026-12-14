@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { eventPath } from './log.ts';
-import { isRecord } from './log-guard.ts';
+import { isRecord } from './log-fields.ts';
 import { logRef, openClone } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { isShared, sync } from './store-sync.ts';
