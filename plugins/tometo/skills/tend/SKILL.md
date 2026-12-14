@@ -1,7 +1,7 @@
 ---
 name: tend
-description: Tend one class of queued weeds - find the root cause, add the strongest check that rejects the class, prove it fails on a real weed, then fix or baseline every instance, in a bed branch of the repository for a human to land. Use for "tend <class>", "pull these weeds", "make this mistake impossible", or a `ready to tend` line from a garden tick.
-argument-hint: '[<class>] [--base <branch>]'
+description: Tend one class of queued weeds - find the root cause, add the strongest check that rejects the class, prove it fails on a real weed, then fix or baseline every instance, in a bed branch of the repository for a human to land. Use for "tend duplicate-function" or another class, "pull these weeds", "make this mistake impossible", or a `ready to tend` line from a garden tick.
+argument-hint: '[class] [--base branch]'
 allowed-tools:
   - Read(${CLAUDE_SKILL_DIR}/**)
   - Read(/${CLAUDE_SKILL_DIR}/**)
@@ -21,7 +21,8 @@ branch `tometo/<class>`. It never writes to the repository's checkout outside th
 never merges; a human lands the bed. The scripts push to the repository's `origin`, under `refs/tometo/` only: the
 queue's `refs/tometo/log` with the claim, the release and the close, and the closed bed's
 `refs/tometo/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
-output and stop.
+output and stop. After the conversation is compacted, Read `${CLAUDE_SKILL_DIR}/SKILL.md` again before the next
+step: compaction keeps only the start of this file, and the later steps live past it.
 
 Three rules hold for the whole pass:
 
@@ -173,6 +174,11 @@ and the `run`, `tool` and `back` forms the bed rules above use.
 It syncs first and makes the bed only while you hold the claim; exit 1 stops the pass, and you report its line as it
 is. On a bed that exists it merges the base in first, keeping the bed's work. When another clone tended the class
 before, the bed starts from, or merges in, the bed that clone shared.
+When `git -C "<bed>" log --oneline <base>..<start>` lists commits, they are an earlier pass's work, perhaps another
+clone's that nobody here has reviewed. Before the install or any check runs in the bed, read their diff
+(`git -C "<bed>" diff <base>...<start>`); when it changes a package manifest, a lockfile, an install or lifecycle
+script, or CI, hook or tool config beyond the class's own check, report those files and stop, so a human reviews them
+before they run on this machine.
 When its `deps` is `install`, run the command its `install` field names before anything else in the bed: the bed has
 no dependencies until you do. When it is `linked` and a later step changes the bed's dependencies (a new lint
 plugin, say), remove the link and install first, as `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` says

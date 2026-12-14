@@ -1,7 +1,7 @@
 ---
 name: garden
 description: Use this skill to find and record the shortcuts that coding agents or people leave in a repository, changing no code - duplicated functions, copied workarounds, eslint-disable or @ts-expect-error suppressions piling up, hollow tests that can't fail, lessons written down twice in the docs. It covers a read-only audit of the git history, a look at what recent merges brought in, and a recurring watch ("garden tick", "check the garden", `/loop /tometo:garden`). Each finding, a weed, goes into a queue with the commit that planted it, for a later fix; the first run seeds the queue from history. Use it even when the request never says weed or garden. Fixing, refactoring, adding a lint rule or reviewing one branch's diff is other work; pulling queued weeds is the tend skill's work.
-argument-hint: '[--base <branch>]'
+argument-hint: '[--base branch]'
 context: fork
 agent: tometo:gardener
 allowed-tools:
