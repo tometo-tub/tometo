@@ -163,13 +163,14 @@ function baseFacts(top: string, base: string | undefined): BaseFacts {
 
 const shellSafeRef = /^[\w.+@][\w./+@-]*$/;
 
-interface Opened {
+interface Planted {
   readonly checkout: string;
   readonly created: boolean;
-  readonly base: string;
+  readonly base: string | undefined;
 }
 
-interface OpenSummary extends Opened {
+interface OpenSummary extends Planted {
+  readonly base: string;
   readonly seeded: boolean;
   readonly shared: ShareState;
   readonly reason: string | undefined;
@@ -196,8 +197,10 @@ function checkedBase(top: string, requested: string | undefined): string {
   return base;
 }
 
-function openGarden(repository: string, requested: string | undefined): Opened {
-  const base = checkedBase(repository, requested);
+// An explicit --base is checked before the garden is planted; without one, the base waits for the census the sync
+// fetches.
+function openGarden(repository: string, requested: string | undefined): Planted {
+  const base = requested === undefined ? undefined : checkedBase(repository, requested);
   const created = refTip(repository, logRef) === undefined;
 
   if (created) {
@@ -367,7 +370,7 @@ function openCommand(io: Io, located: Located, requested: string | undefined, no
   reportSync(io, shared);
   const seeded = replay(readLog(located).events, now).seeded;
   // Without --base, the base can come from the census this sync just fetched.
-  const base = requested === undefined ? checkedBase(located.path, undefined) : opened.base;
+  const base = opened.base ?? checkedBase(located.path, undefined);
 
   return { ...opened, base, seeded, shared: shared.state, reason: printableReason(shared) };
 }
