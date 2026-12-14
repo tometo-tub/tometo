@@ -173,6 +173,13 @@ The summary lines of the repository's lint, type-check and test commands, run in
 failure that predates a tend pass is not blamed on it.
 _Avoid_: baseline (a baseline is what a check tolerates)
 
+**Taken commits**:
+The commits a bed took from another clone's shared bed that no human in this clone has reviewed yet. The tend pass
+reads what they change before anything runs in the bed; only a human clears them. `garden.ts bed` names them as one
+range, `taken`, which can also show this clone's own commits that another clone tended on top of, and base changes that
+clone merged in. Not the claim refusal's "taken by", which says another writer holds a class.
+_Avoid_: shared commits, foreign commits
+
 ## Places
 
 **Base branch**:
@@ -201,8 +208,3 @@ _Avoid_: sync status
 A tend pass's worktree and branch in the repository, holding one proposed change for a human to land. A sync shares
 the bed of a tended close as the shared bed, which the next bed of its class in any clone starts from.
 _Avoid_: patch, fix branch
-
-**Taken commits**:
-The commits a bed took from another clone's shared bed that no human in this clone has reviewed yet. The tend pass
-reads their diff before anything runs in the bed; only a human clears them.
-_Avoid_: shared commits, foreign commits

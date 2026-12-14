@@ -230,7 +230,9 @@ run, a stopped pass, origin's bed deleted, or this clone's own bed shared back l
 on every run until `clear` runs; a new bed drops an old record. It exits 2, merging nothing, when origin's bed no
 longer holds commits it took that no human reviewed (rewritten, or a squash-landed bed shared anew). One range cannot
 leave out this clone's commits that another clone tended on top of: when two clones take turns on a class with no
-`clear` between, the range shows this clone's commits too, and the gate may stop for them.
+`clear` between, the range shows this clone's commits too, and the gate may stop for them. The range also shows base
+changes the other clone merged in after this clone last merged the base; tend leaves out a file the range leaves as
+the base has it.
 `run` and `tool` run a package script and a tool in the bed from the checkout, for the bed's package manager; `back`
 returns to the checkout after a `tool` form that starts with `cd`. `start` is the base's commit, written `<start>`
 below, so `git diff <start>` shows the bed's own change. `bed` exits 2 on a class that is not a kebab-case class id;

@@ -137,7 +137,7 @@ function recordTaken(top: string, { bedClass, local, hasBranch, sharedTip }: Tak
   if (recorded !== undefined && !isKnownAncestor(top, recorded.to, sharedTip)) {
     throw new Error(
       `origin's bed of ${bedClass} no longer holds the commits bed took, ${recorded.from}..${recorded.to}, which no ` +
-        `human has reviewed; review that range in the bed, then clear it with: ${named(recorded).clear ?? ''}`,
+        `human has reviewed; a human reviews that range in the bed, then clears it with: ${named(recorded).clear ?? ''}`,
     );
   }
 

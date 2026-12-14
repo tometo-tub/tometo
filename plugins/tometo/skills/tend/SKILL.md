@@ -182,11 +182,14 @@ It syncs first and makes the bed only while you hold the claim; exit 1 stops the
 is. On a bed that exists it merges the base in first, keeping the bed's work. When another clone tended the class
 before, the bed starts from, or merges in, the bed that clone shared.
 When its JSON has `taken`, the bed holds those taken commits: that range from the bed another clone shared, work no
-human here has reviewed yet. This clone's own commits show there only when another clone tended on top of them, and
-`bed` names the range on every run until a human clears it. Before the install or any check runs in the bed, read their diff (`git -C "<bed>" diff <taken>`, the
-range as printed); when it changes a package manifest, a lockfile, an install or lifecycle script, CI, hook or tool
-config, or code the checks of step 4 run (a lint rule or plugin, a test file, a script), report those files and stop,
-so a human reviews them before they run on this machine. The report gives the `clear` command from the JSON, for the
+human here has reviewed yet, and `bed` names the range on every run until a human clears it. Before the install or any
+check runs in the bed, list the files the range changes (`git -C "<bed>" diff --name-only <taken>`, the range as
+printed). Leave out each file the range leaves as the base has it (`git -C "<bed>" diff --quiet <start> <to> --
+<path>` exits 0, `<to>` being the range's end): those are base changes the other clone merged in, already reviewed
+when they landed. This clone's own commits can show too when another clone tended on top of them. When a file left is a package manifest, a lockfile, CI, hook or tool config, or a test
+file, report those paths and stop without reading them. Otherwise read the rest of the diff, and when it changes an
+install or lifecycle script or code the checks of step 4 run (a lint rule or plugin, a script), report those files and
+stop. A stop is so a human reviews them before they run on this machine. The report gives the `clear` command from the JSON, for the
 human to run once they have reviewed the range, and says to start any other work in a new session; you never run
 `clear` yourself. `bed` exits 2 when origin's bed no longer holds commits it took that no human reviewed: report
 that as any refusal. Only this step and your permission rules hold that gate.
