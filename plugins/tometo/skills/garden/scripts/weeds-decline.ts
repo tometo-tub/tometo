@@ -2,7 +2,8 @@
 // class and path, after `weeds lines` printed its class; a duplicate-function copy is declined one file at a time, on
 // words the repository wrote down.
 import { createHash } from 'node:crypto';
-import { offSeedList, seedLinesOf, seedPath } from './census-seed.ts';
+import { offSeedList, seedLinesOf } from './census-seed.ts';
+import { placeOf } from './log-fields.ts';
 import { noLazyFetch, optionalGit } from './store-git.ts';
 import type { Census } from './store-census.ts';
 
@@ -73,7 +74,7 @@ export function declineRefusal(checkout: string, census: Census | undefined, dec
   }
 
   return weedClass === 'duplicate-function'
-    ? unquotedReason(checkout, census.sha, reason, record ?? seedPath(where))
+    ? unquotedReason(checkout, census.sha, reason, record ?? placeOf(where))
     : unreadRefusal(census, weedClass, read);
 }
 

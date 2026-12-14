@@ -46,6 +46,11 @@ export function byCodeUnit(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** The file a weed sits in: its `--where` without the `:<line>` at its end. */
+export function placeOf(where: string): string {
+  return where.replace(/:\d+$/, '');
+}
+
 export function hasText(text: string): boolean {
   return text.trim() !== '';
 }

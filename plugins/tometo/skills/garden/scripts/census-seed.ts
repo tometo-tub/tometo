@@ -1,6 +1,6 @@
 // The seed list: the lines of a census a seed pass queues or declines, and the rules for --source census:seed. census.ts
 // prints the list; weeds.ts, weeds-decline.ts and garden.ts check adds, declines and the seed event against it.
-import { byCodeUnit } from './log-fields.ts';
+import { byCodeUnit, placeOf } from './log-fields.ts';
 import type { GardenEvent } from './log.ts';
 import { censusRef, pendingCensusRef, readableCensus } from './store-census.ts';
 import type { Census } from './store-census.ts';
@@ -87,21 +87,16 @@ export function seedLinesOf(census: Census | undefined, weedClass: string): read
   return census === undefined ? [] : seedLines(census).filter((seed) => seed.class === weedClass);
 }
 
-/** The path of a weed's `--where`, its `:<line>` dropped: the form a seed line names files in. */
-export function seedPath(where: string): string {
-  return where.replace(/:\d+$/, '');
-}
-
 /** Whether a weed of `weedClass` at `where` (a path, with or without `:<line>`) is one the seed line asks about. */
 export function onSeedLine(seed: SeedLine, weedClass: string, where: string): boolean {
-  return seed.class === weedClass && seed.paths.includes(seedPath(where));
+  return seed.class === weedClass && seed.paths.includes(placeOf(where));
 }
 
 /** Why a weed of `weedClass` at `where` cannot take --source census:seed, or null when a line of `seeds` names it. */
 export function offSeedList(seeds: readonly SeedLine[], weedClass: string, where: string): string | null {
   return seeds.some((seed) => onSeedLine(seed, weedClass, where))
     ? null
-    : `no line of the seed list is ${weedClass} in ${seedPath(where)}; census:seed is for those lines alone`;
+    : `no line of the seed list is ${weedClass} in ${placeOf(where)}; census:seed is for those lines alone`;
 }
 
 /** The seed lines some path of which no add of the line's class covers: not yet queued or declined in full. */
@@ -109,6 +104,6 @@ export function seedLinesLeft(seeds: readonly SeedLine[], events: readonly Garde
   const adds = events.filter((event) => event.op === 'add');
 
   return seeds.filter(
-    (seed) => !seed.paths.every((path) => adds.some((add) => add.class === seed.class && seedPath(add.where) === path)),
+    (seed) => !seed.paths.every((path) => adds.some((add) => add.class === seed.class && placeOf(add.where) === path)),
   );
 }

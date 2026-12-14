@@ -1,7 +1,7 @@
 // What a source line defines, as the census counts duplicate functions, and the census duplicate name a weed's line
 // defines. census.ts takes the census with these; weeds.ts records a weed's name and weeds-baselined.ts checks a close
 // with them.
-import { seedPath } from './census-seed.ts';
+import { placeOf } from './log-fields.ts';
 import { catFileBatch, linesOf } from './store-git.ts';
 
 // A const holding a parenthesised expression (`const x = (a + b)`) also counts; a parser would not.
@@ -28,7 +28,7 @@ export function nameOnLine(
   where: string,
   lines: readonly string[] | undefined,
 ): string | undefined {
-  const path = seedPath(where);
+  const path = placeOf(where);
   // 0 for a weed queued by path, whose line index -1 holds nothing.
   const line = Number(where.slice(path.length + 1));
   // Stryker disable next-line StringLiteral: a missing line defines nothing, and neither default is a definition
@@ -44,7 +44,7 @@ export function namesOnLines<T extends { readonly where: string }>(
   duplicates: Duplicates,
   items: readonly T[],
 ): readonly (readonly [T, string | undefined])[] {
-  return catFileBatch(repository, items, (item) => `${revision}:${seedPath(item.where)}`).map(
+  return catFileBatch(repository, items, (item) => `${revision}:${placeOf(item.where)}`).map(
     ([item, object]) => [item, nameOnLine(duplicates, item.where, linesOf(object))] as const,
   );
 }

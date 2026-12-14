@@ -13,6 +13,7 @@ import {
   isLayer,
   isStampedTime,
   objectIdPattern,
+  placeOf,
   sourcePattern,
   unprintablePattern,
 } from './log-fields.ts';
@@ -454,11 +455,6 @@ function heldByAnother(garden: Garden, weedClass: string, writer: string): Claim
   const held = garden.claims.get(weedClass);
 
   return held?.writer === writer ? undefined : held;
-}
-
-/** The file a weed sits in: its `--where` without the line. */
-function placeOf(where: string): string {
-  return where.replace(/:\d+$/, '');
 }
 
 export interface Group {

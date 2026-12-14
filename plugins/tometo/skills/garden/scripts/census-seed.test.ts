@@ -1,15 +1,7 @@
 // The seed list as data: its lines, the census they come from, and which weeds a line asks about.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  offSeedList,
-  onSeedLine,
-  seedLines,
-  seedLinesIn,
-  seedLinesLeft,
-  seedLinesOf,
-  seedPath,
-} from './census-seed.ts';
+import { offSeedList, onSeedLine, seedLines, seedLinesIn, seedLinesLeft, seedLinesOf } from './census-seed.ts';
 import { planAdd, stamp } from './log.ts';
 import type { AddInput } from './log.ts';
 import { now } from './test-repo.ts';
@@ -103,15 +95,6 @@ test('a seed line is left until an add of its class covers each of its paths; a 
     seedLinesLeft(seeds, events).map((seed) => seed.line),
     ['= [any-type] src/b.ts 1', '= duplicate parse: src/c.ts, src/d.ts'],
   );
-});
-
-test("a weed's path drops only a line number at its end", () => {
-  assert.deepEqual(['src/a.ts:12', 'src/a.ts', 'src/b:2.ts:7', 'src/c.ts:x'].map(seedPath), [
-    'src/a.ts',
-    'src/a.ts',
-    'src/b:2.ts',
-    'src/c.ts:x',
-  ]);
 });
 
 test('a seed line asks about a weed of its class in one of its files, with or without a line', () => {

@@ -3,8 +3,8 @@
 // removed, and a held one whose file a --check file names and still defines one of its names that another file of
 // the name's group defines too.
 import { definedName, namesOnLines } from './census-duplicates.ts';
-import { censusIn, seedPath } from './census-seed.ts';
-import { holdsWhole } from './log-fields.ts';
+import { censusIn } from './census-seed.ts';
+import { holdsWhole, placeOf } from './log-fields.ts';
 import { bedCommit } from './log.ts';
 import type { Garden, OpenWeed } from './log.ts';
 import { catFileBatch, linesOf, noLazyFetch, optionalGit } from './store-git.ts';
@@ -47,12 +47,12 @@ export function baselineRefusal(
   const ofClass = garden.open.filter((weed) => weed.class === target.class);
   const isBaselined = (weed: OpenWeed): boolean => target.baselined?.includes(weed.id) === true;
   const inCheck = (weed: OpenWeed): boolean =>
-    checkTexts.some((text) => holdsWhole(text, seedPath(weed.where), /[\w./-]/));
+    checkTexts.some((text) => holdsWhole(text, placeOf(weed.where), /[\w./-]/));
   const outsideChecks = ofClass.find((weed) => isBaselined(weed) && !inCheck(weed));
 
   if (outsideChecks !== undefined) {
     return refused(
-      `${outsideChecks.id} is in no baseline: no --check file at ${by} names ${seedPath(outsideChecks.where)}`,
+      `${outsideChecks.id} is in no baseline: no --check file at ${by} names ${placeOf(outsideChecks.where)}`,
     );
   }
 
@@ -66,7 +66,7 @@ export function baselineRefusal(
 
   if (gone !== undefined) {
     return refused(
-      `${gone.id} has no copy at ${by}: ${seedPath(gone.where)} no longer defines ${gone.names.join(', ')}`,
+      `${gone.id} has no copy at ${by}: ${placeOf(gone.where)} no longer defines ${gone.names.join(', ')}`,
     );
   }
 
@@ -75,7 +75,7 @@ export function baselineRefusal(
   return keepsCopy === undefined
     ? undefined
     : refused(
-        `${keepsCopy.id} keeps a copy at ${by}: ${seedPath(keepsCopy.where)} still defines ${keepsCopy.shared.join(', ')}, and a --check file names it`,
+        `${keepsCopy.id} keeps a copy at ${by}: ${placeOf(keepsCopy.where)} still defines ${keepsCopy.shared.join(', ')}, and a --check file names it`,
       );
 }
 
@@ -114,10 +114,10 @@ function copies(
   const fork = mergeBase ?? 'HEAD';
   const duplicates = Object.entries(censusIn(clone.path, undefined)?.duplicates ?? {});
   const atFork = new Map(namesOnLines(clone.path, fork, duplicates, weeds).map(([weed, name]) => [weed.id, name]));
-  const own = namesDefinedAt(clone, tip, [...new Set(weeds.map((weed) => seedPath(weed.where)))]);
+  const own = namesDefinedAt(clone, tip, [...new Set(weeds.map((weed) => placeOf(weed.where)))]);
 
   const found = weeds.map((weed) => {
-    const path = seedPath(weed.where);
+    const path = placeOf(weed.where);
     const candidates = duplicates.filter(([, paths]) => paths.includes(path)).map(([name]) => name);
     const name = weed.name ?? atFork.get(weed.id);
     const names = name === undefined ? candidates : [name];
