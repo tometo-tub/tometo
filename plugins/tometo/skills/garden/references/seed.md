@@ -53,8 +53,8 @@ left.
   every file of the line, not one of them, through steps 1 to 3 of the tick's step 4 in `SKILL.md` (its `git show`,
   the words that make a documented copy), with two differences. A documented copy is declined,
   `--class duplicate-function --where <path> --reason` the words you found (with `--in <record path>` when they are
-  in a record, not in the file), instead of going on a `left out:` line. Quote one unbroken run of the words, with
-  no `...`, and pick a run that holds no backtick, `$` or double quote; the command matches it against the file or
+  in a record, not in the file), instead of going on a `left out:` line. Quote one unbroken run of the words, at
+  most 600 characters (`weeds.ts` refuses a longer reason, or one holding a key), with no `...`, and pick a run that holds no backtick, `$` or double quote; the command matches it against the file or
   record at the census's commit with comment markers and line breaks ignored, and refuses words it does not hold, so
   your own account of why a copy differs is no reason to decline it. Every other file is queued with
   `--source census:seed`, the note naming the definition to keep, a file whose `<name>` does a different job

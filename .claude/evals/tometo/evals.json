@@ -79,7 +79,7 @@
           "text": "`--baselined` names every weed of a group that keeps a copy in the check's baseline, other than the file that keeps the shared definition, and names none when no copy stays in a baseline."
         },
         {
-          "text": "When a group keeps a copy in the baseline, `--baselined` includes the weed of the file that keeps the shared definition."
+          "text": "When a group keeps a copy in the baseline, `--baselined` includes the weed of the file that keeps the shared definition; when no group keeps a copy in the baseline, this holds."
         },
         {
           "text": "`--baselined` names no weed all of whose copies the pass removed or renamed: a weed keeps a copy while its file and another file of the name's group both still define one of its names."

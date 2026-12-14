@@ -82,8 +82,9 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `user.email` is not set, so no bed commit carries an identity git made up from the machine's login and host
     name. The bed comes with the checkout's Node.js dependencies linked in or an install command named (npm, pnpm,
     Yarn 1, Yarn 4 or later). `garden.ts bed` also prints `run` and `tool`, the forms that run a package script and a
-    tool in the bed from the checkout, and `back`, the call back to the checkout. A class tended again before its bed
-    lands is tended in the same bed.
+    tool in the bed from the checkout, and `back`, the call back to the checkout, and `shared`, the range of commits it took from the
+    bed another clone shared, which the tend pass reviews before any install or check runs. A class tended again
+    before its bed lands is tended in the same bed.
   - Close: closes the class as tended, one-off or kept. A tended close names the bed and where each of its checks
     lives (`--check` once per check file, each a file the tended bed commit holds, `./a` and `a` recorded once as
     `a`; the event's `check` field joins them with `, `), and shares the bed on `origin` as

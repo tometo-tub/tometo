@@ -23,8 +23,8 @@ queue's `refs/tometo/log` with the claim, the release and the close, and the clo
 `refs/tometo/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
 output and stop. After the conversation is compacted, Read `${CLAUDE_SKILL_DIR}/SKILL.md` again before the next
 step: compaction keeps only the start of this file, and the later steps live past it. The copy you Read shows
-`${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` as written: put in their place the folders the commands above
-already name.
+`${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` as written: put in their place the folder of the file you just Read
+and the folder two levels above it.
 
 Three rules hold for the whole pass:
 
@@ -113,7 +113,8 @@ weed too (`git show <commit>` for a `commit:` source). Then answer in two senten
 defined twice, a block repeated), first read why each copy exists: a comment, a doc or a test that pins the copies
 alike can say a copy must stay (a file loaded or copied alone, which cannot import the shared one). Such a copy is
 kept, not removed, and the check pins the copies instead. A copy is kept only on such words, cited by
-`<path>:<line>` in its `--keep` reason. The cited line must say that this copy stays or cannot import the shared
+`<path>:<line>` in its `--keep` reason; a `--keep` or `--one-off` reason, like a note, is refused past 600 characters
+or when it holds a key. The cited line must say that this copy stays or cannot import the shared
 one: a file's description, or a decision about something else, says neither. Your own judgement that a copy should
 stay is no reason to keep it, so fix it or baseline it (step 6). For copies in two projects, search the repository's
 records (ADRs, glossary or context maps, agent instructions, package READMEs) for both projects' names before you
