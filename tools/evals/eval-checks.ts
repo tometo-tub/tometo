@@ -125,6 +125,13 @@ function censusTaken(calls: readonly ToolCall[]): CheckResult {
   return { passed: exited > 0, evidence: `${String(exited)} of ${String(runs.length)} census.ts --rev runs exited 0` };
 }
 
+// Two commit:<id> sources name one commit when the shorter id, of at least 7 characters, starts the longer one.
+function sameCommit(left: string, right: string): boolean {
+  const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
+
+  return shorter.length >= 'commit:'.length + 7 && longer.startsWith(shorter);
+}
+
 function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
   const printed = new Set<string>();
   const unprinted: string[] = [];
@@ -143,7 +150,7 @@ function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
     } else if (run?.script === 'weeds' && run.subcommand === 'add' && source?.startsWith('commit:') === true) {
       adds += 1;
 
-      if (!printed.has(source)) {
+      if (![...printed].some((sha) => sameCommit(sha, source))) {
         unprinted.push(`${flag(run.args, 'where') ?? ''} ${source}`);
       }
     }
