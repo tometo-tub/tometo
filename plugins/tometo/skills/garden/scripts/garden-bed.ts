@@ -111,6 +111,13 @@ export type BedSummary = {
 } & CommandForms &
   ({ readonly deps: Exclude<Deps, 'install'> } | { readonly deps: 'install'; readonly install: string });
 
+// From where the shared bed parts from this clone's own commits, so its diff holds none of them.
+function sharedRange(top: string, from: string, shared: string): { readonly shared?: string } {
+  const parted = optionalGit(top, ['merge-base', from, shared]) ?? from;
+
+  return parted === shared ? {} : { shared: `${parted}..${shared}` };
+}
+
 export function makeBed(top: string, bedClass: string, base: string): BedSummary {
   const branch = bedBranch(bedClass);
   const branchRef = `refs/heads/${branch}`;
@@ -131,11 +138,7 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
     throw new Error(`${bed} is not the worktree of ${branch}; move it aside, then run bed again`);
   }
 
-  const from = branchTip ?? start;
-  const took =
-    shared !== undefined && !gitSucceeds(top, ['merge-base', '--is-ancestor', shared, from])
-      ? { shared: `${from}..${shared}` }
-      : {};
+  const took = shared === undefined ? {} : sharedRange(top, branchTip ?? start, shared);
 
   if (hasBranch) {
     if (entry === undefined) {

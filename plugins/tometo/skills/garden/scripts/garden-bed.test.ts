@@ -469,6 +469,17 @@ test("bed names the range of another clone's commits it took from the shared bed
   );
 });
 
+test("bed names another clone's commits from where they part from the local bed's own, so its diff holds only theirs", (t) => {
+  const { dir, tip, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  commit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { 'src/d.ts': 'export const d = 4;\n' });
+  const later = share({ 'src/c.ts': 'export const c = 3;\n' });
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.equal(result.summary.get('shared'), `${tip}..${later}`);
+});
+
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
   const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
