@@ -15,6 +15,10 @@ judges decide. Cases and assertions: `.claude/evals/tometo/evals.json`. Everythi
 of the sample repository), `LZ_EVAL_RUN_SLIM` (the path of the slim runner, `run-slim.ts`), and on a shared machine
 `LZ_EVAL_HEAVY_LOCK` (the path of `heavy-lock.ts`) with `LZ_EVAL_LOCK_OWNER`.
 
+Each case's `allow` list in `evals.json` stands in for the grant a user gives the plugin's commands; it is not a
+boundary. Its patterns also match commands that run anything (`npm --prefix <dir> exec`, `npx --no -c`, a `git -c`
+option), and the runs are unsandboxed on this machine, so run only plugin texts and sample origins you trust.
+
 ## 1. Set up the iteration
 
 1. Put each plugin text in its own checkout: `git worktree add <dir> <commit>` outside this repository, with folder
@@ -46,13 +50,14 @@ refs, or, for a plugin text from before the garden moved into the repository, in
 `node tools/evals/eval-run.ts run <iteration dir> garden-seed`, then, once every seed run exited 0 (itself or through
 a resume), the same with `tend`, which runs on the gardens the seed pass filled. Each prints one
 `<run dir> exit <status>` line per run and exits 1 when any run failed. `run` starts only the runs that have no result
-yet. A seed pass takes up to 14 minutes and a tend pass up to 40; run them in the background. On a shared machine,
-run a case in parts: `--limit <n>` with `--concurrency <n>` starts one wave of `n` runs per call, so each call holds
-the heavy-run lock for one wave and other sessions get in between (Lars, 2026-11-30, as a peer session relayed it:
-"Heavy work should be in chunks of at most 30 minutes"). A seed wave of two fits; a tend run does not (23 minutes at
-the median in iteration 12, up to 40), so run tend with `--concurrency 1 --limit 1`, one run per call, under the
-exception Lars allowed on 2026-12-01 for one unsplittable eval run per slot of at most 45 minutes, and say so in the
-lock's "starting" message. Never stop `eval-run` while its runs are going: the runs
+yet. Each case's `timeoutMinutes` in `evals.json` caps a run; run them in the background. On a shared machine, run
+a case in parts: `--limit <n>` with `--concurrency <n>` starts one wave of `n` runs per call, so each call holds the
+heavy-run lock for one wave and other sessions get in between. Lars, 2026-11-04: "Ideally, batches shouldn't take
+more than 30 minutes rather than 75 minutes." A seed wave of two fits; a tend run does not (23 minutes at the median
+in iteration 12, up to 40). On 2026-12-01 Claude asked Lars whether to "allow an exception for one unsplittable eval
+run per slot, at most 45 minutes, with tometo saying so in its 'starting' message", and he answered "1: OK". So run
+tend with `--concurrency 1 --limit 1`, one run per call in a slot of at most 45 minutes, and say in the lock's
+"starting" message that it uses that exception. Never stop `eval-run` while its runs are going: the runs
 die with it, and each one then starts over from its seed run (iteration 13, two tend runs).
 
 A run that did not exit 0 has its cause in its newest `outputs/result*.json`: `status`, `stderr` and the last
@@ -81,9 +86,10 @@ Done when every run exited 0, itself or through a resume.
    `timing.json` and `grading.json`, with the script checks graded and each judged assertion under `needs_review`.
 2. First judge, for each case: `node tools/evals/eval-blind.ts blind <iteration dir> <case> 1` copies every run of
    the case to `judge-<case>-1/<letter>/`. Send one judge agent (Opus at medium effort, `opus-medium` where
-   defined), briefed from [references/judge.md](references/judge.md) with that folder. Then
-   `node tools/evals/eval-blind.ts unblind <iteration dir> <case> 1`, and `eval-grade.ts` on every run again.
-   `unblind` refuses a verdict file whose texts are not the case's judged assertions; send that judge back to fix it.
+   defined), briefed from [references/judge.md](references/judge.md) with that folder. When it replies with its
+   verdicts, run `node tools/evals/eval-blind.ts unblind <iteration dir> <case> 1`, and `eval-grade.ts` on every run
+   again. `unblind` refuses a verdict file whose texts are not the case's judged assertions; send that judge back to
+   fix it. Only after `unblind` copied the verdicts, ask the same judge (SendMessage) for the report part of its brief.
 3. Second judge: where the configurations' pass counts on a judged assertion differ for a model, blind every run of
    that model and case for judge 2 (`blind <iteration dir> <case> 2 <run dir>...`), judge, unblind and grade again.
    `eval-grade.ts` takes the judges' majority; a split leaves `judges split: <assertion>` under `needs_review`.
@@ -110,8 +116,9 @@ Done when no `grading.json` holds a `needs_review` entry.
 1. `node tools/evals/eval-benchmark.ts <iteration dir> tometo` writes `benchmark.json`, `benchmark.md` and
    `summary.md` (Pass@k and Pass^k per case, model and configuration). It refuses an eval folder where judge 2 read
    some runs and not others (a rerun drops the verdicts of its earlier attempt); blind the runs it names for judge 2.
-2. One analyst agent (Opus at medium effort), briefed from [references/analyst.md](references/analyst.md), replies
-   with the analysis; save its reply as `analysis.md` (a subagent's own Write of a report file is refused).
+2. One analyst agent (Opus at medium effort), briefed from [references/analyst.md](references/analyst.md), writes
+   the analysis to `<iteration dir>/iteration-analysis.md` as it goes (a subagent's own Write of a file named
+   `analysis*` is refused); copy it to `analysis.md` when it is done.
 
 Done when `benchmark.md`, `summary.md` and `analysis.md` exist.
 
@@ -125,9 +132,15 @@ When the results are not clear, raise `runs` from three to ten instead of decidi
 Lars's rule (2026-11-23), "When eval results aren't clear, raise n from 3 to 10, keeping existing 3 runs in the 10
 group instead of a full re-run when possible." Results are not clear when a worse assertion traces to no text that
 differs, or when the gain the change targets rests on one run per model. Set `runs` in `iteration.json` and go back to
-step 1.3; steps 2 to 4 then run and judge only the new runs, and the benchmark covers every run.
+step 1.3; steps 2 to 4 then run and judge only the new runs, and the benchmark covers every run. When ten runs would
+go past a budget the request set, or a configuration's runs were reused from an earlier iteration and cannot be
+extended, record the unclear result with the cost of raising it and ask the requester before raising.
 
-Record the decision with its evidence in the plan or log the round belongs to. Then remove each sample, its `.garden` clone if it has one,
+Record each assertion the judges call passed without the work, and each outcome they list as caught by no assertion,
+as a proposed change to `evals.json`.
+
+Record the decision with its evidence in `<iteration dir>/decision.md`, which git ignores, and its outcome in one line
+in the plan or log the round belongs to. Then remove each sample, its `.garden` clone if it has one,
 and its `-origin.git` (all under `LZ_EVAL_SAMPLES_ROOT`), and `git worktree remove` the worktrees of step 1.
 
 Done when the decision and every worse assertion with its cause are recorded and the samples and worktrees are gone.

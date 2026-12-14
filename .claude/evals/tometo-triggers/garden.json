@@ -49,7 +49,7 @@
     "should_trigger": false
   },
   {
-    "query": "write me a git log one-liner that shows who touched package.json in the last month",
+    "query": "list every eslint-disable added on main this quarter and fix the ones in src/api",
     "should_trigger": false
   },
   {
@@ -65,7 +65,7 @@
     "should_trigger": false
   },
   {
-    "query": "explain what @typescript-eslint/no-explicit-any actually protects against, with an example",
+    "query": "go through the last 30 commits, find where people copied the retry wrapper, and replace each copy with the shared one",
     "should_trigger": false
   },
   { "query": "tend duplicate-function", "should_trigger": false },
