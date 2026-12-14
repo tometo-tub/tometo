@@ -109,11 +109,10 @@ export function grading(
   const graded = assertions.map((assertion) => scripted(calls, assertion) ?? judgedVerdict(assertion.text, judges));
   const expectations = graded.filter((expectation) => expectation !== undefined && expectation !== 'split');
   const passed = expectations.filter((expectation) => expectation.passed).length;
-  const toolCalls: Record<string, number> = {};
-
-  for (const { name } of calls) {
-    toolCalls[name] = (toolCalls[name] ?? 0) + 1;
-  }
+  const toolCalls = calls.reduce<Readonly<Record<string, number>>>(
+    (tally, { name }) => ({ ...tally, [name]: (tally[name] ?? 0) + 1 }),
+    {},
+  );
 
   return {
     expectations,
@@ -239,7 +238,9 @@ export const judgeFiles = ['llm-grades.json', 'llm-grades-2.json', 'llm-grades-3
 export function gradeRunDir(runDir: string, projects: string): void {
   const names = readdirSync(join(runDir, 'outputs'))
     .filter((name) => name.endsWith('.json'))
-    .sort((left, right) => (left === 'result.json' ? -1 : right === 'result.json' ? 1 : left.localeCompare(right)));
+    .sort((left, right) =>
+      left === 'result.json' ? -1 : right === 'result.json' ? 1 : left.localeCompare(right, 'en', { numeric: true }),
+    );
   const outputs = names.map((name) => slimOutput(readJson(join(runDir, 'outputs', name))));
   const finals = outputs.map(({ result: { result } }, index) => {
     return `## ${names[index] ?? ''}\n\n${typeof result === 'string' ? result : '(no result: the session printed none)'}\n`;

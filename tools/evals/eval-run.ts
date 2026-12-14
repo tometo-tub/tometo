@@ -105,7 +105,7 @@ export function findEvalCase(evals: unknown, name: string): EvalCase {
   return parsed;
 }
 
-export function evalCases(evals: unknown): EvalCase[] {
+export function evalCases(evals: unknown): readonly EvalCase[] {
   return caseEntries(evals).map((candidate, index) => {
     const parsed = evalCase(candidate);
 
@@ -123,7 +123,7 @@ function opaque(...parts: readonly (string | number)[]): string {
 }
 
 // One sample per configuration, model and run; every case of the iteration runs on the same samples, in order.
-export function samples(input: SampleInput): Sample[] {
+export function samples(input: SampleInput): readonly Sample[] {
   const label = basename(input.iterationDir);
   const runs = Array.from({ length: input.runs }, (_, index) => index + 1);
 
@@ -140,7 +140,7 @@ export function samples(input: SampleInput): Sample[] {
   );
 }
 
-export function runPlan(input: SampleInput & { readonly evalCase: EvalCase }): PlannedRun[] {
+export function runPlan(input: SampleInput & { readonly evalCase: EvalCase }): readonly PlannedRun[] {
   return samples(input).map((sample) => ({
     ...sample,
     runDir: runFolder(input.iterationDir, input.evalCase.name, sample.model, sample.config, sample.run),
@@ -161,7 +161,7 @@ export function sampleFolders(sample: string): readonly [clone: string, origin: 
 }
 
 // A sample whose folders all exist is kept, so raising an iteration's runs scaffolds only the new runs' samples.
-export function unscaffolded(all: readonly Sample[]): Sample[] {
+export function unscaffolded(all: readonly Sample[]): readonly Sample[] {
   const found = all.map((sample) => ({
     sample,
     exists: sampleFolders(sample.sample).map((folder) => existsSync(folder)),
@@ -227,7 +227,7 @@ export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun)
 
 // A run with a result is done; `run` starts the others, so raising an iteration's runs keeps the runs done. A limit
 // takes the first of them, so a long case runs in parts that each hold the heavy-run lock for one wave.
-export function newRuns(plan: readonly PlannedRun[], limit = Infinity): PlannedRun[] {
+export function newRuns(plan: readonly PlannedRun[], limit = Infinity): readonly PlannedRun[] {
   return plan.filter((run) => !existsSync(`${run.runDir}/outputs/result.json`)).slice(0, limit);
 }
 
@@ -269,7 +269,7 @@ export function staleRuns(
   iterationDir: string,
   name: string,
   run: Pick<Sample, 'model' | 'config' | 'run'>,
-): string[] {
+): readonly string[] {
   const names = [name];
 
   for (let index = 0; index < names.length; index += 1) {

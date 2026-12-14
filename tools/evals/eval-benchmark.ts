@@ -121,12 +121,11 @@ export function benchmark(runs: readonly GradedRun[], options: BenchmarkOptions)
   const summaries = options.configs.map((config) => configSummary(entries, config));
   const [primary, baseline] = summaries;
   const perConfig = Object.fromEntries(options.configs.map((config, index) => [config, summaries[index]] as const));
-  const counts = new Map<string, number>();
-
-  for (const { evalName, config } of runs) {
+  const counts = runs.reduce((tally, { evalName, config }) => {
     const key = `${evalName}\0${config}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+
+    return tally.set(key, (tally.get(key) ?? 0) + 1);
+  }, new Map<string, number>());
 
   return {
     metadata: {

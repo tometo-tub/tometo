@@ -175,6 +175,26 @@ test('gradeRunDir grades a resumed run from both parts and takes the judges majo
   );
 });
 
+test('gradeRunDir reports the resume parts in their numeric order, the tenth after the second', () => {
+  const { runDir, projects } = tendRun();
+  [10, 2].forEach((part) => {
+    const result = JSON.stringify({ type: 'result', session_id: 's1', result: `Part ${String(part)}.` });
+    writeFileSync(
+      join(runDir, 'outputs', `result-resume-${String(part)}.json`),
+      JSON.stringify({ cwd: 'D:\\sample', ms: 1, stdout: result }),
+    );
+  });
+
+  gradeRunDir(runDir, projects);
+
+  assert.deepEqual(
+    readFileSync(join(runDir, 'outputs', 'final.md'), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('## ')),
+    ['## result.json', '## result-resume-2.json', '## result-resume-10.json'],
+  );
+});
+
 test('gradeRunDir refuses a verdict file that is not a list of verdicts', () => {
   const { runDir, projects } = tendRun();
   writeFileSync(join(runDir, 'llm-grades-2.json'), JSON.stringify([{ text: 'closed', passed: 'yes', evidence: 'e' }]));

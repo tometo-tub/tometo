@@ -208,7 +208,7 @@ test('findEvalCase refuses a named case whose fields are malformed', () => {
   assert.throws(() => findEvalCase(evals, 'garden-seed'), /eval case garden-seed in evals.json is malformed/);
 });
 
-function iterationFor(evalCase: EvalCase): { iteration: string; plan: PlannedRun[] } {
+function iterationFor(evalCase: EvalCase): { iteration: string; plan: readonly PlannedRun[] } {
   const iteration = mkdtempSync(join(tmpdir(), 'eval-run-')).replaceAll('\\', '/');
   const plan = runPlan({
     evalCase,

@@ -4,11 +4,11 @@ import type { EvalQuery } from './trigger-cases.ts';
 import { optimize } from './trigger-loop.ts';
 import type { Results } from './trigger-results.ts';
 
-const train: EvalQuery[] = [
+const train: readonly EvalQuery[] = [
   { query: 'tend the suppressions', should_trigger: true },
   { query: 'explain worktrees', should_trigger: false },
 ];
-const testSet: EvalQuery[] = [{ query: 'make this mistake impossible', should_trigger: true }];
+const testSet: readonly EvalQuery[] = [{ query: 'make this mistake impossible', should_trigger: true }];
 
 // Each description triggers exactly the queries listed for it.
 function evaluator(triggering: Readonly<Record<string, readonly string[]>>) {
