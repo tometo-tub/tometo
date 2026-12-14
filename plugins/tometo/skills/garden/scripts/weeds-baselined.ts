@@ -3,6 +3,7 @@
 // removed, and a held one whose file a --check file names and still defines one of its names that another file of
 // the name's group defines too.
 import { censusIn, definedName, linesOf, nameOnLine, seedPath } from './census.ts';
+import { holdsWhole } from './log-fields.ts';
 import { bedCommit } from './log.ts';
 import type { Garden, OpenWeed } from './log.ts';
 import { catFileBatch, noLazyFetch, optionalGit } from './store-git.ts';
@@ -44,7 +45,8 @@ export function baselineRefusal(
 ): BaselineRefusal | undefined {
   const ofClass = garden.open.filter((weed) => weed.class === target.class);
   const isBaselined = (weed: OpenWeed): boolean => target.baselined?.includes(weed.id) === true;
-  const inCheck = (weed: OpenWeed): boolean => checkTexts.some((text) => text.includes(seedPath(weed.where)));
+  const inCheck = (weed: OpenWeed): boolean =>
+    checkTexts.some((text) => holdsWhole(text, seedPath(weed.where), /[\w./-]/));
   const outsideChecks = ofClass.find((weed) => isBaselined(weed) && !inCheck(weed));
 
   if (outsideChecks !== undefined) {

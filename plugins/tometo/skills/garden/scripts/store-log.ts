@@ -4,6 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { sharedNamespace } from './garden-names.ts';
+import { holdsWhole } from './log-fields.ts';
 import { eventPath, maxClockOf, parseEvent, stamp } from './log.ts';
 import type { EventDraft, GardenEvent } from './log.ts';
 import { catFileBatch, configValue, forgetConfig, git, mainCheckout, refTip, runGit, treeAt } from './store-git.ts';
@@ -264,17 +265,7 @@ export function machinePathTest(checkout: Located): (text: string) => boolean {
       path,
       ...['/', '/mnt/', '/cygdrive/'].map((prefix) => path.replace(/^([a-z]):\//, `${prefix}$1/`)),
     ]);
-  const holds = (text: string, path: string): boolean => {
-    for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
-      if (!/[\w.-]/.test(text.charAt(at - 1)) && !/[\w.-]/.test(text.charAt(at + path.length))) {
-        return true;
-      }
-    }
-
-    return false;
-  };
-
-  return (text) => paths.some((path) => holds(fold(text), path));
+  return (text) => paths.some((path) => holdsWhole(fold(text), path, /[\w.-]/));
 }
 
 function refuseMachinePaths(clone: Clone, drafts: readonly EventDraft[]): void {

@@ -26,6 +26,17 @@ export function escapeUnprintable(text: string): string {
   return text.replace(everyUnprintable, (character) => `\\u{${character.charCodeAt(0).toString(16)}}`);
 }
 
+/** Whether text holds part whole: with no character partCharacter matches right before or after it. */
+export function holdsWhole(text: string, part: string, partCharacter: RegExp): boolean {
+  for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + 1)) {
+    if (!partCharacter.test(text.charAt(at - 1)) && !partCharacter.test(text.charAt(at + part.length))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 /** Orders text by code unit, as Array.prototype.sort does, so every clone sorts alike whatever its locale. */
 export function byCodeUnit(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
