@@ -1,5 +1,6 @@
 // Sharing with origin: fetch origin's garden refs, merge its log into the local one, give back claims a sync lost, settle
 // the census, and push the log, the census and the beds.
+import type { SpawnSyncReturns } from 'node:child_process';
 import { fetchedNamespace, sharedNamespace } from './garden-names.ts';
 import { eventPathPattern, parseEvent, planGiveBack, releasesOfLostClaims } from './log.ts';
 import { escapeUnprintable } from './log-fields.ts';
@@ -114,6 +115,8 @@ interface Learned {
 }
 
 const nothingLearned = { givenBack: [], unpushedBeds: [] } as const;
+
+const nothingTried = { ...nothingShared, ...nothingLearned } as const;
 
 interface Leaving {
   readonly path: string;
@@ -256,6 +259,37 @@ function declined(porcelain: string): boolean {
 
 // A fetch lost to another sync of this repository, which held or moved the shared ref first.
 const lostSharedRefLock = `cannot lock ref '${fetchedNamespace}`;
+
+interface Failure {
+  readonly state: 'behind' | 'offline' | 'read-only';
+  readonly reason: string;
+}
+
+// A network git that timed out is offline; one that failed otherwise is sorted by what it was refused for.
+function failureOf(
+  result: SpawnSyncReturns<string>,
+  refusal: (refused: SpawnSyncReturns<string>) => Failure,
+): Failure | undefined {
+  if (timedOut(result)) {
+    return { state: 'offline', reason: 'timed out' };
+  }
+
+  return result.status === 0 ? undefined : refusal(result);
+}
+
+function fetchRefusal({ stderr }: SpawnSyncReturns<string>): Failure {
+  return { state: stderr.includes(lostSharedRefLock) ? 'behind' : 'offline', reason: gitReason(stderr) };
+}
+
+function pushRefusal({ stdout, stderr }: SpawnSyncReturns<string>): Failure {
+  const lost = lostRaceOf(stdout);
+
+  if (lost !== undefined) {
+    return { state: 'behind', reason: lost };
+  }
+
+  return { state: declined(stdout) ? 'read-only' : 'offline', reason: gitReason(stderr) };
+}
 
 // How many tries a command's sync spends: one for a quick look at origin, before planning or after a share already
 // failed, and more, each after a longer wait, to share what the command wrote.
@@ -430,17 +464,10 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     timeoutMs,
   );
 
-  if (timedOut(fetched)) {
-    return { state: 'offline', reason: 'timed out', ...nothingShared, ...nothingLearned };
-  }
+  const fetchFailure = failureOf(fetched, fetchRefusal);
 
-  if (fetched.status !== 0) {
-    return {
-      state: fetched.stderr.includes(lostSharedRefLock) ? 'behind' : 'offline',
-      reason: gitReason(fetched.stderr),
-      ...nothingShared,
-      ...nothingLearned,
-    };
+  if (fetchFailure !== undefined) {
+    return { ...fetchFailure, ...nothingTried };
   }
 
   const { upToDate, census: censusTips, sharedTip, leaving, ...mergedLog } = mergeShared(clone);
@@ -456,8 +483,7 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     return {
       state: 'behind',
       reason: 'another sync in this repository moved the census first',
-      ...nothingShared,
-      ...nothingLearned,
+      ...nothingTried,
       ...found,
     };
   }
@@ -490,7 +516,26 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
 
   const beds = markUnpushed(clone, planBeds(clone, leaving));
 
-  if (upToDate && !censusAhead) {
+  const pushed =
+    upToDate && !censusAhead
+      ? undefined
+      : networkGit(
+          clone,
+          [
+            'push',
+            '--porcelain',
+            '--atomic',
+            ...(censusAhead ? [leaseOnFetchedCensus(censusTips.shared)] : []),
+            '--end-of-options',
+            pushUrl,
+            ...(upToDate ? [] : [`${logRef}:${logRef}`]),
+            ...(censusAhead ? [`${censusRef}:${censusRef}`] : []),
+          ],
+          timeoutMs,
+        );
+  const pushFailure = pushed === undefined ? undefined : failureOf(pushed, pushRefusal);
+
+  if (pushFailure === undefined) {
     return {
       state: 'synced',
       ...merged,
@@ -499,43 +544,12 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     };
   }
 
-  const pushed = networkGit(
-    clone,
-    [
-      'push',
-      '--porcelain',
-      '--atomic',
-      ...(censusAhead ? [leaseOnFetchedCensus(censusTips.shared)] : []),
-      '--end-of-options',
-      pushUrl,
-      ...(upToDate ? [] : [`${logRef}:${logRef}`]),
-      ...(censusAhead ? [`${censusRef}:${censusRef}`] : []),
-    ],
-    timeoutMs,
-  );
-
-  const unshared = { ...nothingShared, ...nothingLearned, ...found, recorded };
-
-  if (timedOut(pushed)) {
-    return { state: 'offline', reason: 'timed out', ...unshared };
-  }
-
-  if (pushed.status === 0) {
-    return {
-      state: 'synced',
-      ...merged,
-      unpushedBeds: pushBeds(clone, beds, attempt).map(escapeUnprintable),
-      recorded,
-    };
-  }
-
-  const lost = lostRaceOf(pushed.stdout);
-
-  if (lost !== undefined) {
-    return { state: 'behind', reason: lost, ...unshared };
-  }
-
-  return declined(pushed.stdout)
-    ? { state: 'read-only', reason: gitReason(pushed.stderr), ...merged, pushedEvents: 0, unpushedBeds: [], recorded }
-    : { state: 'offline', reason: gitReason(pushed.stderr), ...unshared };
+  // A read-only origin still reports the census notes; a push that did not reach origin reports none.
+  return {
+    ...pushFailure,
+    ...nothingTried,
+    ...found,
+    notes: pushFailure.state === 'read-only' ? merged.notes : [],
+    recorded,
+  };
 }
