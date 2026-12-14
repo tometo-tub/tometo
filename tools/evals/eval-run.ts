@@ -465,13 +465,16 @@ if (isMainModule(import.meta.url)) {
       });
     }
 
-    if (command !== 'resume') {
-      const refusal = runRefusal(plan, iteration, evalCase);
+    const refuse = (): void => {
+      const refusal = command === 'resume' ? null : runRefusal(plan, iteration, evalCase);
 
       if (refusal !== null) {
         throw new Error(refusal);
       }
+    };
+    refuse();
 
+    if (command !== 'resume') {
       prepareRuns(plan, iteration, evalCase, readFileSync(`${evalsDir}/${evalCase.prompt}`, 'utf8'));
     }
 
@@ -483,7 +486,12 @@ if (isMainModule(import.meta.url)) {
     const failed = await withHeavyLock(
       `tometo eval ${String(command)} ${evalCase.name} ${basename(iteration)}: ${String(plan.length)} slim claude -p runs, ${String(concurrency)} at a time`,
       waves * (evalCase.timeoutMinutes + 2),
-      () => runAll(plan, concurrency, (run) => slimRun(runSlim, argsOf(run))),
+      () => {
+        // Another call of the same case may have started these runs while this one waited for the lock.
+        refuse();
+
+        return runAll(plan, concurrency, (run) => slimRun(runSlim, argsOf(run)));
+      },
     );
 
     if (failed.length > 0) {
