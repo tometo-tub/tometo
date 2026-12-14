@@ -31,33 +31,34 @@ function sharedBedRef(weedClass: string): string {
 // two local refs that a sync never pushes; a record counts only while both exist.
 export type TakenCommits = { readonly from: string; readonly to: string };
 
-function takenCommitRefs(weedClass: string): TakenCommits {
+function takenCommitRefs(weedClass: string): { readonly fromRef: string; readonly toRef: string } {
   const prefix = `${localNamespace}unreviewed/beds/${weedClass}/`;
 
-  return { from: `${prefix}from`, to: `${prefix}to` };
+  return { fromRef: `${prefix}from`, toRef: `${prefix}to` };
 }
 
 export function takenCommits(top: string, weedClass: string): TakenCommits | undefined {
-  const [from, to] = objectIds(top, Object.values(takenCommitRefs(weedClass)));
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
+  const [from, to] = objectIds(top, [fromRef, toRef]);
 
   return from !== undefined && to !== undefined ? { from, to } : undefined;
 }
 
 export function recordTakenCommits(top: string, weedClass: string, taken: TakenCommits): void {
-  const refs = takenCommitRefs(weedClass);
-  git(top, ['update-ref', '--stdin'], { input: `update ${refs.from} ${taken.from}\nupdate ${refs.to} ${taken.to}\n` });
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
+  git(top, ['update-ref', '--stdin'], { input: `update ${fromRef} ${taken.from}\nupdate ${toRef} ${taken.to}\n` });
 }
 
 export function dropTakenCommits(top: string, weedClass: string): void {
-  const refs = takenCommitRefs(weedClass);
-  git(top, ['update-ref', '--stdin'], { input: `delete ${refs.from}\ndelete ${refs.to}\n` });
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
+  git(top, ['update-ref', '--stdin'], { input: `delete ${fromRef}\ndelete ${toRef}\n` });
 }
 
 /** The shell command a human runs to clear the taken commits, given the checkout's path quoted for the shell. */
 export function clearTakenCommand(quotedTop: string, weedClass: string): string {
-  const refs = takenCommitRefs(weedClass);
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
 
-  return `git -C ${quotedTop} update-ref -d ${refs.from} && git -C ${quotedTop} update-ref -d ${refs.to}`;
+  return `git -C ${quotedTop} update-ref -d ${fromRef} && git -C ${quotedTop} update-ref -d ${toRef}`;
 }
 
 const unpushedBeds = `${localNamespace}unpushed/beds/`;

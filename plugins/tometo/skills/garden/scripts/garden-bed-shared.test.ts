@@ -123,7 +123,9 @@ test('bed whose shared bed was rewritten after it took commits no human reviewed
   assert.equal(result.status, 2);
   assert.match(
     result.stderr,
-    new RegExp(`no longer holds the commits bed took, ${String(made.get('taken'))}, which no`),
+    new RegExp(
+      `no longer holds the commits bed took, ${String(made.get('taken'))}, which no .* clears it with: git -C `,
+    ),
   );
   assert.equal(git(bed, ['rev-parse', 'HEAD']), before);
 });

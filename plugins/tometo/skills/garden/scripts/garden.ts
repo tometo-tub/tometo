@@ -27,8 +27,9 @@
 //                                           the base's commit; prints {bed, branch, start, created, run, tool,
 //                                           back, deps, taken?, clear?}: taken the range of origin's bed commits no
 //                                           human has reviewed yet, clear the command that forgets them; run and
-//                                           tool the forms that run a package script and a tool in the bed from the checkout (for this bed's package manager,
-//                                           with <script>, <tool> and <args> to fill in), back the call that
+//                                           tool the forms that run a package script and a tool in the bed from
+//                                           the checkout (for this bed's package manager, with <script>, <tool>
+//                                           and <args> to fill in), back the call that
 //                                           returns to the checkout after a tool form that starts with cd, deps
 //                                           being none, linked (to the checkout's node_modules), installed or
 //                                           install, and with install the command that installs the bed's

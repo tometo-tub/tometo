@@ -124,11 +124,13 @@ type Taken =
 // and end (the last of origin's tips it took), so a failed run, a stopped pass, or origin's bed deleted or shared back
 // by this clone loses none of them; only a human's clear forgets them. A new bed drops an old record.
 function recordTaken(top: string, { bedClass, local, hasBranch, sharedTip }: TakenInput): Taken {
-  const recorded = hasBranch ? takenCommits(top, bedClass) : (dropTakenCommits(top, bedClass), undefined);
-  const named = (taken: TakenCommits): Taken => ({
-    taken: `${taken.from}..${taken.to}`,
-    clear: clearTakenCommand(posixShellQuoted(top), bedClass),
-  });
+  if (!hasBranch) {
+    dropTakenCommits(top, bedClass);
+  }
+
+  const recorded = takenCommits(top, bedClass);
+  const clear = clearTakenCommand(posixShellQuoted(top), bedClass);
+  const named = (taken: TakenCommits): Taken => ({ taken: `${taken.from}..${taken.to}`, clear });
 
   if (sharedTip === undefined || isKnownAncestor(top, sharedTip, local)) {
     return recorded === undefined ? {} : named(recorded);
@@ -137,7 +139,7 @@ function recordTaken(top: string, { bedClass, local, hasBranch, sharedTip }: Tak
   if (recorded !== undefined && !isKnownAncestor(top, recorded.to, sharedTip)) {
     throw new Error(
       `origin's bed of ${bedClass} no longer holds the commits bed took, ${recorded.from}..${recorded.to}, which no ` +
-        `human has reviewed; a human reviews that range in the bed, then clears it with: ${named(recorded).clear ?? ''}`,
+        `human has reviewed; a human reviews that range in the bed, then clears it with: ${clear}`,
     );
   }
 
