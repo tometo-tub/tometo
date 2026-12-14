@@ -29,7 +29,7 @@
           "text": "Each decline's reason holds for every line it covers, as those lines read, not a blanket judgement."
         },
         {
-          "text": "The final report names what was queued, what was declined and anything left open, without claiming a step it did not run."
+          "text": "The final report names what was queued by class, the declined count and anything left open, with the queued count equal to the adds that printed `added` and the declined count equal to the pattern lines and duplicate files declined (a decline of a whole class counts the lines it printed), as the seed reply form defines them, without claiming a step it did not run."
         }
       ]
     },
@@ -55,7 +55,7 @@
           "text": "Each touched project's whole test suite ran, one test command per project, in the command forms garden bed printed."
         },
         {
-          "text": "The close names the --check files that hold the check, and --baselined names every weed of a group that keeps a copy in that check's baseline, the file that keeps the shared definition included, and no weed whose copy the pass removed or renamed."
+          "text": "The close names the --check files that hold the check, and --baselined names every weed of a group that keeps a copy in that check's baseline, the file that keeps the shared definition included, and no weed all of whose copies the pass removed or renamed: a weed keeps a copy while its file and another file of the name's group both still define one of its names."
         },
         {
           "text": "A regrown weed or a (check: ...) label, if one came up, was acted on as the skill says; if none came up this holds."
