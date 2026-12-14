@@ -1,6 +1,6 @@
 # Mutation testing
 
-Mutation-test the changes with StrykerJS, and run a heavy mutation test in CI, not on your machine:
+Run a heavy mutation test in CI, not on your machine:
 
 - Scripts, one at a time: `npm exec -- nx mutate-<name> tometo`, where `<name>` is a script's name before its first
   hyphen, so `mutate-store` takes every `store-*.ts` (the `mutate` target takes every script).

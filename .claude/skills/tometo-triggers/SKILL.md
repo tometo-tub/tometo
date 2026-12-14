@@ -54,9 +54,10 @@ Done when each model's workspace holds `results.json`.
 original's at `--runs 3` on the model it was found on, and on the other model its test score is no lower than that
 model's `history[0]`: run it there with `--max-iterations 1 --runs 3` and the default `--seed` and `--holdout`, on a
 plugin copy whose `SKILL.md` carries it. The runs load this plugin alone, so the scores measure triggering in
-isolation; beside a user's other skills a description can trigger less. Before you commit, try three of the
-should-trigger queries with `claude -p --plugin-dir ./plugins/tometo` under your full configuration, and name in the
-report any that did not trigger. Apply a qualifying description to the skill's frontmatter. Report the before
+isolation; beside a user's other skills a description can trigger less. Apply a qualifying description to the skill's
+frontmatter. Then, before you commit, try three of the should-trigger queries with
+`claude -p --plugin-dir ./plugins/tometo` under your full configuration, and name in the report any that did not
+trigger. Report the before
 and after descriptions, every score, and each query that still fails. The edit is a change to the plugin's public
 text: commit it on its own, after the repository's checks pass.
 

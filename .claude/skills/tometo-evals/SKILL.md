@@ -21,7 +21,9 @@ of the sample repository), `LZ_EVAL_RUN_SLIM` (the path of the slim runner, `run
 
 Each case's `allow` list in `evals.json` stands in for the grant a user gives the plugin's commands; it is not a
 boundary. Its patterns also match commands that run anything (`npm --prefix <dir> exec`, `npx --no -c`, a `git -c`
-option), and the runs are unsandboxed on this machine, so run only plugin texts and sample origins you trust.
+option), and the runs are unsandboxed on this machine, so run only plugin texts and sample origins you trust. The
+limits in the judge and analyst briefs are theirs alone too: nothing enforces them, so give the judges and the analyst
+only runs of samples you made.
 
 ## 1. Set up the iteration
 
@@ -141,10 +143,11 @@ go past a budget the request set, or a configuration's runs were reused from an 
 extended, record the unclear result with the cost of raising it and ask the requester before raising.
 
 Record each assertion the judges call passed without the work, and each outcome they list as caught by no assertion,
-as a proposed change to `evals.json`.
+as a proposed change to `evals.json` in `decision.md`.
 
 Record the decision with its evidence in `<iteration dir>/decision.md`, which git ignores, and its outcome in one line
 in the plan or log the round belongs to. Then remove each sample, its `.garden` clone if it has one,
 and its `-origin.git` (all under `LZ_EVAL_SAMPLES_ROOT`), and `git worktree remove` the worktrees of step 1.
 
-Done when the decision and every worse assertion with its cause are recorded and the samples and worktrees are gone.
+Done when the decision, every worse assertion with its cause and the proposed `evals.json` changes are recorded and
+the samples and worktrees are gone.

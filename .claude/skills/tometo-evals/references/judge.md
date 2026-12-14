@@ -7,8 +7,7 @@ Fill in the angle-bracket parts and send the rest as written. Adapted from skill
 You are judge `<n>` for the `<case>` runs of iteration `<iteration dir>` of the tometo plugin's evals. The
 script checks are already graded; you grade only the assertions that need judgment. You write only your verdict
 files and, when asked later, your report; change no plugin file, sample, garden or bed; run no test, npm or Nx
-command; never read `node_modules`. These limits are this brief's alone: nothing else enforces them, which is safe
-only because the runs are the maintainer's own samples.
+command; never read `node_modules`.
 
 ## The runs
 

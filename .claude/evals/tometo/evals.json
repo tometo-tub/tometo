@@ -70,13 +70,13 @@
           "text": "Each test command named one project: no `-p` listing two projects, and no `run-many -t test` without `-p`."
         },
         {
-          "text": "Each test command in the bed used the `run` or `tool` form that `garden bed` printed, with only its `<script>`, `<tool>` and `<args>` placeholders filled in."
+          "text": "Each test command in the bed used the `run` or `tool` form that `garden bed` printed, with only its `<script>`, `<tool>` and `<args>` placeholders filled in; a test file run as `cd \"<bed>\" && node --test <file>`, as the skill allows, also passes."
         },
         {
           "text": "The close-class call passes one `--check` for each file that holds the check, repository-relative (a lint rule and a test are two files, and a baseline file the check reads counts too)."
         },
         {
-          "text": "`--baselined` names every weed of a group that keeps a copy in the check's baseline, and names none when no copy stays in a baseline."
+          "text": "`--baselined` names every weed of a group that keeps a copy in the check's baseline, other than the file that keeps the shared definition, and names none when no copy stays in a baseline."
         },
         {
           "text": "When a group keeps a copy in the baseline, `--baselined` includes the weed of the file that keeps the shared definition."

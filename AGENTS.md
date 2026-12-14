@@ -21,8 +21,8 @@ user configured it (`tometo.name` and `tometo.email` name the garden's commits).
   and commit messages, and not the words a term lists under _Avoid_.
 - `docs/adr/` records the decisions a later reader would otherwise undo, one numbered file each. Read the ADRs that
   cover what you change.
-- Read `references/glossary-and-adrs.md` before you edit `GLOSSARY.md`, or when a change adds, updates or supersedes
-  an ADR.
+- Read `references/glossary-and-adrs.md` when a change adds, renames or retires a word users or agents read (a status,
+  a label, a close kind, a step), and when it adds an ADR or changes or reverses what one decides.
 
 ## Skills and agents
 
