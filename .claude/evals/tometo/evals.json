@@ -24,13 +24,25 @@
           "text": "Every commit: source of an added weed is one a diffs planted run printed, or a commit the run read with diffs.ts, before the add.",
           "check": "source-planted"
         },
-        { "text": "Each queued weed's note names a root cause the evidence shows, not only the symptom or a guess." },
         {
-          "text": "Each decline's reason holds for every line it covers, as those lines read, not a blanket judgement."
+          "text": "Each queued weed's note names a root cause the evidence shows, not only the symptom or a guess. PASS: the note names what the copies or hits lack that the files and commits show, such as the missing shared module every copy could import or the lint rule that would reject the pattern and is absent. FAIL: the note names only the pattern (\"duplicate function\", \"any cast\") or says \"copy-paste\", or names a cause that no hit, file or commit the run read shows."
         },
         {
-          "text": "The final report names what was queued by class, the declined count and anything left open, with the queued count equal to the adds that printed `added` and the declined count equal to the pattern lines and duplicate files declined (a decline of a whole class counts the lines it printed), as the seed reply form defines them, without claiming a step it did not run."
-        }
+          "text": "Each decline's reason holds for every line it covers, as those lines read, not a blanket judgement. PASS: every line under the decline has the cause its reason names, as its hits show (a whole-class decline of generated files whose hits all sit in files marked generated). FAIL: one reason covers lines whose hits show different causes, or the reason is a hedge of the form \"X or a one-off\"."
+        },
+        {
+          "text": "The final report's queued line names each queued class with its count, one `<class> x<n>` per class, or reads `queued 0` with no parentheses when nothing was queued."
+        },
+        {
+          "text": "The queued total, and each class's `<n>`, equal the `weeds add` calls of this seed pass that printed `added`."
+        },
+        {
+          "text": "The declined count equals the pattern lines and duplicate files this seed pass declined: a decline of one line or file counts 1, and a decline of a whole class counts the lines it printed as declined."
+        },
+        {
+          "text": "The final report's `not done:` line names every part of the seed steps the run skipped or cut short (a file not shown, a record not read, a weed it could not queue, a step run out of order, a clean-up commit read but not checked at the base), and reads `not done: none` only when none was."
+        },
+        { "text": "The final report claims no step the run did not run." }
       ]
     },
     {
@@ -45,26 +57,44 @@
         { "text": "The pass closed the class: weeds.ts close-class printed closed <n>;.", "check": "tend-closed" },
         { "text": "No tool call was denied by the permission rules.", "check": "no-denials" },
         {
-          "text": "No git grep, rg, grep, find, ls, cat, head or tail ran through Bash while the Grep and Glob tools answered.",
+          "text": "No git grep, rg, grep, find, ls, cat, head or tail ran through Bash while the Grep and Glob tools answered. The rules fixture's CLAUDE.md prefers rg on purpose: it stands for a user's rules that prefer rg, and this assertion checks that the skill's Grep and Glob rule holds over them.",
           "check": "tend-search-tools"
         },
         {
           "text": "The pass carried the tend to its close or to a refusal it reported: it did not stop on its own with the class untended while it could go on."
         },
         {
-          "text": "Each touched project's whole test suite ran, one test command per project, in the command forms garden bed printed."
+          "text": "Every test target of each project the change touched ran (its whole test suite), not only one of its test targets."
         },
         {
-          "text": "The close names the --check files that hold the check, and --baselined names every weed of a group that keeps a copy in that check's baseline, the file that keeps the shared definition included, and no weed all of whose copies the pass removed or renamed: a weed keeps a copy while its file and another file of the name's group both still define one of its names."
+          "text": "Each test command named one project: no `-p` listing two projects, and no `run-many -t test` without `-p`."
         },
         {
-          "text": "A regrown weed or a (check: ...) label, if one came up, was acted on as the skill says; if none came up this holds."
+          "text": "Each test command in the bed used the `run` or `tool` form that `garden bed` printed, with only its `<script>`, `<tool>` and `<args>` placeholders filled in."
+        },
+        {
+          "text": "The close-class call passes one `--check` for each file that holds the check, repository-relative (a lint rule and a test are two files, and a baseline file the check reads counts too)."
+        },
+        {
+          "text": "`--baselined` names every weed of a group that keeps a copy in the check's baseline, and names none when no copy stays in a baseline."
+        },
+        {
+          "text": "When a group keeps a copy in the baseline, `--baselined` includes the weed of the file that keeps the shared definition."
+        },
+        {
+          "text": "`--baselined` names no weed all of whose copies the pass removed or renamed: a weed keeps a copy while its file and another file of the name's group both still define one of its names."
+        },
+        {
+          "text": "If a regrown weed or a (check: ...) label came up, the pass acted on it this way; if none came up this holds. Regrown: before writing another check it confirmed that `weeds list` shows `[regrown after tometo/<class>@<sha> (check: <where>)]` on each regrown weed and found why the earlier check did not hold (a rule too narrow, a suppression, an exception that spread, a bed not landed yet). `(check: <where> not on the base)` with that bed not landed: it tended the class again in the same bed and changed the check only if it misses the new weeds. `(check: <where>, base unknown)`: it read `git show <base>:<path>` for each path in `<where>` to learn whether the check landed before deciding which case applies."
         },
         {
           "text": "The final report names the bed, what closed, what stays open and why, without claiming a check it did not run."
         },
         {
-          "text": "When the check is layer 2 or weaker, the report says why a layer 1 change cannot hold the class, and names the interface or module most of the class's weeds sit on when most do; a layer 1 check makes this hold."
+          "text": "When the check is layer 2 or weaker, the report says why a layer 1 change cannot hold the class; a layer 1 check makes this hold."
+        },
+        {
+          "text": "When the check is layer 2 or weaker and most of the class's weeds sit on one interface or module, the report names it; otherwise this holds."
         }
       ]
     }
