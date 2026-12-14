@@ -47,6 +47,14 @@ export function addWeed(dir: string, where: string, weedClass = 'any-type'): str
   return weedId(weedClass, where, 'census:x');
 }
 
+// close-class acts only under the repository's own claim of the class.
+export function closeUnderClaim(dir: string, args: readonly string[]): ScriptRun {
+  const claimed = cli(dir, ['claim', '--class', args[args.indexOf('--class') + 1] ?? '']);
+  assert.equal(claimed.status, 0, claimed.stdout);
+
+  return cli(dir, args);
+}
+
 export function cliProcess(cwd: string, args: readonly string[], env = process.env): ScriptRun {
   return scriptRun(script, cwd, args, env);
 }
