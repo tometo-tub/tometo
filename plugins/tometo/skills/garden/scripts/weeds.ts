@@ -166,13 +166,26 @@ const noteLimit = 600;
 const credentialShaped =
   /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abprs]-[\w-]+|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*)|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
-export function validateAdd(input: AddInput): string | null {
-  if (!classPattern.test(input.class)) {
-    return '--class must be kebab-case';
-  }
+/** An add's values, or a decline's; `where` is undefined when no --where was given. */
+type AddValues = Omit<AddInput, 'where'> & { readonly where: string | undefined };
 
-  if (!hasText(input.where)) {
-    return '--where must not be empty';
+function classProblem(weedClass: string): string | null {
+  return classPattern.test(weedClass) ? null : '--class must be kebab-case';
+}
+
+/** What is wrong with an add's values; an add needs a --where. */
+export function validateAdd(input: AddValues): string | null {
+  return input.where === undefined || !hasText(input.where)
+    ? (classProblem(input.class) ?? '--where must not be empty')
+    : valuesProblem(input);
+}
+
+/** What is wrong with the values, checking a --where only when one is given. */
+function valuesProblem(input: AddValues): string | null {
+  const wrongClass = classProblem(input.class);
+
+  if (wrongClass !== null) {
+    return wrongClass;
   }
 
   const unprintable = firstUnprintable({ where: input.where, source: input.source, note: input.note });
@@ -189,7 +202,7 @@ export function validateAdd(input: AddInput): string | null {
     return '--note holds what looks like a key or token; the queue is shared with the repository, so name it in words';
   }
 
-  if (notRepositoryRelative(input.where)) {
+  if (input.where !== undefined && notRepositoryRelative(input.where)) {
     return '--where must be a repository-relative path';
   }
 
@@ -375,16 +388,19 @@ function writeLine(io: Io, line: string): void {
 }
 
 function add(io: Io, flags: Flags, now: Date): number {
-  const wheres = flags.where ?? [''];
-  const inputOf = (where: string): AddInput => ({
+  const values = {
     // Stryker disable next-line StringLiteral: an add without --class fails validation, and so does the mutant's text
     class: flags.class ?? '',
-    where,
     source: flags.source,
     note: flags.note,
     layer: flags.layer === undefined ? null : wholeNumber(flags.layer),
-  });
-  const problem = censusProblem(flags.census) ?? firstOf(wheres.map(inputOf), validateAdd);
+  };
+  const problem =
+    censusProblem(flags.census) ??
+    firstOf(
+      (flags.where ?? [undefined]).map((where) => ({ ...values, where })),
+      validateAdd,
+    );
 
   if (problem !== null) {
     io.err(`weeds add: ${problem}\n`);
@@ -392,7 +408,8 @@ function add(io: Io, flags: Flags, now: Date): number {
     return 2;
   }
 
-  const inputs = plainPaths(wheres).map(inputOf);
+  // An add without --where failed validation, so every input has its path.
+  const inputs: readonly AddInput[] = plainPaths(flags.where ?? []).map((where) => ({ ...values, where }));
 
   const clone = openClone(io.cwd);
   const seeds = flags.source === 'census:seed' ? seedLinesIn(clone.path, flags.census) : undefined;
@@ -453,21 +470,25 @@ function censusProblem(census: string | undefined): string | null {
 
 function decline(io: Io, flags: Flags, now: Date): number {
   const [where] = plainPaths(flags.where ?? []);
-  const input: AddInput = {
+  const input = {
     // Stryker disable next-line StringLiteral: a decline without --class fails validation, and so does the mutant's text
     class: flags.class ?? '',
-    // Validated as given. With no --where the seed lines name the paths, all repository-relative; `.` stands in.
-    where: flags.where?.[0] ?? '.',
     source: 'census:seed',
     note: flags.reason,
     layer: null,
   };
-  const request: Decline = { weedClass: input.class, where, record: flags.in, reason: input.note, read: flags.read };
+  const request: Decline = { class: input.class, where, note: input.note, record: flags.in, read: flags.read };
+  // The --where is checked as given; without one, the seed lines name the paths, all repository-relative.
+  const given = { ...input, where: flags.where?.[0] };
   const problem =
     declineUsageProblem(request) ??
     firstUnprintable({ in: flags.in, read: flags.read }) ??
     censusProblem(flags.census) ??
-    (hasText(flags.reason) ? validateAdd(input) : '--reason must not be empty');
+    (hasText(flags.reason)
+      ? given.where === undefined
+        ? valuesProblem(given)
+        : validateAdd(given)
+      : '--reason must not be empty');
 
   if (problem !== null) {
     io.err(`weeds decline: ${problem}\n`);
@@ -536,7 +557,13 @@ function lines(io: Io, flags: Flags): number {
   return 0;
 }
 
-function declineClass(io: Io, clone: Clone, seeds: readonly SeedLine[], input: AddInput, now: Date): number {
+function declineClass(
+  io: Io,
+  clone: Clone,
+  seeds: readonly SeedLine[],
+  input: Omit<AddInput, 'where'>,
+  now: Date,
+): number {
   const { status } = append(
     clone,
     (replica) => {

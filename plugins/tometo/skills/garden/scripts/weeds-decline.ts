@@ -7,13 +7,14 @@ import { placeOf } from './log-fields.ts';
 import { noLazyFetch, optionalGit } from './store-git.ts';
 import type { Census } from './store-census.ts';
 
+/** A decline's values, under the names of the decline event it records; `note` is its --reason. */
 export interface Decline {
-  readonly weedClass: string;
+  readonly class: string;
   /** The one file declined; without it, every seed line of the class not yet queued or declined. */
   readonly where: string | undefined;
+  readonly note: string;
   /** The record `--in` names, which holds the words that keep a duplicate-function copy. */
   readonly record: string | undefined;
-  readonly reason: string;
   /** The token `weeds lines` printed for a census pattern's class. */
   readonly read: string | undefined;
 }
@@ -21,7 +22,7 @@ export interface Decline {
 const strayIn = '--in goes with --class duplicate-function --where <path> only';
 
 /** Why the decline's flags cannot go together, which needs no repository, or null. */
-export function declineUsageProblem({ weedClass, where, record, read }: Decline): string | null {
+export function declineUsageProblem({ class: weedClass, where, record, read }: Decline): string | null {
   if (weedClass !== 'duplicate-function') {
     return record === undefined ? null : strayIn;
   }
@@ -55,7 +56,7 @@ export function noSeedLine(weedClass: string): string {
 
 /** Why `census` keeps the decline from being recorded, or null. */
 export function declineRefusal(checkout: string, census: Census | undefined, decline: Decline): string | null {
-  const { weedClass, where, record, reason, read } = decline;
+  const { class: weedClass, where, record, note: reason, read } = decline;
 
   if (census === undefined) {
     return where === undefined ? noSeedLine(weedClass) : offSeedList([], weedClass, where);
