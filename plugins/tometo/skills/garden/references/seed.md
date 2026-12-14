@@ -71,8 +71,8 @@ Done when every `=` line has its weeds queued or is declined.
 Read the repository's records listed under "Records" in `weeds.md`, as they are on the base. List the whole tree
 once, `git ls-tree -r --name-only <base>`, and read every ADR, changelog, lesson file and ledger of findings it
 names, wherever it sits, with `git show <base>:<path>`, one call per record sent together in one message (`git show`
-of several files runs them together, and a `lesson:` source needs each record's own line numbers); skim plans and
-summaries, not every plan. For a record too large to read whole, `git show <base>:<path>` saves its output to a
+of several files runs them together, and a `lesson:` source needs each record's own line numbers); of plans and
+summaries, read the newest five and any whose name or first heading matches a record above. For a record too large to read whole, `git show <base>:<path>` saves its output to a
 file the tool result names: Grep that file with no `head_limit`, and Read the lines you queue from with an offset.
 
 - A lesson, correction or finding that appears twice or more: `repeated-lesson`, `--where` the code it is about,
@@ -120,7 +120,7 @@ the last line's commit, which the range leaves out. Read every page, one call pe
 The commits page 1 marks `skip` stay unread: count them for the report, and read none of them with `git show`.
 
 Then read the commits pointed at that the pages did not show: each clean-up commit step 2 named and each commit the
-log scan above flagged, up to five, the clean-ups first. Read each in one page by its own id alone, the first word of
+log reading above flagged, up to five, the clean-ups first. Read each in one page by its own id alone, the first word of
 its line in the log:
 
 ```bash

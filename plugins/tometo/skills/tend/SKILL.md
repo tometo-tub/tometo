@@ -91,7 +91,8 @@ directory. In the bed:
 ## 1. Pick the class
 
 Run `garden open`, passing `--base <branch>` when the arguments name one; its JSON line names `<base>`
-(`${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` explains it). Then claim the class, so no other
+and its `shared` field the share state (when that is not `synced` or `local`, read "The share states" under
+"Open, sync" in `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` before you go on). Then claim the class, so no other
 clone or CI run tends it at the same time: `weeds claim --class <class>` with a class argument, else `weeds claim`,
 which takes the first ready class (open weeds in two or more files, not `stale-verification` or `repeated-lesson`,
 not claimed by another writer) and prints it; say which. It prints `claimed <class> until <time>` and exits 0 when the
@@ -162,6 +163,9 @@ file that cannot import it), the check pins it as step 2 says. The exception is 
 or a new public entry point of a published package (a new export path, say): that is the maintainers' change to
 make, not the bed's. Make no such home; baseline the copies that need it (step 6) and name in the report the home
 they wait for.
+
+A class with more instances than one pass can fix is no reason to stop: fix what the pass can and baseline the rest
+(step 6).
 
 Done when you have read both files and can name the check, its layer by the number `weeds.md` gives it (a type,
 lint rule or test is layer 2; a change to the code itself is layer 1), the `checks.md` row it follows (or that no

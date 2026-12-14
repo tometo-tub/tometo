@@ -1,6 +1,6 @@
 ---
 name: garden
-description: Use this skill to find and record the shortcuts that coding agents or people leave in a repository, changing no code - duplicated functions, copied workarounds, eslint-disable or @ts-expect-error suppressions piling up, hollow tests that can't fail, lessons written down twice in the docs. It covers a read-only audit of the git history, a look at what recent merges brought in, and a recurring watch ("garden tick", "check the garden", `/loop /tometo:garden`). Each finding, a weed, goes into a queue with the commit that planted it, for a later fix; the first run seeds the queue from history. Use it even when the request never says weed or garden. Fixing, refactoring, adding a lint rule or reviewing one branch's diff is other work; pulling queued weeds is the tend skill's work.
+description: Use this skill to find and record the shortcuts that coding agents or people leave in a repository, changing no code - duplicated functions, copied workarounds, eslint-disable or @ts-expect-error suppressions piling up, hollow tests that can't fail, lessons written down twice in the docs. It covers a read-only audit of the git history, a look at what recent merges brought in, and a recurring watch ("garden tick", "check the garden", `/loop /tometo:garden`). Each shortcut it finds, a weed, goes into a queue with the commit that planted it, for a later fix; the first run seeds the queue from history. Use it even when the request never says weed or garden. Fixing, refactoring, adding a lint rule or reviewing one branch's diff is other work; pulling queued weeds is the tend skill's work.
 argument-hint: '[--base branch]'
 context: fork
 agent: tometo:gardener
@@ -65,7 +65,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/census.ts" --rev <base>
 When `seeded` is false, add `--seed` at the end: the output then holds the seed list.
 
 The census patterns are the plugin's, `${CLAUDE_SKILL_DIR}/scripts/patterns.json`, extended or overridden by id by
-the repository's `.tometo/patterns.json` when that file exists. To see what a pattern matches, Read the plugin's file;
+the checkout's `.tometo/patterns.json` when that file exists, else by the patterns the garden's last census
+carries. To see what a pattern matches, Read the plugin's file;
 the census prints each pattern the repository adds or overrides as `repository pattern <id>: <regex>[ in <path>, ...]`, and
 never read either file through `node` or another command.
 
@@ -106,7 +107,7 @@ all, shown newest first. Page 1 opens with one line per commit, `read` or `skip`
 `--page 2`, `--page 3` and on, one call per page, until `page` equals `pages`, and read each page for weeds before
 you run the next. The census finds the textual weeds; only this reading finds the rest (a hollow test, a copied
 workaround, a second way to do what the codebase already does, a lesson the records hold twice), so the census's
-findings do not stand in for the pages. A weed is something an agent will copy; a one-off with no sign of spreading
+hits do not stand in for the pages. A weed is something an agent will copy; a one-off with no sign of spreading
 is not one.
 
 A page fits in one tool result. If the tool result says a page was saved to a file, Read that file to its end
@@ -145,7 +146,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" add --class <class> --where <path[:l
 - `--note`: the root cause in one sentence (what the agent was trying to do and which shortcut it took), not the
   symptom. Plain words only: no backtick, `$` or double quote inside the note, which the shell would run or end, and
   Claude Code refuses such a command, which ends the tick. A weed about one of those characters names it in words
-  (a backtick used as an apostrophe), never types it. Read the note once more for them before you send the add.
+  (a backtick used as an apostrophe), never types it.
 - `--layer`: the strongest layer that could stop it growing back, from the catalogue's layer list, when the evidence
   shows it.
 - `--census`: the census's `sha` from step 2, in full.
