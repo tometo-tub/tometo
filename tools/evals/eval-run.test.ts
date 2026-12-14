@@ -151,9 +151,12 @@ test('resume continues the run session with the resume prompt and the case setti
   const sample = run?.sample ?? '';
   const outputs = `${iteration}/eval-garden-seed-sonnet/new_skill/run-1/outputs`;
   mkdirSync(outputs, { recursive: true });
-  writeFileSync(`${outputs}/result.json`, JSON.stringify({ stdout: '{"type":"system","session_id":"s1"}' }));
+  writeFileSync(`${outputs}/result.json`, JSON.stringify({ ms: 1, stdout: '{"type":"system","session_id":"s1"}' }));
   const first = run === undefined ? null : resumeRun(gardenCase(), 'E:/evals', run);
-  writeFileSync(`${outputs}/result-resume-1.json`, JSON.stringify({ stdout: '{"type":"result","session_id":"s2"}' }));
+  writeFileSync(
+    `${outputs}/result-resume-1.json`,
+    JSON.stringify({ ms: 1, stdout: '{"type":"result","session_id":"s2"}' }),
+  );
   const second = run === undefined ? null : resumeRun(gardenCase(), 'E:/evals', run);
 
   assert.deepEqual(

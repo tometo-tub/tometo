@@ -61,7 +61,8 @@ function gradedIteration(): string {
   for (const [index, [config, plugin]] of Object.entries(plugins).entries()) {
     const outputs = `${evalFolder}/${config}/run-1/outputs`;
     mkdirSync(outputs, { recursive: true });
-    writeFileSync(`${outputs}/result.json`, JSON.stringify({ cwd: `${iteration}/samples/it-${String(index)}`, ms: 1 }));
+    const result = { cwd: `${iteration}/samples/it-${String(index)}`, ms: 1, stdout: '' };
+    writeFileSync(`${outputs}/result.json`, JSON.stringify(result));
     writeFileSync(`${outputs}/calls.jsonl`, `{"input":"${plugin}/x.ts"}\n`);
     writeFileSync(`${outputs}/final.md`, `## result.json\n\nDone by ${config}.\n`);
   }
