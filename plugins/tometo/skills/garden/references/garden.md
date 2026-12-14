@@ -223,10 +223,12 @@ with the base merged into it, else at the base's commit. Run again on a bed that
 was made are in the bed too; when the bed's folder is gone but its branch is not, it adds the folder again from the
 branch, with the work committed there, before the merge. The merge commit runs no git hooks and is not signed. It prints
 JSON with `bed`, `branch`, `start`, `created`, `run`, `tool`, `back` and `deps`, `install` when `deps` is `install`,
-and `taken` while the bed holds commits from the bed another clone shared that no human has reviewed: their range,
-`<from>..<to>`, from where they part from this clone's own. `bed` records the range's start in
-`refs/tometo-local/unreviewed/beds/<class>` before it merges, and names the range on every run until a human deletes
-that ref.
+and `taken` and `clear` while the bed holds taken commits: `taken` is their range, `<from>..<to>`, from where they part
+from this clone's own to the last of origin's tips the bed took, and `clear` the command a human runs once they have
+reviewed it. `bed` records both ends under `refs/tometo-local/unreviewed/beds/<class>/` before it merges, so a failed
+run, a stopped pass, origin's bed deleted, or this clone's own bed shared back loses none of them, and names the range
+on every run until `clear` runs; a new bed drops an old record. It exits 2, merging nothing, when origin's bed was
+rewritten after it took commits no human reviewed.
 `run` and `tool` run a package script and a tool in the bed from the checkout, for the bed's package manager; `back`
 returns to the checkout after a `tool` form that starts with `cd`. `start` is the base's commit, written `<start>`
 below, so `git diff <start>` shows the bed's own change. `bed` exits 2 on a class that is not a kebab-case class id;

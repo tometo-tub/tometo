@@ -27,6 +27,13 @@ function sharedBedRef(weedClass: string): string {
   return `${sharedNamespace}beds/${weedClass}`;
 }
 
+// Where another clone's commits that a bed took, and no human has reviewed, start and end; never pushed.
+export function unreviewedBedRefs(weedClass: string): { readonly from: string; readonly to: string } {
+  const prefix = `${localNamespace}unreviewed/beds/${weedClass}/`;
+
+  return { from: `${prefix}from`, to: `${prefix}to` };
+}
+
 const unpushedBeds = `${localNamespace}unpushed/beds/`;
 
 function unpushedBedRef(weedClass: string): string {

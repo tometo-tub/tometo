@@ -25,9 +25,9 @@
 //                                           from origin's bed of the class when there is one, else from the base,
 //                                           or merge origin's bed and the base into the bed that exists; start is
 //                                           the base's commit; prints {bed, branch, start, created, run, tool,
-//                                           back, deps, taken?}: taken the range of origin's bed commits no human
-//                                           has reviewed yet (until refs/tometo-local/unreviewed/beds/<class> is
-//                                           deleted); run and tool the forms that run a package script and a
+//                                           back, deps, taken?, clear?}: taken the range of origin's bed commits no
+//                                           human has reviewed yet, clear the command that forgets them; exits 2
+//                                           when origin's bed was rewritten after it took such commits; run and tool the forms that run a package script and a
 //                                           tool in the bed from the checkout (for this bed's package manager,
 //                                           with <script>, <tool> and <args> to fill in), back the call that
 //                                           returns to the checkout after a tool form that starts with cd, deps

@@ -201,3 +201,8 @@ _Avoid_: sync status
 A tend pass's worktree and branch in the repository, holding one proposed change for a human to land. A sync shares
 the bed of a tended close as the shared bed, which the next bed of its class in any clone starts from.
 _Avoid_: patch, fix branch
+
+**Taken commits**:
+The commits a bed took from another clone's shared bed that no human in this clone has reviewed yet. The tend pass
+reads their diff before anything runs in the bed; only a human clears them.
+_Avoid_: shared commits, foreign commits

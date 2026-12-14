@@ -14,6 +14,8 @@ function sharedBed(
   readonly dir: string;
   readonly tip: string;
   readonly share: (more: Readonly<Record<string, string>>) => string;
+  readonly unshare: () => void;
+  readonly rewrite: (more: Readonly<Record<string, string>>) => string;
 } {
   const { first, second, remote } = sharedPair(t);
   git(first, ['switch', '-q', '-c', 'tended']);
@@ -23,10 +25,24 @@ function sharedBed(
 
     return shared;
   };
+  const unshare = (): void => {
+    git(first, ['push', '-q', remote, ':refs/tometo/beds/any-type']);
+  };
+  const rewrite = (more: Readonly<Record<string, string>>): string => {
+    git(first, ['switch', '-q', '-c', 'rewritten', 'main']);
+
+    return share(more);
+  };
   const tip = share(files);
   claimAnyType(second);
 
-  return { dir: second, tip, share };
+  return { dir: second, tip, share, unshare, rewrite };
+}
+
+function clearTaken(dir: string): void {
+  for (const end of ['from', 'to']) {
+    git(dir, ['update-ref', '-d', `refs/tometo-local/unreviewed/beds/any-type/${end}`]);
+  }
 }
 
 test('bed with a shared bed and no local branch starts from the shared bed commit and merges the base', (t) => {
@@ -43,12 +59,16 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
   );
 });
 
-test("bed names another clone's commits on every run until their review ref is deleted, then only the ones after", (t) => {
+test("bed names another clone's commits on every run until a human clears them, then only the ones after", (t) => {
   const { dir, tip, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
-  git(dir, ['update-ref', '-d', 'refs/tometo-local/unreviewed/beds/any-type']);
+  assert.match(
+    String(made.get('clear')),
+    /^git -C .+ update-ref -d refs\/tometo-local\/unreviewed\/beds\/any-type\/from && git -C .+ update-ref -d refs\/tometo-local\/unreviewed\/beds\/any-type\/to$/,
+  );
+  clearTaken(dir);
   const reviewed = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const before = git(bed, ['rev-parse', 'HEAD']);
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
@@ -64,7 +84,7 @@ test("bed names another clone's commits on every run until their review ref is d
 test("bed names another clone's later commits from where they part from the local bed's own, so their diff holds only theirs", (t) => {
   const { dir, tip, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
-  git(dir, ['update-ref', '-d', 'refs/tometo-local/unreviewed/beds/any-type']);
+  clearTaken(dir);
   commit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { 'src/d.ts': 'export const d = 4;\n' });
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
 
@@ -83,6 +103,54 @@ test("bed run again after a base conflict it left for a hand merge still names t
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual([result.status, result.summary.get('taken')], [0, `${parted}..${tip}`]);
+});
+
+test("bed still names another clone's commits it took after that clone deletes its shared bed", (t) => {
+  const { dir, unshare } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  unshare();
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.deepEqual([result.status, result.summary.get('taken')], [0, made.get('taken')]);
+});
+
+test('bed whose shared bed was rewritten after it took commits no human reviewed exits 2 and merges nothing', (t) => {
+  const { dir, rewrite } = sharedBed(t, { 'package.json': '{ "scripts": { "postinstall": "node x.js" } }\n' });
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
+  const before = git(bed, ['rev-parse', 'HEAD']);
+  rewrite({ 'src/y.ts': 'export const y = 1;\n' });
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, new RegExp(`was rewritten after bed took ${String(made.get('taken'))}, which no human`));
+  assert.equal(git(bed, ['rev-parse', 'HEAD']), before);
+});
+
+test("bed names none of this clone's own commits after it shares its bed back to origin", (t) => {
+  const { dir } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const own = commit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { 'src/own.ts': 'export const own = 1;\n' });
+  git(dir, ['push', '-q', '--force', 'origin', `${own}:refs/tometo/beds/any-type`]);
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.deepEqual([result.status, result.summary.get('taken')], [0, made.get('taken')]);
+});
+
+test('bed of a new bed after the shared bed landed names nothing, whatever an old bed recorded', (t) => {
+  const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  git(dir, ['worktree', 'remove', '--force', join(dir, '.claude', 'worktrees', 'tometo-any-type')]);
+  git(dir, ['branch', '-q', '-D', 'tometo/any-type']);
+  git(dir, ['merge', '-q', '--no-edit', tip]);
+
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+
+  assert.deepEqual([made.get('taken'), again.get('taken')], [undefined, undefined]);
 });
 
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
