@@ -21,6 +21,18 @@ test('a function defined in two files is reported as a duplicate with both paths
   assert.deepEqual(census.duplicates, { isRecord: ['libs/a/util.ts', 'libs/b/guards.ts'] });
 });
 
+test('a function defined on the first line of a file that starts with a byte order mark counts as a definition', async (t) => {
+  const dir = repo(t);
+  commit(dir, {
+    'src/a.ts': '\u{FEFF}export function isRecord(value: unknown) {\n  return true;\n}\n',
+    'src/b.ts': 'function isRecord(value: unknown) {\n  return true;\n}\n',
+  });
+
+  const census = await takeCensusInRun(dir, 'HEAD', set, now);
+
+  assert.deepEqual(census.duplicates, { isRecord: ['src/a.ts', 'src/b.ts'] });
+});
+
 test("duplicate names are listed in code-unit order, as the paths are, whatever the machine's language", async (t) => {
   const dir = repo(t);
   commit(dir, {

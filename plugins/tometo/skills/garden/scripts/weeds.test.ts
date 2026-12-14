@@ -1418,7 +1418,7 @@ test('a baselined duplicate-function weed whose file the bed does not hold is re
 test('a bed file that opens with a byte order mark still defines the name on its first line', (t) => {
   const { result } = baselinedClose(t, {
     base: laterTwice,
-    bed: { 'src/b.ts': '﻿export function later(): void {}\n' },
+    bed: { 'src/b.ts': '\u{FEFF}export function later(): void {}\n' },
     baselined: 'src/b.ts:1',
   });
 
