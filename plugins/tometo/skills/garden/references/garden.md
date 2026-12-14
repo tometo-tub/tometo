@@ -80,7 +80,8 @@ zone. Bed commits are code for review and carry the identity of whoever commits 
 
 The queue is as public as the repository: whoever can read `origin` can read every event. So paths in events are
 repository-relative, and `weeds.ts` refuses, with exit 2, an event whose text holds this machine's home folder (also in
-the short form its temp folder starts with on Windows), its temp folder or the checkout's path, in any letter case, with either slash or doubled backslashes (as JSON escapes them), and with a drive
+the short form its temp folder starts with on Windows), its temp folder when that carries the home folder's name (`/tmp`
+does not) or the checkout's path, in any letter case, with either slash or doubled backslashes (as JSON escapes them), and with a drive
 written as Git Bash, WSL or Cygwin write it (`/d/...`, `/mnt/d/...`, `/cygdrive/d/...`). Beyond events, only a bed is
 checked (above): a census holds `.tometo/patterns.json` byte for byte, and `origin` gets the same copy.
 

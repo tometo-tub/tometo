@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { sharedNamespace } from './garden-names.ts';
-import { holdsWhole } from './log-fields.ts';
+import { hasText, holdsWhole } from './log-fields.ts';
 import { eventPath, maxClockOf, parseEvent, stamp } from './log.ts';
 import type { EventDraft, GardenEvent } from './log.ts';
 import { catFileBatch, configValue, forgetConfig, git, mainCheckout, refTip, runGit, treeAt } from './store-git.ts';
@@ -255,9 +255,13 @@ const appendTries = 50;
 export function machinePathTest(checkout: Located): (text: string) => boolean {
   const fold = (text: string): string => text.replaceAll(/[\\/]+/g, '/').toLowerCase();
   // Windows gives the temp folder as <home>\AppData\Local\Temp, in the home folder's 8.3 short form when its name is
-  // long; that home covers every path in the temp folder too.
-  const tempOrItsHome = fold(tmpdir()).replace(/\/appdata\/local\/temp\/?$/, '');
-  const paths = [homedir(), tempOrItsHome, checkout.path]
+  // long; that home covers every path in the temp folder too. Any other temp folder counts only when it carries the
+  // home folder's name: /tmp names no user.
+  const temp = fold(tmpdir());
+  const tempsHome = temp.replace(/\/appdata\/local\/temp\/?$/, '');
+  const userName = fold(homedir()).split('/').findLast(hasText);
+  const namesUser = tempsHome !== temp || (userName !== undefined && holdsWhole(temp, userName, /[\w.-]/));
+  const paths = [homedir(), ...(namesUser ? [tempsHome] : []), checkout.path]
     .map((path) => fold(path).replace(/\/$/, ''))
     .filter((path) => !/^(?:[a-z]:)?$/.test(path))
     // Git Bash writes d:/x as /d/x, WSL as /mnt/d/x and Cygwin as /cygdrive/d/x.

@@ -266,11 +266,18 @@ test('a path that does not stand alone where a text first holds it is looked for
   assert.equal(holdsMachinePath('a~~'), true);
 });
 
-test('a text that names a folder in the temp folder holds a path on this machine', (t) => {
-  tempAt(t, 'Q:\\scratch\\tmp');
+test('a text that names a temp folder shared by every user, as /tmp is, holds no path on this machine', (t) => {
+  tempAt(t, '/tmp');
   const holdsMachinePath = machinePathTestOf(t);
 
-  assert.equal(holdsMachinePath('logged to Q:\\scratch\\tmp\\run-1\\out.log'), true);
+  assert.equal(holdsMachinePath('writes a fixed /tmp/cache file'), false);
+});
+
+test("a text that names a folder in a temp folder carrying the home folder's name holds a path on this machine", (t) => {
+  tempAt(t, 'Q:\\scratch\\gardener\\tmp');
+  const holdsMachinePath = machinePathTestOf(t);
+
+  assert.equal(holdsMachinePath('logged to Q:\\scratch\\gardener\\tmp\\run-1\\out.log'), true);
 });
 
 test('a text that names a folder of the home folder in the short form the temp folder starts with holds a path on this machine', (t) => {
