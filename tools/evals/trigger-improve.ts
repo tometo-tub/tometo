@@ -104,7 +104,11 @@ function unquoted(text: string): string {
 }
 
 export function parseDescription(text: string): string {
-  const tagged = /<new_description>([\s\S]*?)<\/new_description>/.exec(text);
+  const tagged = /<new_description>([\s\S]*?)<\/new_description>/.exec(text)?.[1];
 
-  return unquoted(tagged?.[1] ?? text);
+  if (tagged === undefined) {
+    throw new Error(`the improve call answered without <new_description> tags: ${text}`);
+  }
+
+  return unquoted(tagged);
 }
