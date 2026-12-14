@@ -1128,6 +1128,24 @@ test('a tended close-class refuses to close a held duplicate-function weed whose
   ]);
 });
 
+test('a held weed that keeps copies of two names has both named in the refusal', (t) => {
+  const twoNames = 'export function later(): void {}\nexport function share(): void {}\n';
+  const { by, result } = baselinedClose(t, {
+    duplicates: { later: ['src/a.ts', 'src/b.ts'], share: ['src/a.ts', 'src/b.ts'] },
+    // Line 1 defines neither name, so the weed covers both.
+    base: { 'src/a.ts': `// a\n${twoNames}`, 'src/b.ts': twoNames },
+    bed: { 'checks/baseline.json': '["src/a.ts", "src/b.ts"]\n' },
+    baselined: 'src/b.ts',
+  });
+  const held = weedId('duplicate-function', 'src/a.ts:1', 'census:duplicate');
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: ${held} keeps a copy at ${by}: src/a.ts still defines later, share, and a --check file names it\n`,
+    '',
+  ]);
+});
+
 test('a tended close-class holds a duplicate-function weed whose file a check names once the bed renamed its copy', (t) => {
   const { result } = baselinedClose(t, {
     base: laterTwice,
