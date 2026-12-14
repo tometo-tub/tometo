@@ -27,11 +27,37 @@ function sharedBedRef(weedClass: string): string {
   return `${sharedNamespace}beds/${weedClass}`;
 }
 
-// Where another clone's commits that a bed took, and no human has reviewed, start and end; never pushed.
-export function unreviewedBedRefs(weedClass: string): { readonly from: string; readonly to: string } {
+// The taken commits of a bed: where another clone's commits it took, and no human has reviewed, start and end. Kept in
+// two local refs that a sync never pushes; a record counts only while both exist.
+export type TakenCommits = { readonly from: string; readonly to: string };
+
+function takenCommitRefs(weedClass: string): TakenCommits {
   const prefix = `${localNamespace}unreviewed/beds/${weedClass}/`;
 
   return { from: `${prefix}from`, to: `${prefix}to` };
+}
+
+export function takenCommits(top: string, weedClass: string): TakenCommits | undefined {
+  const [from, to] = objectIds(top, Object.values(takenCommitRefs(weedClass)));
+
+  return from !== undefined && to !== undefined ? { from, to } : undefined;
+}
+
+export function recordTakenCommits(top: string, weedClass: string, taken: TakenCommits): void {
+  const refs = takenCommitRefs(weedClass);
+  git(top, ['update-ref', '--stdin'], { input: `update ${refs.from} ${taken.from}\nupdate ${refs.to} ${taken.to}\n` });
+}
+
+export function dropTakenCommits(top: string, weedClass: string): void {
+  const refs = takenCommitRefs(weedClass);
+  git(top, ['update-ref', '--stdin'], { input: `delete ${refs.from}\ndelete ${refs.to}\n` });
+}
+
+/** The shell command a human runs to clear the taken commits, given the checkout's path quoted for the shell. */
+export function clearTakenCommand(quotedTop: string, weedClass: string): string {
+  const refs = takenCommitRefs(weedClass);
+
+  return `git -C ${quotedTop} update-ref -d ${refs.from} && git -C ${quotedTop} update-ref -d ${refs.to}`;
 }
 
 const unpushedBeds = `${localNamespace}unpushed/beds/`;

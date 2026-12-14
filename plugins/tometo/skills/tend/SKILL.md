@@ -182,14 +182,14 @@ It syncs first and makes the bed only while you hold the claim; exit 1 stops the
 is. On a bed that exists it merges the base in first, keeping the bed's work. When another clone tended the class
 before, the bed starts from, or merges in, the bed that clone shared.
 When its JSON has `taken`, the bed holds those taken commits: that range from the bed another clone shared, work no
-human here has reviewed yet. This clone's own commits never show there, and `bed` names the range on every run until a
-human clears it. Before the install or any check runs in the bed, read their diff (`git -C "<bed>" diff <taken>`, the
+human here has reviewed yet. This clone's own commits show there only when another clone tended on top of them, and
+`bed` names the range on every run until a human clears it. Before the install or any check runs in the bed, read their diff (`git -C "<bed>" diff <taken>`, the
 range as printed); when it changes a package manifest, a lockfile, an install or lifecycle script, CI, hook or tool
 config, or code the checks of step 4 run (a lint rule or plugin, a test file, a script), report those files and stop,
 so a human reviews them before they run on this machine. The report gives the `clear` command from the JSON, for the
 human to run once they have reviewed the range, and says to start any other work in a new session; you never run
-`clear` yourself. `bed` exits 2 when origin's bed was rewritten after it took commits no human reviewed: report that
-as any refusal. Only this step and your permission rules hold that gate.
+`clear` yourself. `bed` exits 2 when origin's bed no longer holds commits it took that no human reviewed: report
+that as any refusal. Only this step and your permission rules hold that gate.
 When its `deps` is `install`, run the command its `install` field names before anything else in the bed: the bed has
 no dependencies until you do. When it is `linked` and a later step changes the bed's dependencies (a new lint
 plugin, say), remove the link and install first, as `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` says

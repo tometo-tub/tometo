@@ -3,7 +3,8 @@
 import { existsSync, lstatSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { git, gitReason, gitSucceeds, isKnownAncestor, objectIds, optionalGit, runGit } from './store-git.ts';
-import { fetchedBedRef, unreviewedBedRefs } from './store-beds.ts';
+import { clearTakenCommand, dropTakenCommits, fetchedBedRef, recordTakenCommits, takenCommits } from './store-beds.ts';
+import type { TakenCommits } from './store-beds.ts';
 import { bedBranch, bedFolder } from './garden-names.ts';
 import { isRecord } from './log-fields.ts';
 
@@ -106,46 +107,44 @@ export type BedSummary = {
   readonly branch: string;
   readonly start: string;
   readonly created: boolean;
-  /** Another clone's commits in the bed that no human has reviewed, as `<from>..<to>`, and the command that clears them. */
-  readonly taken?: string;
-  readonly clear?: string;
-} & CommandForms &
+} & Taken &
+  CommandForms &
   ({ readonly deps: Exclude<Deps, 'install'> } | { readonly deps: 'install'; readonly install: string });
 
-type Taken = { readonly taken?: string; readonly clear?: string };
+type Taken =
+  | { readonly taken?: never; readonly clear?: never }
+  | {
+      /** Another clone's commits in the bed that no human has reviewed, as `<from>..<to>`. */
+      readonly taken: string;
+      /** The shell command a human runs once they have reviewed them. */
+      readonly clear: string;
+    };
 
 // Records, before any merge, where another clone's commits the bed takes start (where they part from this clone's own)
 // and end (the last of origin's tips it took), so a failed run, a stopped pass, or origin's bed deleted or shared back
 // by this clone loses none of them; only a human's clear forgets them. A new bed drops an old record.
 function recordTaken(top: string, { bedClass, local, hasBranch, sharedTip }: TakenInput): Taken {
-  const refs = unreviewedBedRefs(bedClass);
-  const quotedTop = posixShellQuoted(top);
-  const clear = `git -C ${quotedTop} update-ref -d ${refs.from} && git -C ${quotedTop} update-ref -d ${refs.to}`;
-
-  if (!hasBranch) {
-    gitSucceeds(top, ['update-ref', '-d', refs.from]);
-    gitSucceeds(top, ['update-ref', '-d', refs.to]);
-  }
-
-  const [from, to] = hasBranch ? objectIds(top, [refs.from, refs.to]) : [];
-  const recorded = from !== undefined && to !== undefined ? { from, to } : undefined;
+  const recorded = hasBranch ? takenCommits(top, bedClass) : (dropTakenCommits(top, bedClass), undefined);
+  const named = (taken: TakenCommits): Taken => ({
+    taken: `${taken.from}..${taken.to}`,
+    clear: clearTakenCommand(posixShellQuoted(top), bedClass),
+  });
 
   if (sharedTip === undefined || isKnownAncestor(top, sharedTip, local)) {
-    return recorded === undefined ? {} : { taken: `${recorded.from}..${recorded.to}`, clear };
+    return recorded === undefined ? {} : named(recorded);
   }
 
   if (recorded !== undefined && !isKnownAncestor(top, recorded.to, sharedTip)) {
     throw new Error(
-      `origin's bed of ${bedClass} was rewritten after bed took ${recorded.from}..${recorded.to}, which no human has ` +
-        `reviewed; review that range in the bed, then clear it with: ${clear}`,
+      `origin's bed of ${bedClass} no longer holds the commits bed took, ${recorded.from}..${recorded.to}, which no ` +
+        `human has reviewed; review that range in the bed, then clear it with: ${named(recorded).clear ?? ''}`,
     );
   }
 
-  const start = recorded?.from ?? git(top, ['merge-base', local, sharedTip]);
-  git(top, ['update-ref', refs.from, start]);
-  git(top, ['update-ref', refs.to, sharedTip]);
+  const taken = { from: recorded?.from ?? git(top, ['merge-base', local, sharedTip]), to: sharedTip };
+  recordTakenCommits(top, bedClass, taken);
 
-  return { taken: `${start}..${sharedTip}`, clear };
+  return named(taken);
 }
 
 type TakenInput = {
@@ -175,8 +174,6 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
     throw new Error(`${bed} is not the worktree of ${branch}; move it aside, then run bed again`);
   }
 
-  const taken = recordTaken(top, { bedClass, local: branchTip ?? start, hasBranch, sharedTip });
-
   if (hasBranch) {
     if (entry === undefined) {
       // Only the bed's own entry: prune would also drop the user's worktrees whose folders are out of reach. It fails
@@ -188,7 +185,11 @@ export function makeBed(top: string, bedClass: string, base: string): BedSummary
     if (gitSucceeds(bed, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])) {
       throw new Error(`a merge is in progress in ${bed}; finish or abort it, then run bed again`);
     }
+  }
 
+  const taken = recordTaken(top, { bedClass, local: branchTip ?? start, hasBranch, sharedTip });
+
+  if (hasBranch) {
     if (sharedTip !== undefined) {
       mergeInto(bed, sharedTip, `origin's ${branch}`);
     }

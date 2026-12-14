@@ -26,9 +26,8 @@
 //                                           or merge origin's bed and the base into the bed that exists; start is
 //                                           the base's commit; prints {bed, branch, start, created, run, tool,
 //                                           back, deps, taken?, clear?}: taken the range of origin's bed commits no
-//                                           human has reviewed yet, clear the command that forgets them; exits 2
-//                                           when origin's bed was rewritten after it took such commits; run and tool the forms that run a package script and a
-//                                           tool in the bed from the checkout (for this bed's package manager,
+//                                           human has reviewed yet, clear the command that forgets them; run and
+//                                           tool the forms that run a package script and a tool in the bed from the checkout (for this bed's package manager,
 //                                           with <script>, <tool> and <args> to fill in), back the call that
 //                                           returns to the checkout after a tool form that starts with cd, deps
 //                                           being none, linked (to the checkout's node_modules), installed or
@@ -36,7 +35,8 @@
 //                                           dependencies
 // Exit 0 on success, 1 when bed finds user.name or user.email unset, cannot check the claim or this clone does not hold
 // it, or when sync --census has no census of <sha> to record and the garden's census is not of <sha> or a later commit
-// (nothing is synced or seeded then), 2 on a usage error, no garden, a git error or a census it cannot use.
+// (nothing is synced or seeded then), 2 on a usage error, no garden, a git error, a census it cannot use, or a bed
+// whose origin's bed no longer holds the taken commits no human has reviewed.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';

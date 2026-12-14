@@ -64,10 +64,6 @@ test("bed names another clone's commits on every run until a human clears them, 
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
-  assert.match(
-    String(made.get('clear')),
-    /^git -C .+ update-ref -d refs\/tometo-local\/unreviewed\/beds\/any-type\/from && git -C .+ update-ref -d refs\/tometo-local\/unreviewed\/beds\/any-type\/to$/,
-  );
   clearTaken(dir);
   const reviewed = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const before = git(bed, ['rev-parse', 'HEAD']);
@@ -125,7 +121,10 @@ test('bed whose shared bed was rewritten after it took commits no human reviewed
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 2);
-  assert.match(result.stderr, new RegExp(`was rewritten after bed took ${String(made.get('taken'))}, which no human`));
+  assert.match(
+    result.stderr,
+    new RegExp(`no longer holds the commits bed took, ${String(made.get('taken'))}, which no`),
+  );
   assert.equal(git(bed, ['rev-parse', 'HEAD']), before);
 });
 
@@ -151,6 +150,42 @@ test('bed of a new bed after the shared bed landed names nothing, whatever an ol
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
 
   assert.deepEqual([made.get('taken'), again.get('taken')], [undefined, undefined]);
+});
+
+test('bed prints with the taken commits the command that clears them, its checkout quoted as for the way back', (t) => {
+  const { dir } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+
+  const { summary } = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  const checkout = String(summary.get('back')).slice('cd '.length);
+  const refs = 'refs/tometo-local/unreviewed/beds/any-type';
+  assert.equal(
+    summary.get('clear'),
+    `git -C ${checkout} update-ref -d ${refs}/from && git -C ${checkout} update-ref -d ${refs}/to`,
+  );
+});
+
+test("bed extends the taken commits to another clone's later ones while no human has cleared the first", (t) => {
+  const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const later = share({ 'src/c.ts': 'export const c = 3;\n' });
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.equal(result.summary.get('taken'), `${String(made.get('taken')).replace(/\.\..*$/, '')}..${later}`);
+});
+
+test("bed refused over a merge in progress records none of another clone's later commits", (t) => {
+  const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
+  clearTaken(dir);
+  commit(dir, { 'src/z.ts': 'export const z = 1;\n' });
+  git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['merge', '-q', '--no-commit', '--no-ff', 'main']);
+  share({ 'src/c.ts': 'export const c = 3;\n' });
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.deepEqual([result.status, git(dir, ['for-each-ref', 'refs/tometo-local/unreviewed/'])], [2, '']);
 });
 
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
