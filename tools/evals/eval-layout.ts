@@ -19,6 +19,17 @@ export function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+// An environment variable an eval script's command line needs; each script's header says what it holds.
+export function required(name: string): string {
+  const value = process.env[name];
+
+  if (value === undefined || value === '') {
+    throw new Error(`${name} is not set; see the header of the script you ran`);
+  }
+
+  return value;
+}
+
 // Each configuration's plugin folder, absolute, in the order iteration.json names them: the first is the one under
 // test, the second its baseline.
 export function readIteration(iterationDir: string): Iteration {

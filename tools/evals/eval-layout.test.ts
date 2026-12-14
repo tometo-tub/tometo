@@ -2,8 +2,26 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { test } from 'node:test';
-import { gradedRuns, isAssertion, readIteration } from './eval-layout.ts';
+import { test, type TestContext } from 'node:test';
+import { gradedRuns, isAssertion, readIteration, required } from './eval-layout.ts';
+
+// Sets an environment variable of this test's own for the length of the test.
+function withEnv(t: TestContext, name: string, value: string): void {
+  process.env[name] = value;
+  t.after(() => {
+    Reflect.deleteProperty(process.env, name);
+  });
+}
+
+test('required gives a set environment variable and refuses one that is unset or empty, naming it', (t) => {
+  withEnv(t, 'LZ_EVAL_LAYOUT_TEST_SET', 'v');
+  withEnv(t, 'LZ_EVAL_LAYOUT_TEST_EMPTY', '');
+  const refusal = (name: string): RegExp => new RegExp(`^${name} is not set; see the header of the script you ran$`);
+
+  assert.equal(required('LZ_EVAL_LAYOUT_TEST_SET'), 'v');
+  assert.throws(() => required('LZ_EVAL_LAYOUT_TEST_EMPTY'), { message: refusal('LZ_EVAL_LAYOUT_TEST_EMPTY') });
+  assert.throws(() => required('LZ_EVAL_LAYOUT_TEST_UNSET'), { message: refusal('LZ_EVAL_LAYOUT_TEST_UNSET') });
+});
 
 function iterationWith(description: unknown): string {
   const iteration = mkdtempSync(join(tmpdir(), 'eval-layout-'));

@@ -20,6 +20,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { readJson, required } from './eval-layout.ts';
 import { limitStopped, slimOutput } from './slim-output.ts';
 import {
   caseNames,
@@ -32,10 +33,6 @@ import {
 } from './trigger-cases.ts';
 import { optimize, type Recorded } from './trigger-loop.ts';
 import { queryResults } from './trigger-results.ts';
-
-function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(path, 'utf8'));
-}
 
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
@@ -60,16 +57,6 @@ export function evalSetQueries(text: string, path: string): readonly EvalQuery[]
   }
 
   return queries;
-}
-
-function required(env: string): string {
-  const value = process.env[env];
-
-  if (value === undefined || value === '') {
-    throw new Error(`${env} is not set; see the header of trigger-optimize.ts`);
-  }
-
-  return value;
 }
 
 function wholeNumber(name: string, raw: string, least: number): number {

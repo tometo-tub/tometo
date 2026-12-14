@@ -26,6 +26,7 @@ import {
   olderGardenClone,
   readIteration,
   readJson,
+  required,
   runFolder,
   type Assertion,
   type Iteration,
@@ -308,16 +309,6 @@ export function prepareRuns(
 
 // Stryker disable all: the heavy lock, the spawned sessions and the command line below start real processes, which
 // no unit test does
-function required(name: string): string {
-  const value = process.env[name];
-
-  if (value === undefined || value === '') {
-    throw new Error(`set ${name}`);
-  }
-
-  return value;
-}
-
 function heavyLock(args: readonly string[]): number {
   return spawnSync(process.execPath, [required('LZ_EVAL_HEAVY_LOCK'), ...args], { stdio: 'inherit' }).status ?? 1;
 }
