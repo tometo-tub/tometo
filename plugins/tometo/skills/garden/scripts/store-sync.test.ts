@@ -1193,6 +1193,15 @@ test("a sync whose fetch finds a fetched ref's lock left behind ends behind with
   );
 });
 
+test('an atomic push origin refused one ref of for its own reason lost no race, though the other ref reports the failed transaction', () => {
+  const porcelain = [
+    '!\trefs/tometo/log:refs/tometo/log\t[remote rejected] (atomic transaction failed)',
+    '!\trefs/tometo/census:refs/tometo/census\t[remote rejected] (pre-receive hook declined)',
+  ].join('\n');
+
+  assert.equal(lostRaceOf(porcelain), undefined);
+});
+
 test('a push origin refused for a reason that only mentions a lock lost no race; one git could not lock a ref for did', () => {
   assert.deepEqual(
     [

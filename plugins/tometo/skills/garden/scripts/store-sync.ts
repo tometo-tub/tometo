@@ -242,9 +242,12 @@ const lostRace =
   /\[rejected\]|\[remote rejected\] \(.*(?:cannot lock ref|old value|failed to update|atomic transaction failed)/;
 
 export function lostRaceOf(porcelain: string): string | undefined {
-  const lost = [...pushReport(porcelain)].find(([, { summary }]) => lostRace.test(summary));
+  const refs = [...pushReport(porcelain)];
+  // A ref origin refused for its own reason makes the other refs of an atomic push report a failed transaction too.
+  const refused = refs.some(([, { flag, summary }]) => flag === '!' && !lostRace.test(summary));
+  const lost = refs.find(([, { summary }]) => lostRace.test(summary));
 
-  return lost === undefined ? undefined : `${lost[0]}: ${lost[1].summary}`;
+  return refused || lost === undefined ? undefined : `${lost[0]}: ${lost[1].summary}`;
 }
 
 function declined(porcelain: string): boolean {
