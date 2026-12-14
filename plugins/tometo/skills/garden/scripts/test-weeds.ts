@@ -17,6 +17,15 @@ export function cli(cwd: string, args: readonly string[], env = process.env, at?
   return cliWith(cwd, args, {}, env, at ?? new Date());
 }
 
+// The place of each weed list prints for the garden in dir, sorted.
+export function wheres(dir: string): readonly string[] {
+  return cli(dir, ['list'])
+    .stdout.trimEnd()
+    .split('\n')
+    .map((line) => line.split(' ')[2] ?? '')
+    .sort();
+}
+
 // The claim tests that pass sync seams plan against the fixed now.
 export function cliWith(
   cwd: string,
