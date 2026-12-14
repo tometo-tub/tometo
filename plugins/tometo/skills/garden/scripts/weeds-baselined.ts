@@ -2,11 +2,10 @@
 // refuses a weed no --check file names, a baselined duplicate-function weed whose copies the bed all renamed or
 // removed, and a held one whose file a --check file names and still defines one of its names that another file of
 // the name's group defines too.
-import { censusIn, definedName, seedPath } from './census.ts';
+import { censusIn, definedName, linesOf, nameOnLine, seedPath } from './census.ts';
 import { bedCommit } from './log.ts';
 import type { Garden, OpenWeed } from './log.ts';
 import { catFileBatch, noLazyFetch, optionalGit } from './store-git.ts';
-import type { BatchObject } from './store-git.ts';
 import type { Clone } from './store-log.ts';
 
 export interface BaselinedTarget {
@@ -99,17 +98,11 @@ function linesAt(clone: Clone, revision: string, weeds: readonly OpenWeed[]): Re
   );
 }
 
-function linesOf(object: BatchObject): readonly string[] {
-  // Stryker disable next-line ArrayDeclaration: a file the revision does not hold defines nothing, as no line does
-  return object.kind === 'blob' ? object.text.split('\n') : [];
-}
-
 /**
  * Each weed's names, those of them its file at the bed still defines (`kept`), and those of these another file of the
- * name's census group also defines there (`shared`, still a duplicate): the census's duplicate names in its file, or
- * the one of them its line defines where the bed forked from the checkout's HEAD.
- * shortcut: a line numbered on a revision older than the fork can miss its name and fall back to every name of the
- * file; record the name when the weed is added if that proves too loose.
+ * name's census group also defines there (`shared`, still a duplicate): the name its add recorded, which that add
+ * checked against the census of its day, else the one of the census's duplicate names in its file that its line
+ * defines where the bed forked from the checkout's HEAD, else all of them.
  */
 function copies(
   clone: Clone,
@@ -131,11 +124,8 @@ function copies(
   const found = weeds.map((weed) => {
     const path = seedPath(weed.where);
     const candidates = duplicates.filter(([, paths]) => paths.includes(path)).map(([name]) => name);
-    // 0 for a weed queued by path, whose line index -1 holds nothing.
-    const line = Number(weed.where.slice(path.length + 1));
-    // Stryker disable next-line StringLiteral: a missing line defines nothing, and neither default is a definition
-    const onLine = definedName(before.get(weed.id)?.[line - 1] ?? '');
-    const names = onLine !== undefined && candidates.includes(onLine) ? [onLine] : candidates;
+    const name = weed.name ?? nameOnLine(duplicates, weed.where, before.get(weed.id));
+    const names = name === undefined ? candidates : [name];
     const defined = new Set(after.get(weed.id)?.map(definedName));
 
     return { ...weed, path, names, kept: names.filter((name) => defined.has(name)) };

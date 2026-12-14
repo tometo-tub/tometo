@@ -4,8 +4,9 @@
 //                     --note <text> [--layer <1-6>] [--census <sha>]
 //     Adds one weed per distinct --where (`./a` and `a//b` are recorded as `a` and `a/b`, so those spellings make
 //     one weed; decline records its --where the same way), all in one append, with the same class, source and
-//     note, and prints one line per weed: `added <id>`, `seen <id>` (already open), `kept <id>` (closed with --keep:
-//     a weed left on purpose is never queued again) or
+//     note (a duplicate-function weed on a line added with --census also records the census duplicate name of its
+//     file that the line defines at <sha>), and prints one line per weed: `added <id>`, `seen <id>` (already open),
+//     `kept <id>` (closed with --keep: a weed left on purpose is never queued again) or
 //     `regrown <id> after tometo/<class>@<commit> (check: <where>)` (a tend pass closed its class, so the check that
 //     was meant to hold it did not; the latest tend pass is named). The check reads
 //     `(check: <where> not on the base)` when it is not on the census commit: <sha>, the full commit id of the
@@ -134,11 +135,20 @@ import type { Io } from './cli.ts';
 import { claimedByLine, claimRefusalLine } from './weeds-claim.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
-import { configValue } from './store-git.ts';
+import { catFileBatch, configValue } from './store-git.ts';
 import { append, openClone, readLog } from './store-log.ts';
 import { baselineRefusal, checksAtBed } from './weeds-baselined.ts';
 import type { BaselineRefusal } from './weeds-baselined.ts';
-import { censusIn, offSeedList, seedLinesIn, seedLinesLeft, seedLinesOf } from './census.ts';
+import {
+  censusIn,
+  linesOf,
+  nameOnLine,
+  offSeedList,
+  seedLinesIn,
+  seedLinesLeft,
+  seedLinesOf,
+  seedPath,
+} from './census.ts';
 import type { SeedLine } from './census.ts';
 import { declineRefusal, declineUsageProblem, noSeedLine, seedLinesRead } from './weeds-decline.ts';
 import type { Decline } from './weeds-decline.ts';
@@ -479,13 +489,14 @@ function add(io: Io, flags: Flags, now: Date): number {
     return 2;
   }
 
+  const named = flags.class === 'duplicate-function' ? withDefinedNames(clone, flags.census, inputs) : inputs;
   const offBase = offBaseIn(io.cwd, clone.path, flags.census);
   // The status is worked out before the event is written, so a git failure in the bed check writes nothing.
   const { status } = append(
     clone,
     (replica) => {
       const events = eventsReportingSkipped(io, replica);
-      const outcomes = inputs.map((input) => planAdd(events, input, now));
+      const outcomes = named.map((input) => planAdd(events, input, now));
 
       return {
         drafts: outcomes.flatMap((outcome) => outcome.drafts),
@@ -497,6 +508,24 @@ function add(io: Io, flags: Flags, now: Date): number {
   writeLine(io, status);
 
   return 0;
+}
+
+/**
+ * Each input, with the census duplicate name of its file that its line defines at the --census commit, which numbers
+ * the lines of a seed or tick add. An add with no --census (the tend pass, numbering on the base) records no name.
+ */
+function withDefinedNames(clone: Clone, census: string | undefined, inputs: readonly AddInput[]): AddInput[] {
+  if (census === undefined) {
+    return [...inputs];
+  }
+
+  const duplicates = Object.entries(censusIn(clone.path, census)?.duplicates ?? {});
+
+  return catFileBatch(clone.path, inputs, (input) => `${census}:${seedPath(input.where)}`).map(([input, object]) => {
+    const name = nameOnLine(duplicates, input.where, linesOf(object));
+
+    return name === undefined ? input : { ...input, name };
+  });
 }
 
 /** The first problem `check` finds among `items`, or null. */

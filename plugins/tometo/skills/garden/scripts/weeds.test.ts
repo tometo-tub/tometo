@@ -1058,6 +1058,7 @@ function baselinedClose(t: TestContext, setup: BaselinedClose) {
   const base = commit(dir, setup.base);
   writeCensusText(dir, censusText(base, { duplicates }));
 
+  // With no --census, as the tend pass adds, so the adds record no name.
   for (const where of ['src/a.ts:1', setup.baselined]) {
     cli(dir, ['add', '--class', weedClass, '--where', where, '--source', 'census:duplicate']);
   }
@@ -1088,6 +1089,95 @@ const laterTwice = {
   'src/a.ts': 'export function later(): void {}\n',
   'src/b.ts': 'export function later(): void {}\n',
 };
+
+function addedNames(dir: string): readonly unknown[] {
+  return [...logFiles(dir).values()].filter((event) => event['op'] === 'add').map((event) => event['name']);
+}
+
+// A checkout whose src/a.ts and src/b.ts both hold `text`, with a census of that commit in which both define the
+// duplicate names later and share.
+function twoNamesCensused(t: TestContext, text: string): { readonly dir: string; readonly census: string } {
+  const dir = checkout(t);
+  const census = commit(dir, { 'src/a.ts': text, 'src/b.ts': text });
+  writeCensusText(
+    dir,
+    censusText(census, { duplicates: { later: ['src/a.ts', 'src/b.ts'], share: ['src/a.ts', 'src/b.ts'] } }),
+  );
+
+  return { dir, census };
+}
+
+// A duplicate-function add of `where`, as a seed pass makes it, naming the census its lines are numbered on.
+function addDuplicate(dir: string, where: string, census: string): void {
+  cli(dir, [
+    'add',
+    '--class',
+    'duplicate-function',
+    '--where',
+    where,
+    '--source',
+    'census:duplicate',
+    '--census',
+    census,
+  ]);
+}
+
+const laterThenShare = 'export function later(): void {}\nexport function share(): void {}\n';
+
+test('a duplicate-function weed added on a line records the census name that line defines', (t) => {
+  const { dir, census } = twoNamesCensused(t, 'export function share(): void {}\nexport function later(): void {}\n');
+
+  addDuplicate(dir, 'src/a.ts:2', census);
+
+  assert.deepEqual(addedNames(dir), ['later']);
+});
+
+test('a weed of another class added on a line that defines a census duplicate name records no name', (t) => {
+  const { dir, census } = twoNamesCensused(t, laterThenShare);
+
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type', '--census', census]);
+
+  assert.deepEqual(addedNames(dir), [undefined]);
+});
+
+test('an add with no --census records no name, as its line is numbered on the base and not on the census', (t) => {
+  const { dir } = twoNamesCensused(t, laterThenShare);
+
+  cli(dir, ['add', '--class', 'duplicate-function', '--where', 'src/a.ts:1', '--source', 'census:duplicate']);
+
+  assert.deepEqual(addedNames(dir), [undefined]);
+});
+
+test('an add reads the line at the census commit, as the census numbers lines, though HEAD moved on', (t) => {
+  const { dir, census } = twoNamesCensused(t, laterThenShare);
+  commit(dir, { 'src/a.ts': 'export function share(): void {}\nexport function later(): void {}\n' });
+
+  addDuplicate(dir, 'src/a.ts:1', census);
+
+  assert.deepEqual(addedNames(dir), ['later']);
+});
+
+test('a tended close-class holds a weed by the name it recorded, though its line moved before the bed forked', (t) => {
+  const { dir, census } = twoNamesCensused(t, laterThenShare);
+  addDuplicate(dir, 'src/a.ts:1', census);
+  commit(dir, { 'src/a.ts': `// moved\n${laterThenShare}` });
+  const by = tendedBy(dir, 'duplicate-function', {
+    'checks/baseline.json': '["src/a.ts", "src/b.ts"]\n',
+    'src/a.ts': '// moved\nexport function afterDelay(): void {}\nexport function share(): void {}\n',
+  });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'duplicate-function',
+    '--tended',
+    by,
+    '--check',
+    'checks/baseline.json',
+  ]);
+
+  assert.deepEqual([result.status, result.stderr, result.stdout], [0, '', 'closed 1; local\n']);
+});
 
 test('a tended close-class refuses a --baselined duplicate-function weed whose copy the bed renamed away', (t) => {
   const { id, by, result } = baselinedClose(t, {
@@ -1215,7 +1305,7 @@ test('a weed on the line of one of two duplicate names is refused when the bed r
   ]);
 });
 
-test('a weed on a line is refused by the name its line defines where the bed forked, though HEAD moved on', (t) => {
+test('a weed on a line whose add recorded no name is refused by the name its line defines where the bed forked, though HEAD moved on', (t) => {
   const twoNames = 'export function later(): void {}\nexport function share(): void {}\n';
   const { id, by, result } = baselinedClose(t, {
     duplicates: { later: ['src/a.ts', 'src/b.ts'], share: ['src/a.ts', 'src/b.ts'] },

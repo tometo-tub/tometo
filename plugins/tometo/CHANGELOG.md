@@ -91,8 +91,10 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     weed whose file no `--check` file names at the bed commit, a baselined duplicate-function weed whose file defines
     none of its names there, or a held one whose file a `--check` file names and still defines one of them that
     another file of its group defines too (a weed is held once the bed renamed or removed every copy it covers). A
-    copy is kept only on words the repository wrote that say the copy stays, cited by path and line; a function that
-    shares a queued name but does another job is renamed, not closed.
+    duplicate-function weed added on a line with `--census <sha>` records in its add event (`name`) the census name
+    that line defines at `<sha>`, so the close knows the name it covers after the file's lines move. A copy is kept only on
+    words the repository wrote that say the copy stays, cited by path and line; a function that shares a queued name
+    but does another job is renamed, not closed.
   - Stops: a refused command the pass needs ends it, and the pass releases its claim; a refused lookup it can do
     without is named in the report. A tool with no package script runs from the bed's root through `npx --no`, so it
     reads the bed's config and a missing tool fails instead of being downloaded. The README lists the permission

@@ -26,6 +26,7 @@ import type { Io } from './cli.ts';
 import { classPattern, escapeUnprintable, firstReason } from './log-fields.ts';
 import type { GardenEvent } from './log.ts';
 import { gitAsync, gitEnv, inRun, runGitAsync } from './store-git.ts';
+import type { BatchObject } from './store-git.ts';
 import { openClone } from './store-log.ts';
 import type { Clone } from './store-log.ts';
 import { censusRef, pendingCensusRef, readableCensus, readCensusAt, writePendingCensus } from './store-census.ts';
@@ -324,6 +325,27 @@ export function definedName(line: string): string | undefined {
   const match = definition.exec(line);
 
   return match?.[1] ?? match?.[2];
+}
+
+/** The lines of a file a batch read returned; none for a file the revision does not hold. */
+export function linesOf(object: BatchObject): readonly string[] {
+  // Stryker disable next-line ArrayDeclaration: a file the revision does not hold defines nothing, as no line does
+  return object.kind === 'blob' ? object.text.split('\n') : [];
+}
+
+/** The census duplicate name of `where`'s file that the line `where` numbers defines in `lines`, if any. */
+export function nameOnLine(
+  duplicates: readonly (readonly [string, readonly string[]])[],
+  where: string,
+  lines: readonly string[] | undefined,
+): string | undefined {
+  const path = seedPath(where);
+  // 0 for a weed queued by path, whose line index -1 holds nothing.
+  const line = Number(where.slice(path.length + 1));
+  // Stryker disable next-line StringLiteral: a missing line defines nothing, and neither default is a definition
+  const name = definedName(lines?.[line - 1] ?? '');
+
+  return duplicates.some(([duplicate, paths]) => duplicate === name && paths.includes(path)) ? name : undefined;
 }
 
 async function definitionsAt(revision: Revision, exclude: readonly string[]): Promise<readonly Definition[]> {

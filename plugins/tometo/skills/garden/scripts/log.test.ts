@@ -744,6 +744,7 @@ function openWeed(fields: Partial<OpenWeed>): OpenWeed {
     note: '',
     layer: null,
     regrownAfter: null,
+    name: null,
     ...fields,
   };
 }
@@ -952,6 +953,24 @@ test('an add event file parses back to the event that was written', () => {
   const event = storedAdd(uuid, 3, { layer: 2, note: 'cast', sawCloses: ['c1'], sawTend: 't1' });
 
   assert.deepEqual(parseEvent(eventPath(uuid), JSON.stringify(event)), event);
+});
+
+test('an add event file with the name its line defines parses back with that name', () => {
+  const event = storedAdd(uuid, 3, { class: 'duplicate-function', name: 'later' });
+
+  assert.deepEqual(parseEvent(eventPath(uuid), JSON.stringify(event)), event);
+});
+
+test('an open weed carries the name its add recorded', () => {
+  const garden = replay([storedAdd(uuid, 3, { class: 'duplicate-function', name: 'later' })], new Date(at));
+
+  assert.equal(garden.open[0]?.name, 'later');
+});
+
+test('an add event file whose name holds a line break is skipped, as a refusal prints the name', () => {
+  const event = storedAdd(uuid, 3, { class: 'duplicate-function', name: 'later\nclosed 1' });
+
+  assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'name holds a line break or control character');
 });
 
 test('an add event file whose id is not the weed id of its class, where and source is skipped, so it cannot stand in for another weed', () => {

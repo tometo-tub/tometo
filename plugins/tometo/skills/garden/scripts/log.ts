@@ -21,7 +21,7 @@ export const checkSeparator = ', ';
 
 // The event fields the scripts print. The log reader skips an event with an unprintable character in one of them, so
 // these print as read; text from anywhere else (paths, git's messages, census data) goes through escapeUnprintable.
-const printedFields: readonly string[] = ['id', 'where', 'source', 'note', 'check', 'by', 'holder'];
+const printedFields: readonly string[] = ['id', 'where', 'source', 'note', 'name', 'check', 'by', 'holder'];
 
 export function weedId(weedClass: string, where: string, source: string): string {
   return createHash('sha256').update(`${weedClass}\u0000${where}\u0000${source}`).digest('hex').slice(0, 10);
@@ -52,6 +52,8 @@ export interface AddEvent extends EventBase {
   readonly sawCloses: readonly string[];
   /** uuid of the latest (clock, uuid) tended close of this class in the writer's replica, or null. */
   readonly sawTend: string | null;
+  /** The census duplicate name a duplicate-function weed's line defined when it was added; absent otherwise. */
+  readonly name?: string;
 }
 
 interface CloseBase extends EventBase {
@@ -112,6 +114,8 @@ export interface OpenWeed {
   readonly firstAt: string;
   /** The tended close the opening add saw; null means added, not regrown. */
   readonly regrownAfter: TendedClose | null;
+  /** The name the opening add recorded, or null. */
+  readonly name: string | null;
 }
 
 export type WeedStatus =
@@ -133,6 +137,7 @@ export interface AddInput {
   readonly source: string;
   readonly note: string;
   readonly layer: number | null;
+  readonly name?: string;
 }
 
 // Each planner's outcome carries the drafts it writes, none for an outcome that writes nothing, so append writes
@@ -541,6 +546,7 @@ const addSchema = z
     layer: jsonNumber(malformedAdd).nullable(),
     sawCloses: z.array(z.string(malformedAdd), malformedAdd),
     sawTend: z.string(malformedAdd).nullable(),
+    name: z.string(malformedAdd).exactOptional(),
   })
   .refine(({ where }) => hasText(where), 'where is blank')
   .refine(({ source }) => sourcePattern.test(source), 'source is not <kind>:<ref>')
@@ -710,6 +716,7 @@ function openWeeds(ordered: readonly GardenEvent[], closes: readonly CloseEvent[
               regrownAfter:
                 closes.find((close): close is TendedClose => close.kind === 'tended' && close.uuid === event.sawTend) ??
                 null,
+              name: event.name ?? null,
             }
           : // Stryker disable next-line EqualityOperator: when the two times are equal, either one is the same string
             { ...opened, firstAt: event.at < opened.firstAt ? event.at : opened.firstAt },
