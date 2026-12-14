@@ -3,7 +3,7 @@
 // words the repository wrote down.
 import { createHash } from 'node:crypto';
 import { offSeedList, seedLinesOf } from './census-seed.ts';
-import { placeOf } from './log-fields.ts';
+import { holdsWhole, placeOf } from './log-fields.ts';
 import { noLazyFetch, optionalGit } from './store-git.ts';
 import type { Census } from './store-census.ts';
 
@@ -106,23 +106,9 @@ function unquotedReason(checkout: string, sha: string, reason: string, path: str
   const text = optionalGit(checkout, ['show', `${sha}:${path}`], noLazyFetch);
   const quote = asProse(reason);
 
-  return text !== undefined && quote.split(' ').length >= 2 && holdsWholeWords(asProse(text), quote)
+  return text !== undefined && quote.split(' ').length >= 2 && holdsWhole(asProse(text), quote, wordCharacter)
     ? null
     : `--reason must quote the words that keep this copy, as ${path} holds them at the census's commit`;
 }
 
 const wordCharacter = /[\p{L}\p{N}_]/u;
-
-function holdsWholeWords(prose: string, quote: string): boolean {
-  // Stryker disable next-line MuirProteusJsNumericLiteral: a quote found again one character on is one character repeated, and a quote of two words holds a space, so +2 finds the same matches
-  for (let at = prose.indexOf(quote); at !== -1; at = prose.indexOf(quote, at + 1)) {
-    const before = prose.charAt(at - 1);
-    const after = prose.charAt(at + quote.length);
-
-    if (!wordCharacter.test(before) && !wordCharacter.test(after)) {
-      return true;
-    }
-  }
-
-  return false;
-}

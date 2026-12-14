@@ -445,7 +445,7 @@ function add(io: Io, flags: Flags, now: Date): number {
  * Each input, with the census duplicate name of its file that its line defines at the --census commit, which numbers
  * the lines of a seed or tick add. An add with no --census (the tend pass, numbering on the base) records no name.
  */
-function withDefinedNames(clone: Clone, census: string, inputs: readonly AddInput[]): AddInput[] {
+function withDefinedNames(clone: Clone, census: string, inputs: readonly AddInput[]): readonly AddInput[] {
   const duplicates = Object.entries(censusIn(clone.path, census)?.duplicates ?? {});
 
   return namesOnLines(clone.path, census, duplicates, inputs).map(([input, name]) =>

@@ -63,41 +63,54 @@ const claimRounds = 3;
 
 /** Claims `wanted`, or the first ready class when it is null, and shares the claim; returns the exit code. */
 export function claim(io: Io, clone: Clone, wanted: string | null, now: Date, seams: SyncSeams): number {
-  const holder = holderOf(clone);
   reportSyncNotes(io, 'claim', sync(clone, { ...seams, attempts: syncTries.quick }, now));
-  let owner: ClaimEvent | undefined;
-  const rounds = wanted === null ? claimRounds : 1;
 
-  for (let round = 1; round <= rounds; round += 1) {
-    const planned = append(
-      clone,
-      (replica) => planClaim(eventsReportingSkipped(io, replica), wanted, clone.writer, holder, now),
-      now,
-    );
+  const rounds = { holder: holderOf(clone), left: wanted === null ? claimRounds : 1 };
 
-    if (planned.said !== 'claimed') {
-      io.out(claimRefusalOut(planned));
+  return claimRound(io, clone, wanted, now, seams, rounds);
+}
 
-      return 1;
-    }
+/** One try at the claim; when another clone's claim of the class won the sync, tries again while rounds are left. */
+function claimRound(
+  io: Io,
+  clone: Clone,
+  wanted: string | null,
+  now: Date,
+  seams: SyncSeams,
+  { holder, left }: { readonly holder: string; readonly left: number },
+): number {
+  const planned = append(
+    clone,
+    (replica) => planClaim(eventsReportingSkipped(io, replica), wanted, clone.writer, holder, now),
+    now,
+  );
 
-    const shared = sync(clone, { ...seams, attempts: syncTries.sharing }, now);
+  if (planned.said !== 'claimed') {
+    io.out(claimRefusalOut(planned));
 
-    if (!isShared(shared)) {
-      append(clone, (replica) => ({ drafts: releasesOfClaim(replica.events, planned.drafts[0]) }), now);
-      const pending = isShared(sync(clone, { ...seams, attempts: syncTries.quick }, now)) ? '' : '; release pending';
-      io.out(`cannot claim ${planned.class}: ${shared.state}${reasonOf(shared)}${pending}\n`);
+    return 1;
+  }
 
-      return 1;
-    }
+  const shared = sync(clone, { ...seams, attempts: syncTries.sharing }, now);
 
-    owner = replay(readLog(clone).events, now).claims.get(planned.class);
+  if (!isShared(shared)) {
+    append(clone, (replica) => ({ drafts: releasesOfClaim(replica.events, planned.drafts[0]) }), now);
+    const pending = isShared(sync(clone, { ...seams, attempts: syncTries.quick }, now)) ? '' : '; release pending';
+    io.out(`cannot claim ${planned.class}: ${shared.state}${reasonOf(shared)}${pending}\n`);
 
-    if (owner?.writer === clone.writer) {
-      io.out(`claimed ${owner.class} until ${owner.until}\n`);
+    return 1;
+  }
 
-      return 0;
-    }
+  const owner = replay(readLog(clone).events, now).claims.get(planned.class);
+
+  if (owner?.writer === clone.writer) {
+    io.out(`claimed ${owner.class} until ${owner.until}\n`);
+
+    return 0;
+  }
+
+  if (left > 1) {
+    return claimRound(io, clone, wanted, now, seams, { holder, left: left - 1 });
   }
 
   // Stryker disable next-line ConditionalExpression: a claim that synced always has an owner, its own or another's
