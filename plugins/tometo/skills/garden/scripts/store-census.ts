@@ -2,7 +2,7 @@
 // (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the garden keeps.
 import { z } from 'zod';
 import { localNamespace, sharedNamespace } from './garden-names.ts';
-import { isStampedTime, objectIdPattern, unprintablePattern } from './log-fields.ts';
+import { escapeUnprintable, isStampedTime, objectIdPattern, unprintablePattern } from './log-fields.ts';
 import { isRecord } from './log-guard.ts';
 import {
   catFileBatch,
@@ -242,4 +242,30 @@ export function localCensusOf(checkout: Located, ref: string): LocalCensus {
   );
 
   return holders === undefined || holders === '' ? { keptLocal: sha } : 'to push';
+}
+
+function localCensusNotes(localCensus: LocalCensus | undefined): readonly string[] {
+  if (localCensus === undefined || localCensus === 'to push') {
+    return [];
+  }
+
+  if (localCensus === 'unreadable') {
+    return [
+      `the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one`,
+    ];
+  }
+
+  return [
+    `the census of ${escapeUnprintable(localCensus.keptLocal)} stays local: no branch fetched from origin holds that commit`,
+  ];
+}
+
+// What a sync notes of the census: a shared census it left out, then a newer local census it could not push.
+export function censusNotes(ignored: boolean, localCensus: LocalCensus | undefined): readonly string[] {
+  return [
+    ...(ignored
+      ? [`the shared ${censusRef} on origin is not a census; it was left out, and the next census replaces it`]
+      : []),
+    ...localCensusNotes(localCensus),
+  ];
 }

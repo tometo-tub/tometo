@@ -6,7 +6,14 @@ import { eventPathPattern, parseEvent, planGiveBack, releasesOfLostClaims } from
 import { escapeUnprintable } from './log-fields.ts';
 import type { LostClaim } from './log.ts';
 import { markUnpushed, planBeds, pushBeds } from './store-beds.ts';
-import { censusRef, finishPendingCensus, leaseOnFetchedCensus, localCensusOf, settleCensus } from './store-census.ts';
+import {
+  censusNotes,
+  censusRef,
+  finishPendingCensus,
+  leaseOnFetchedCensus,
+  localCensusOf,
+  settleCensus,
+} from './store-census.ts';
 import type { CensusTips, Recorded } from './store-census.ts';
 import {
   catFileBatch,
@@ -497,21 +504,7 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     ...mergedLog,
     ...found,
     pushedEvents,
-    notes: [
-      ...(settled.ignored
-        ? [`the shared ${censusRef} on origin is not a census; it was left out, and the next census replaces it`]
-        : []),
-      ...(typeof localCensus === 'object'
-        ? [
-            `the census of ${escapeUnprintable(localCensus.keptLocal)} stays local: no branch fetched from origin holds that commit`,
-          ]
-        : []),
-      ...(localCensus === 'unreadable'
-        ? [
-            `the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one`,
-          ]
-        : []),
-    ],
+    notes: censusNotes(settled.ignored, localCensus),
   };
 
   const beds = markUnpushed(clone, planBeds(clone, leaving));
