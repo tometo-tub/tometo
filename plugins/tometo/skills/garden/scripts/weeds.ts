@@ -175,9 +175,7 @@ function classProblem(weedClass: string): string | null {
 
 /** What is wrong with an add's values; an add needs a --where. */
 export function validateAdd(input: AddValues): string | null {
-  return input.where === undefined || !hasText(input.where)
-    ? (classProblem(input.class) ?? '--where must not be empty')
-    : valuesProblem(input);
+  return input.where === undefined ? (classProblem(input.class) ?? '--where must not be empty') : valuesProblem(input);
 }
 
 /** What is wrong with the values, checking a --where only when one is given. */
@@ -186,6 +184,10 @@ function valuesProblem(input: AddValues): string | null {
 
   if (wrongClass !== null) {
     return wrongClass;
+  }
+
+  if (input.where !== undefined && !hasText(input.where)) {
+    return '--where must not be empty';
   }
 
   const unprintable = firstUnprintable({ where: input.where, source: input.source, note: input.note });
@@ -480,11 +482,7 @@ function decline(io: Io, flags: Flags, now: Date): number {
     declineUsageProblem(request) ??
     firstUnprintable({ in: flags.in, read: flags.read }) ??
     censusProblem(flags.census) ??
-    (hasText(flags.reason)
-      ? given.where === undefined
-        ? valuesProblem(given)
-        : validateAdd(given)
-      : '--reason must not be empty');
+    (hasText(flags.reason) ? valuesProblem(given) : '--reason must not be empty');
 
   if (problem !== null) {
     return refuse(io, 'decline', problem, 2);
