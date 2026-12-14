@@ -22,7 +22,9 @@ never merges; a human lands the bed. The scripts push to the repository's `origi
 queue's `refs/tometo/log` with the claim, the release and the close, and the closed bed's
 `refs/tometo/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
 output and stop. After the conversation is compacted, Read `${CLAUDE_SKILL_DIR}/SKILL.md` again before the next
-step: compaction keeps only the start of this file, and the later steps live past it.
+step: compaction keeps only the start of this file, and the later steps live past it. The copy you Read shows
+`${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` as written: put in their place the folders the commands above
+already name.
 
 Three rules hold for the whole pass:
 
@@ -178,11 +180,12 @@ and the `run`, `tool` and `back` forms the bed rules above use.
 It syncs first and makes the bed only while you hold the claim; exit 1 stops the pass, and you report its line as it
 is. On a bed that exists it merges the base in first, keeping the bed's work. When another clone tended the class
 before, the bed starts from, or merges in, the bed that clone shared.
-When `git -C "<bed>" log --oneline <base>..<start>` lists commits, they are an earlier pass's work, perhaps another
+When `git -C "<bed>" log --oneline <start>..HEAD` lists commits, they are an earlier pass's work, perhaps another
 clone's that nobody here has reviewed. Before the install or any check runs in the bed, read their diff
-(`git -C "<bed>" diff <base>...<start>`); when it changes a package manifest, a lockfile, an install or lifecycle
-script, or CI, hook or tool config beyond the class's own check, report those files and stop, so a human reviews them
-before they run on this machine.
+(`git -C "<bed>" diff <start>...HEAD`); when it changes a package manifest, a lockfile, an install or lifecycle
+script, CI, hook or tool config, or code the checks of step 4 run (a lint rule or plugin, a test file, a script),
+report those files and stop, so a human reviews them before they run on this machine. The report then also says to
+start any other work in a new session.
 When its `deps` is `install`, run the command its `install` field names before anything else in the bed: the bed has
 no dependencies until you do. When it is `linked` and a later step changes the bed's dependencies (a new lint
 plugin, say), remove the link and install first, as `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` says
