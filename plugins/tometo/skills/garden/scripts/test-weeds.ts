@@ -9,7 +9,7 @@ import { capturingIo, commit, git, now, scriptRun } from './test-repo.ts';
 import type { ScriptRun } from './test-repo.ts';
 import { censusText, planted, writeCensus, writeCensusText } from './test-garden.ts';
 import { run } from './weeds.ts';
-import type { SyncSeams } from './weeds.ts';
+import type { SyncSeams } from './weeds-report.ts';
 
 export const script = join(import.meta.dirname, 'weeds.ts');
 

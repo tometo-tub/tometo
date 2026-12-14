@@ -101,10 +101,8 @@ import {
   groupWeeds,
   planAdd,
   planDecline,
-  planClaim,
   planClose,
   planRelease,
-  releasesOfClaim,
   replay,
   weedIdPattern,
 } from './log.ts';
@@ -118,24 +116,14 @@ import {
   sourcePattern,
   unprintablePattern,
 } from './log-fields.ts';
-import type {
-  AddInput,
-  AddOutcome,
-  ClaimEvent,
-  ClaimPlan,
-  CloseOutcome,
-  CloseRequest,
-  GardenEvent,
-  Group,
-  OpenWeed,
-  TendedClose,
-} from './log.ts';
+import type { AddInput, AddOutcome, CloseOutcome, CloseRequest, Group, OpenWeed, TendedClose } from './log.ts';
 import { isMainModule, processIo, reasonOf, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
-import { claimedByLine, claimRefusalLine } from './weeds-claim.ts';
+import { claim, claimedByLine, claimRefusalLine } from './weeds-claim.ts';
+import { eventsReportingSkipped, reportShared } from './weeds-report.ts';
+import type { SyncSeams } from './weeds-report.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
-import { configValue } from './store-git.ts';
 import { append, openClone, readLog } from './store-log.ts';
 import { baselineRefusal, checksAtBed } from './weeds-baselined.ts';
 import type { BaselineRefusal } from './weeds-baselined.ts';
@@ -144,9 +132,8 @@ import { censusIn, offSeedList, seedLinesIn, seedLinesLeft, seedLinesOf } from '
 import type { SeedLine } from './census-seed.ts';
 import { declineRefusal, declineUsageProblem, noSeedLine, seedLinesRead } from './weeds-decline.ts';
 import type { Decline } from './weeds-decline.ts';
-import type { Replica, Clone } from './store-log.ts';
+import type { Clone } from './store-log.ts';
 import { isShared, sync, syncTries } from './store-sync.ts';
-import type { SyncOptions, SyncResult } from './store-sync.ts';
 
 function firstUnprintable(values: Readonly<Record<string, string | readonly string[] | undefined>>): string | null {
   const flag = Object.entries(values).find(([, value]) =>
@@ -340,86 +327,6 @@ export function addStatus(outcome: AddOutcome, offBase: (tended: TendedClose) =>
       return `regrown ${outcome.id} ${after(outcome.after, offBase(outcome.after))}`;
     }
   }
-}
-
-function eventsReportingSkipped(io: Io, replica: Replica): readonly GardenEvent[] {
-  replica.skipped.forEach(({ path, why }) => {
-    io.err(`weeds: skipped ${escapeUnprintable(path)}: ${escapeUnprintable(why)}\n`);
-  });
-
-  return replica.events;
-}
-
-function holderOf(clone: Clone): string {
-  return escapeUnprintable(configValue(clone.path, 'tometo.name') ?? `writer ${clone.writer.slice(0, 8)}`);
-}
-
-export type SyncSeams = Pick<SyncOptions, 'wait' | 'timeoutMs'>;
-
-function takenLine(owner: ClaimEvent): string {
-  return `taken ${owner.class} by ${owner.holder} until ${owner.until}\n`;
-}
-
-function claimRefusalOut(planned: Exclude<ClaimPlan, { readonly said: 'claimed' }>): string {
-  switch (planned.said) {
-    case 'taken': {
-      return takenLine(planned.claim);
-    }
-    case 'nothing open': {
-      return `nothing open for ${planned.class}\n`;
-    }
-    case 'nothing ready': {
-      return 'nothing ready to tend\n';
-    }
-  }
-}
-
-const claimRounds = 3;
-
-function claim(io: Io, clone: Clone, wanted: string | null, now: Date, seams: SyncSeams): number {
-  const holder = holderOf(clone);
-  reportSyncNotes(io, 'claim', sync(clone, { ...seams, attempts: syncTries.quick }, now));
-  let owner: ClaimEvent | undefined;
-  const rounds = wanted === null ? claimRounds : 1;
-
-  for (let round = 1; round <= rounds; round += 1) {
-    const planned = append(
-      clone,
-      (replica) => planClaim(eventsReportingSkipped(io, replica), wanted, clone.writer, holder, now),
-      now,
-    );
-
-    if (planned.said !== 'claimed') {
-      io.out(claimRefusalOut(planned));
-
-      return 1;
-    }
-
-    const shared = sync(clone, { ...seams, attempts: syncTries.sharing }, now);
-
-    if (!isShared(shared)) {
-      append(clone, (replica) => ({ drafts: releasesOfClaim(replica.events, planned.drafts[0]) }), now);
-      const pending = isShared(sync(clone, { ...seams, attempts: syncTries.quick }, now)) ? '' : '; release pending';
-      io.out(`cannot claim ${planned.class}: ${shared.state}${reasonOf(shared)}${pending}\n`);
-
-      return 1;
-    }
-
-    owner = replay(readLog(clone).events, now).claims.get(planned.class);
-
-    if (owner?.writer === clone.writer) {
-      io.out(`claimed ${owner.class} until ${owner.until}\n`);
-
-      return 0;
-    }
-  }
-
-  // Stryker disable next-line ConditionalExpression: a claim that synced always has an owner, its own or another's
-  if (owner !== undefined) {
-    io.out(takenLine(owner));
-  }
-
-  return 1;
 }
 
 function parseFlags(argv: readonly string[]) {
@@ -648,20 +555,6 @@ function declineClass(io: Io, clone: Clone, seeds: readonly SeedLine[], input: A
   writeLine(io, status);
 
   return 0;
-}
-
-function reportShared(io: Io, command: string, shared: SyncResult): void {
-  if (shared.reason !== undefined) {
-    io.err(`weeds ${command}: ${escapeUnprintable(shared.reason)}\n`);
-  }
-
-  reportSyncNotes(io, command, shared);
-}
-
-function reportSyncNotes(io: Io, command: string, result: SyncResult): void {
-  result.notes.forEach((note) => {
-    io.err(`weeds ${command}: ${note}\n`);
-  });
 }
 
 function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date, seams: SyncSeams): number {
