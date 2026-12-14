@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { bedBy } from './garden-names.ts';
 import {
   bedPattern,
+  byCodeUnit,
   classPattern,
   firstReason,
   hasText,
@@ -487,7 +488,7 @@ export function groupWeeds(weeds: readonly OpenWeed[]): readonly Group[] {
         layer: layers.length === 0 ? null : Math.min(...layers),
       };
     })
-    .sort((a, b) => b.open - a.open || b.regrown - a.regrown || a.class.localeCompare(b.class));
+    .sort((a, b) => b.open - a.open || b.regrown - a.regrown || byCodeUnit(a.class, b.class));
 }
 
 export function maxClockOf(events: readonly GardenEvent[]): number {

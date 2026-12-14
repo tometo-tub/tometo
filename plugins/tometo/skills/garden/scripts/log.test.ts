@@ -819,6 +819,15 @@ test('groups sort by open weeds, then by regrowth, then by name', () => {
   );
 });
 
+test("groups alike in open weeds and regrowth sort by name in code-unit order, whatever the machine's language", () => {
+  const groups = groupWeeds([openWeed({ class: 'ab-cast', where: 'a' }), openWeed({ class: 'aa-cast', where: 'b' })]);
+
+  assert.deepEqual(
+    groups.map((group) => group.class),
+    ['aa-cast', 'ab-cast'],
+  );
+});
+
 test('a writer may act on a class under its own live claim, and is refused one it holds no claim of or another holds', () => {
   const owner = claim('c1', 1, 'writer-b');
   const garden = replay([owner, claim('c2', 2, 'writer-a', later, 'other')], now);

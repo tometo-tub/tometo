@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { commandFailed, isMainModule, processIo } from './cli.ts';
 import bundledPatterns from './patterns.json' with { type: 'json' };
 import type { Io } from './cli.ts';
-import { classPattern, escapeUnprintable, firstReason } from './log-fields.ts';
+import { byCodeUnit, classPattern, escapeUnprintable, firstReason } from './log-fields.ts';
 import type { GardenEvent } from './log.ts';
 import { gitAsync, gitEnv, inRun, runGitAsync } from './store-git.ts';
 import type { BatchObject } from './store-git.ts';
@@ -371,7 +371,7 @@ async function findDuplicates(
     [...byName.entries()]
       .map(([name, items]) => [name, [...new Set(items.map((item) => item.path))].sort()] as const)
       .filter(([, paths]) => paths.length > 1)
-      .sort(([a], [b]) => a.localeCompare(b)),
+      .sort(([a], [b]) => byCodeUnit(a, b)),
   );
 }
 
@@ -464,7 +464,7 @@ export interface SeedLine {
 export function seedLines(census: Census): SeedLine[] {
   const files = Object.entries(census.hits).flatMap(([id, hits]) =>
     [...Map.groupBy(hits, (hit) => splitHit(hit)?.path ?? hit)]
-      .sort(([a, aHits], [b, bHits]) => bHits.length - aHits.length || a.localeCompare(b))
+      .sort(([a, aHits], [b, bHits]) => bHits.length - aHits.length || byCodeUnit(a, b))
       .slice(0, seedFilesPerPattern)
       .map(([path, items]) => ({
         line: `= [${id}] ${path} ${String(items.length)}`,
@@ -474,7 +474,7 @@ export function seedLines(census: Census): SeedLine[] {
       })),
   );
   const listed = Object.entries(census.duplicates)
-    .sort(([a, aPaths], [b, bPaths]) => bPaths.length - aPaths.length || a.localeCompare(b))
+    .sort(([a, aPaths], [b, bPaths]) => bPaths.length - aPaths.length || byCodeUnit(a, b))
     .slice(0, seedDuplicateNames)
     .map(([name, paths]) => ({
       line: `= duplicate ${name}: ${paths.join(', ')}`,

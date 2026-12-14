@@ -46,6 +46,24 @@ test('a seed line of a pattern names its class and its one file, and a duplicate
   ]);
 });
 
+test("files with as many hits are listed in code-unit order, whatever the machine's language", () => {
+  const lines = seedLines(census({ hits: { 'any-type': ['src/a.ts:1: x', 'src/B.ts:1: y'] } }));
+
+  assert.deepEqual(
+    lines.map(({ line }) => line),
+    ['= [any-type] src/B.ts 1', '= [any-type] src/a.ts 1'],
+  );
+});
+
+test("duplicate names with as many files are listed in code-unit order, whatever the machine's language", () => {
+  const lines = seedLines(census({ duplicates: { a: ['src/a.ts', 'src/b.ts'], B: ['src/a.ts', 'src/b.ts'] } }));
+
+  assert.deepEqual(
+    lines.map(({ line }) => line),
+    ['= duplicate B: src/a.ts, src/b.ts', '= duplicate a: src/a.ts, src/b.ts'],
+  );
+});
+
 test('a seed line is left until an add of its class covers each of its paths; a close covers nothing', () => {
   const seeds = seedLines(
     census({

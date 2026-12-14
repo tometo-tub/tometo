@@ -26,6 +26,11 @@ export function escapeUnprintable(text: string): string {
   return text.replace(everyUnprintable, (character) => `\\u{${character.charCodeAt(0).toString(16)}}`);
 }
 
+/** Orders text by code unit, as Array.prototype.sort does, so every clone sorts alike whatever its locale. */
+export function byCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function hasText(text: string): boolean {
   return text.trim() !== '';
 }
