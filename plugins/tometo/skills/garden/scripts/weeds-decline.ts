@@ -2,7 +2,7 @@
 // class and path, after `weeds lines` printed its class; a duplicate-function copy is declined one file at a time, on
 // words the repository wrote down.
 import { createHash } from 'node:crypto';
-import { offSeedList, seedLinesOf, seedPath } from './census.ts';
+import { offSeedList, seedLinesOf, seedPath } from './census-seed.ts';
 import { noLazyFetch, optionalGit } from './store-git.ts';
 import type { Census } from './store-census.ts';
 

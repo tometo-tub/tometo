@@ -45,7 +45,7 @@ import { git, gitSucceeds, optionalGit, refTip, runGit } from './store-git.ts';
 import { append, logRef, plantWriter, readLog, requireGarden, checkoutOf, startLog, withWriter } from './store-log.ts';
 import type { Located, Clone } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
-import { seedLinesIn, seedLinesLeft } from './census.ts';
+import { seedLinesIn, seedLinesLeft } from './census-seed.ts';
 import { makeBed } from './garden-bed.ts';
 import { bedFolder, bedsFolder } from './garden-names.ts';
 import type { BedSummary } from './garden-bed.ts';

@@ -5,6 +5,7 @@ import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
 import { diffDuplicates } from './census.ts';
+import { nameOnLine } from './census-duplicates.ts';
 import { census, censusOf, set, takeAndRecord, takeCensusInRun } from './test-census.ts';
 import { commit, now, repo, summaryOf } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
@@ -306,5 +307,26 @@ test('the CLI names a function that became duplicated since the last census, not
   assert.deepEqual(
     second.stdout.split('\n').filter((line) => line.startsWith('+ duplicate ')),
     ['+ duplicate isRecord: new src/b.ts; already src/a.ts'],
+  );
+});
+
+const laterInA = [
+  ['later', ['src/a.ts', 'src/b.ts']],
+  ['share', ['src/c.ts', 'src/d.ts']],
+] as const;
+const threeLines = ['// a', 'export function later(): void {}', 'export function share(): void {}'];
+
+test('the name on a weed line is the census duplicate name of its file that the numbered line defines', () => {
+  assert.equal(nameOnLine(laterInA, 'src/a.ts:2', threeLines), 'later');
+});
+
+test('a line that defines a duplicate name only of other files names nothing', () => {
+  assert.equal(nameOnLine(laterInA, 'src/a.ts:3', threeLines), undefined);
+});
+
+test('a weed queued by path, or one whose file is missing, names nothing on a line', () => {
+  assert.deepEqual(
+    [nameOnLine(laterInA, 'src/a.ts', threeLines), nameOnLine(laterInA, 'src/a.ts:2', undefined)],
+    [undefined, undefined],
   );
 });

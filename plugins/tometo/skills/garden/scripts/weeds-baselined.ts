@@ -2,11 +2,12 @@
 // refuses a weed no --check file names, a baselined duplicate-function weed whose copies the bed all renamed or
 // removed, and a held one whose file a --check file names and still defines one of its names that another file of
 // the name's group defines too.
-import { censusIn, definedName, linesOf, nameOnLine, seedPath } from './census.ts';
+import { definedName, namesOnLines } from './census-duplicates.ts';
+import { censusIn, seedPath } from './census-seed.ts';
 import { holdsWhole } from './log-fields.ts';
 import { bedCommit } from './log.ts';
 import type { Garden, OpenWeed } from './log.ts';
-import { catFileBatch, noLazyFetch, optionalGit } from './store-git.ts';
+import { catFileBatch, linesOf, noLazyFetch, optionalGit } from './store-git.ts';
 import type { Clone } from './store-log.ts';
 
 export interface BaselinedTarget {
@@ -78,7 +79,8 @@ export function baselineRefusal(
       );
 }
 
-function definitionsAt(
+/** The names each file defines at `revision`, as the census counts definitions; none for a file it does not hold. */
+function namesDefinedAt(
   clone: Clone,
   revision: string,
   paths: readonly string[],
@@ -87,15 +89,6 @@ function definitionsAt(
     catFileBatch(clone.path, paths, (path) => `${revision}:${path}`).map(([path, object]) => [
       path,
       new Set(linesOf(object).map(definedName)),
-    ]),
-  );
-}
-
-function linesAt(clone: Clone, revision: string, weeds: readonly OpenWeed[]): ReadonlyMap<string, readonly string[]> {
-  return new Map(
-    catFileBatch(clone.path, weeds, (weed) => `${revision}:${seedPath(weed.where)}`).map(([weed, object]) => [
-      weed.id,
-      linesOf(object),
     ]),
   );
 }
@@ -120,23 +113,23 @@ function copies(
   // Stryker disable next-line StringLiteral: a bed forks from the checkout's history, so merge-base fails only in a broken clone, where HEAD and the index an empty revision reads serve alike
   const fork = mergeBase ?? 'HEAD';
   const duplicates = Object.entries(censusIn(clone.path, undefined)?.duplicates ?? {});
-  const before = linesAt(clone, fork, weeds);
-  const after = linesAt(clone, tip, weeds);
+  const atFork = new Map(namesOnLines(clone.path, fork, duplicates, weeds).map(([weed, name]) => [weed.id, name]));
+  const own = namesDefinedAt(clone, tip, [...new Set(weeds.map((weed) => seedPath(weed.where)))]);
 
   const found = weeds.map((weed) => {
     const path = seedPath(weed.where);
     const candidates = duplicates.filter(([, paths]) => paths.includes(path)).map(([name]) => name);
-    const name = weed.name ?? nameOnLine(duplicates, weed.where, before.get(weed.id));
+    const name = weed.name ?? atFork.get(weed.id);
     const names = name === undefined ? candidates : [name];
-    const defined = new Set(after.get(weed.id)?.map(definedName));
+    const defined = own.get(path);
 
-    return { ...weed, path, names, kept: names.filter((name) => defined.has(name)) };
+    return { ...weed, path, names, kept: names.filter((name) => defined?.has(name) === true) };
   });
   const others = ({ path, kept }: (typeof found)[number]): readonly (readonly [string, string])[] =>
     duplicates
       .filter(([name]) => kept.includes(name))
       .flatMap(([name, paths]) => paths.filter((other) => other !== path).map((other) => [name, other] as const));
-  const atTip = definitionsAt(clone, tip, [...new Set(found.flatMap(others).map(([, other]) => other))]);
+  const atTip = namesDefinedAt(clone, tip, [...new Set(found.flatMap(others).map(([, other]) => other))]);
 
   return found.map((weed) => ({
     ...weed,

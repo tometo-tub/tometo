@@ -23,13 +23,13 @@ import { z } from 'zod';
 import { commandFailed, isMainModule, processIo } from './cli.ts';
 import bundledPatterns from './patterns.json' with { type: 'json' };
 import type { Io } from './cli.ts';
+import { definedName, definitionPrefilter } from './census-duplicates.ts';
+import { seedList, splitHit } from './census-seed.ts';
 import { byCodeUnit, classPattern, escapeUnprintable, firstReason } from './log-fields.ts';
-import type { GardenEvent } from './log.ts';
 import { gitAsync, gitEnv, inRun, runGitAsync } from './store-git.ts';
-import type { BatchObject } from './store-git.ts';
 import { openClone } from './store-log.ts';
 import type { Clone } from './store-log.ts';
-import { censusRef, pendingCensusRef, readableCensus, readCensusAt, writePendingCensus } from './store-census.ts';
+import { censusRef, readCensusAt, writePendingCensus } from './store-census.ts';
 import type { Census, StoredCensus } from './store-census.ts';
 
 // An env in this file is the store's git environment for the run (gitEnv), which drops what would point git at another
@@ -191,13 +191,6 @@ export function parseGrep(stdout: string, sha: string): readonly string[] {
     });
 }
 
-function splitHit(hit: string): { readonly path: string; readonly text: string } | null {
-  const match = /(.*?):\d+: (.*)/s.exec(hit);
-
-  // Stryker disable next-line StringLiteral: a match fills both groups, so no default applies
-  return match === null ? null : { path: match[1] ?? '', text: match[2] ?? '' };
-}
-
 function hitKey(hit: string): string {
   const parts = splitHit(hit);
 
@@ -304,48 +297,11 @@ export async function censusAt(
   };
 }
 
-// A const holding a parenthesised expression (`const x = (a + b)`) also counts; a parser would not.
-const definition =
-  /^\u{FEFF}?(?:export\s+)?(?:(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\(|function[\s(]|[A-Za-z_$][\w$]*\s*=>))/u;
-// git grep takes POSIX extended regex, which has no \s or (?:), so it prefilters and `definition` names the match.
-// The prefilter alone keeps the definitions at the start of a line, the module's own: a hit's text is trimmed.
-const definitionPrefilter =
-  // Stryker disable next-line StringLiteral: past its start, the prefilter only narrows what git returns, and the definition regex decides every match; they differ only on non-ASCII whitespace such as a no-break space, which no rule depends on
-  '^(\u{FEFF})?(export[[:space:]]+)?((async[[:space:]]+)?function[[:space:]]+[A-Za-z_$]|const[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*(:[^=]+)?=)';
-
 const dotDirectories = '**/.*/**';
 
 interface Definition {
   readonly name: string;
   readonly path: string;
-}
-
-/** The function a source line defines at the start of the line, as the census counts definitions; none otherwise. */
-export function definedName(line: string): string | undefined {
-  const match = definition.exec(line);
-
-  return match?.[1] ?? match?.[2];
-}
-
-/** The lines of a file a batch read returned; none for a file the revision does not hold. */
-export function linesOf(object: BatchObject): readonly string[] {
-  // Stryker disable next-line ArrayDeclaration: a file the revision does not hold defines nothing, as no line does
-  return object.kind === 'blob' ? object.text.split('\n') : [];
-}
-
-/** The census duplicate name of `where`'s file that the line `where` numbers defines in `lines`, if any. */
-export function nameOnLine(
-  duplicates: readonly (readonly [string, readonly string[]])[],
-  where: string,
-  lines: readonly string[] | undefined,
-): string | undefined {
-  const path = seedPath(where);
-  // 0 for a weed queued by path, whose line index -1 holds nothing.
-  const line = Number(where.slice(path.length + 1));
-  // Stryker disable next-line StringLiteral: a missing line defines nothing, and neither default is a definition
-  const name = definedName(lines?.[line - 1] ?? '');
-
-  return duplicates.some(([duplicate, paths]) => duplicate === name && paths.includes(path)) ? name : undefined;
 }
 
 async function definitionsAt(revision: Revision, exclude: readonly string[]): Promise<readonly Definition[]> {
@@ -445,105 +401,6 @@ export function diffCensus(before: Census | null, after: Census): readonly Patte
       added: previous === undefined ? [] : added,
     };
   });
-}
-
-const seedFilesPerPattern = 20;
-const seedDuplicateNames = 30;
-
-/**
- * A line of the seed list: the weeds of `class` it asks a seed pass to queue or decline, in `paths`, with the census's
- * `hits` there in the census's order (none for a duplicate line).
- */
-export interface SeedLine {
-  readonly line: string;
-  readonly class: string;
-  readonly paths: readonly string[];
-  readonly hits: readonly string[];
-}
-
-export function seedLines(census: Census): SeedLine[] {
-  const files = Object.entries(census.hits).flatMap(([id, hits]) =>
-    [...Map.groupBy(hits, (hit) => splitHit(hit)?.path ?? hit)]
-      .sort(([a, aHits], [b, bHits]) => bHits.length - aHits.length || byCodeUnit(a, b))
-      .slice(0, seedFilesPerPattern)
-      .map(([path, items]) => ({
-        line: `= [${id}] ${path} ${String(items.length)}`,
-        class: id,
-        paths: [path],
-        hits: items,
-      })),
-  );
-  const listed = Object.entries(census.duplicates)
-    .sort(([a, aPaths], [b, bPaths]) => bPaths.length - aPaths.length || byCodeUnit(a, b))
-    .slice(0, seedDuplicateNames)
-    .map(([name, paths]) => ({
-      line: `= duplicate ${name}: ${paths.join(', ')}`,
-      class: 'duplicate-function',
-      paths,
-      hits: [],
-    }));
-
-  return [...files, ...listed];
-}
-
-/** The census taken of `sha` and not yet recorded, else the garden's census. */
-export function censusIn(repository: string, sha: string | undefined): Census | undefined {
-  return (
-    (sha === undefined ? undefined : readableCensus(repository, pendingCensusRef(sha))) ??
-    readableCensus(repository, censusRef)
-  );
-}
-
-/** The seed list of the census taken of `sha` and not yet recorded, else of the garden's census; none without one. */
-export function seedLinesIn(repository: string, sha: string | undefined): readonly SeedLine[] {
-  const census = censusIn(repository, sha);
-
-  return census === undefined ? [] : seedLines(census);
-}
-
-/** The seed lines of `weedClass` in `census`; none without a census. */
-export function seedLinesOf(census: Census | undefined, weedClass: string): readonly SeedLine[] {
-  return census === undefined ? [] : seedLines(census).filter((seed) => seed.class === weedClass);
-}
-
-/** The path of a weed's `--where`, its `:<line>` dropped: the form a seed line names files in. */
-export function seedPath(where: string): string {
-  return where.replace(/:\d+$/, '');
-}
-
-/** Whether a weed of `weedClass` at `where` (a path, with or without `:<line>`) is one the seed line asks about. */
-export function onSeedLine(seed: SeedLine, weedClass: string, where: string): boolean {
-  return seed.class === weedClass && seed.paths.includes(seedPath(where));
-}
-
-/** Why a weed of `weedClass` at `where` cannot take --source census:seed, or null when a line of `seeds` names it. */
-export function offSeedList(seeds: readonly SeedLine[], weedClass: string, where: string): string | null {
-  return seeds.some((seed) => onSeedLine(seed, weedClass, where))
-    ? null
-    : `no line of the seed list is ${weedClass} in ${seedPath(where)}; census:seed is for those lines alone`;
-}
-
-/** The seed lines some path of which no add of the line's class covers: not yet queued or declined in full. */
-export function seedLinesLeft(seeds: readonly SeedLine[], events: readonly GardenEvent[]): readonly SeedLine[] {
-  const adds = events.filter((event) => event.op === 'add');
-
-  return seeds.filter(
-    (seed) => !seed.paths.every((path) => adds.some((add) => add.class === seed.class && seedPath(add.where) === path)),
-  );
-}
-
-function seedList(census: Census): string[] {
-  const lines = seedLines(census);
-  const rest = Object.keys(census.duplicates).length - seedDuplicateNames;
-  const counted = Object.entries(census.counts)
-    .filter(([, count]) => count > 0)
-    .map(([id, count]) => `${id} ${String(count)}`);
-
-  return [
-    ...lines.map((seed) => seed.line),
-    ...(rest > 0 ? [`${String(rest)} more duplicate names not listed`] : []),
-    `census: ${counted.length === 0 ? 'none' : counted.join(', ')}`,
-  ];
 }
 
 function formatDelta(deltas: readonly PatternDelta[]): readonly string[] {

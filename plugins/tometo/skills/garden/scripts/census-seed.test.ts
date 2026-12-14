@@ -1,7 +1,15 @@
 // The seed list as data: its lines, the census they come from, and which weeds a line asks about.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offSeedList, onSeedLine, seedLines, seedLinesIn, seedLinesLeft, seedLinesOf, seedPath } from './census.ts';
+import {
+  offSeedList,
+  onSeedLine,
+  seedLines,
+  seedLinesIn,
+  seedLinesLeft,
+  seedLinesOf,
+  seedPath,
+} from './census-seed.ts';
 import { planAdd, stamp } from './log.ts';
 import type { AddInput } from './log.ts';
 import { now } from './test-repo.ts';

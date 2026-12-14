@@ -135,21 +135,13 @@ import type { Io } from './cli.ts';
 import { claimedByLine, claimRefusalLine } from './weeds-claim.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
-import { catFileBatch, configValue } from './store-git.ts';
+import { configValue } from './store-git.ts';
 import { append, openClone, readLog } from './store-log.ts';
 import { baselineRefusal, checksAtBed } from './weeds-baselined.ts';
 import type { BaselineRefusal } from './weeds-baselined.ts';
-import {
-  censusIn,
-  linesOf,
-  nameOnLine,
-  offSeedList,
-  seedLinesIn,
-  seedLinesLeft,
-  seedLinesOf,
-  seedPath,
-} from './census.ts';
-import type { SeedLine } from './census.ts';
+import { namesOnLines } from './census-duplicates.ts';
+import { censusIn, offSeedList, seedLinesIn, seedLinesLeft, seedLinesOf } from './census-seed.ts';
+import type { SeedLine } from './census-seed.ts';
 import { declineRefusal, declineUsageProblem, noSeedLine, seedLinesRead } from './weeds-decline.ts';
 import type { Decline } from './weeds-decline.ts';
 import type { Replica, Clone } from './store-log.ts';
@@ -536,11 +528,9 @@ function add(io: Io, flags: Flags, now: Date): number {
 function withDefinedNames(clone: Clone, census: string, inputs: readonly AddInput[]): AddInput[] {
   const duplicates = Object.entries(censusIn(clone.path, census)?.duplicates ?? {});
 
-  return catFileBatch(clone.path, inputs, (input) => `${census}:${seedPath(input.where)}`).map(([input, object]) => {
-    const name = nameOnLine(duplicates, input.where, linesOf(object));
-
-    return name === undefined ? input : { ...input, name };
-  });
+  return namesOnLines(clone.path, census, duplicates, inputs).map(([input, name]) =>
+    name === undefined ? input : { ...input, name },
+  );
 }
 
 /** The first problem `check` finds among `items`, or null. */
