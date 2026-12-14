@@ -174,9 +174,9 @@ function notRepositoryRelative(path: string): boolean {
   );
 }
 
-/** The paths in their plain form (`./a` and `a//b` as `a` and `a/b`), each once, in the order given. */
+/** The paths in their plain form (`./a`, `a//b` and `a\b` as `a`, `a/b` and `a/b`), each once, in the order given. */
 function plainPaths(paths: readonly string[]): readonly string[] {
-  return [...new Set(paths.map((path) => posix.normalize(path)))];
+  return [...new Set(paths.map((path) => posix.normalize(path.replaceAll('\\', '/'))))];
 }
 
 export function validateAdd(input: AddInput): string | null {

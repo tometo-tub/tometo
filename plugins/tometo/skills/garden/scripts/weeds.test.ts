@@ -305,6 +305,18 @@ test('add takes a --where spelled two ways as the one weed, in its plain form, o
   );
 });
 
+test('add takes a --where written with backslashes as the same place written with slashes', (t) => {
+  const dir = planted(t);
+  writeCensusText(dir, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
+
+  const added = cli(dir, ['add', '--class', 'any-type', '--where', 'src\\a.ts:1', '--source', 'census:seed']);
+
+  assert.deepEqual(
+    [added.status, added.stdout, logFiles(dir).size],
+    [0, `added ${weedId('any-type', 'src/a.ts:1', 'census:seed')}\n`, 1],
+  );
+});
+
 test('add refuses a --where through a parent folder as given, though its plain form would stay inside', (t) => {
   const dir = planted(t);
   writeCensusText(dir, censusText('a'.repeat(40), { hits: { 'any-type': ['src/a.ts:1: const a: any = 1;'] } }));
