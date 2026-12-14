@@ -179,6 +179,14 @@ function plainPaths(paths: readonly string[]): readonly string[] {
   return [...new Set(paths.map((path) => posix.normalize(path.replaceAll('\\', '/'))))];
 }
 
+// A note is one sentence; text copied in from what a run read would leave for origin with it. The longest of 21,798
+// notes and reasons the eval runs wrote was 437 characters.
+const noteLimit = 600;
+// The shapes of the keys and tokens most often pasted by mistake: GitHub, AWS, OpenAI-style, Slack, a JWT and a PEM
+// private key. A commit id or other plain hex is no key.
+const credentialShaped =
+  /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abprs]-[\w-]+|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*)|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+
 export function validateAdd(input: AddInput): string | null {
   if (!classPattern.test(input.class)) {
     return '--class must be kebab-case';
@@ -192,6 +200,14 @@ export function validateAdd(input: AddInput): string | null {
 
   if (unprintable !== null) {
     return unprintable;
+  }
+
+  if (input.note.length > noteLimit) {
+    return `--note must be one sentence of at most ${String(noteLimit)} characters: the queue is shared with the repository`;
+  }
+
+  if (credentialShaped.test(input.note)) {
+    return '--note holds what looks like a key or token; the queue is shared with the repository, so name it in words';
   }
 
   if (notRepositoryRelative(input.where)) {

@@ -122,6 +122,36 @@ test('validation refuses a place, source or note holding a control character, wh
   );
 });
 
+test('validation refuses a note past 600 characters, which the shared queue would publish, and takes one of 600', () => {
+  assert.deepEqual(
+    [validateAdd(input({ note: 'a'.repeat(601) })), validateAdd(input({ note: 'a'.repeat(600) }))],
+    ['--note must be one sentence of at most 600 characters: the queue is shared with the repository', null],
+  );
+});
+
+test('validation refuses a note holding a key or token of a known shape, and takes one that names a commit id', () => {
+  const refusal =
+    '--note holds what looks like a key or token; the queue is shared with the repository, so name it in words';
+  // Built from parts, so no secret scanner reads this file as holding a key.
+  const shapes = [
+    ['gh', 'p_', 'A1b2'.repeat(9)],
+    ['github', '_pat_', 'A1b2'.repeat(6)],
+    ['AK', 'IA', 'ABCD2345'.repeat(2)],
+    ['sk', '-', 'a1B2'.repeat(6)],
+    ['xo', 'xb', '-123-456-abc'],
+    ['ey', 'JhbGciOiJIUzI1NiJ9.ey', 'JzdWIiOiIxIn0.abc'],
+    ['-----BEGIN ', 'OPENSSH', ' PRIVATE KEY-----'],
+  ].map((parts) => parts.join(''));
+
+  assert.deepEqual(
+    [
+      ...shapes.map((shape) => validateAdd(input({ note: `the config holds ${shape} in clear` }))),
+      validateAdd(input({ note: `copied in commit ${'a'.repeat(40)} from the old retry wrapper` })),
+    ],
+    [...shapes.map(() => refusal), null],
+  );
+});
+
 test('validation also refuses line and paragraph separators and bidirectional controls', () => {
   assert.deepEqual(
     [0x2028, 0x2029, 0x202e].map((codePoint) =>

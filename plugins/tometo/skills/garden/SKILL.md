@@ -146,7 +146,9 @@ node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" add --class <class> --where <path[:l
 - `--note`: the root cause in one sentence (what the agent was trying to do and which shortcut it took), not the
   symptom. Plain words only: no backtick, `$` or double quote inside the note, which the shell would run or end, and
   Claude Code refuses such a command, which ends the tick. A weed about one of those characters names it in words
-  (a backtick used as an apostrophe), never types it.
+  (a backtick used as an apostrophe), never types it. Write it in your own words and copy nothing from what you read
+  but a path and line: the queue is shared with `origin`, so `weeds.ts` refuses a note past 600 characters or one
+  that holds a key or token.
 - `--layer`: the strongest layer that could stop it growing back, from the catalogue's layer list, when the evidence
   shows it.
 - `--census`: the census's `sha` from step 2, in full.
