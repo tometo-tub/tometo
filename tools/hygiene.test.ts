@@ -301,6 +301,32 @@ test('no file under a node_modules folder is committed, the plugin folder includ
   assert.deepEqual(gitPaths(['--', ':(glob)**/node_modules/**']), []);
 });
 
+// In Claude Code the key also makes the Skill tool refuse the skill and keeps autonomous sessions from running it.
+function disablesModelInvocation(skill: string): boolean {
+  return /^disable-model-invocation:\s*true\b/m.test(/^---\r?\n([\s\S]*?)\r?\n---/.exec(skill)?.[1] ?? '');
+}
+
+test('the skill scan finds disable-model-invocation: true in the frontmatter, not in the body', () => {
+  assert.deepEqual(
+    [
+      '---\nname: a\ndisable-model-invocation: true\n---\nBody.\n',
+      '---\nname: a\n---\ndisable-model-invocation: true\n',
+      '---\nname: a\ndisable-model-invocation: false\n---\n',
+    ].map(disablesModelInvocation),
+    [true, false, false],
+  );
+});
+
+test('no skill sets disable-model-invocation: true', () => {
+  const skills = textFiles('plugins/tometo/').filter(({ path }) => path.endsWith('/SKILL.md'));
+
+  assert.notDeepEqual(skills, []);
+  assert.deepEqual(
+    skills.filter(({ text }) => disablesModelInvocation(text)).map(({ path }) => path),
+    [],
+  );
+});
+
 test("CI runs only the plugin's tests on the plugin's floor", () => {
   const engine = /"node":\s*">=([\d.]+)/.exec(readFileSync(join(root, 'plugins/tometo/package.json'), 'utf8'))?.[1];
   const narrowed = /- node: '([\d.]+)'\s+run: npm exec -- nx test tometo$/m.exec(
