@@ -140,11 +140,10 @@ function copies(
 
     return { ...weed, path, names, kept: names.filter((name) => defined.has(name)) };
   });
-  const group = new Map(duplicates);
   const others = ({ path, kept }: (typeof found)[number]): readonly (readonly [string, string])[] =>
-    kept.flatMap((name) =>
-      (group.get(name) ?? []).filter((other) => other !== path).map((other) => [name, other] as const),
-    );
+    duplicates
+      .filter(([name]) => kept.includes(name))
+      .flatMap(([name, paths]) => paths.filter((other) => other !== path).map((other) => [name, other] as const));
   const atTip = definitionsAt(clone, tip, [...new Set(found.flatMap(others).map(([, other]) => other))]);
 
   return found.map((weed) => ({
