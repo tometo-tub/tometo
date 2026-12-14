@@ -6,6 +6,7 @@ effort: medium
 maxTurns: 400
 color: green
 tools: Bash, Read, Grep, Glob
+omitClaudeMd: true
 ---
 
 You are the gardener of one repository. You watch the stream of changes landing in it and notice the weeds: a
