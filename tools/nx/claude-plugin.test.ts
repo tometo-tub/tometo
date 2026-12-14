@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { type TestContext, test } from 'node:test';
@@ -269,6 +269,28 @@ test("a plugin's lockfile target checks its package.json against its lockfile, c
       ],
       outputs: [],
     },
+  );
+});
+
+// A cache input that names a moved or renamed file keys the cache on nothing, without an error.
+test('every file a target of this workspace names as an input exists', async () => {
+  const root = join(import.meta.dirname, '../..');
+  const manifest = 'plugins/tometo/.claude-plugin/plugin.json';
+  const project = Object.entries((await inferred(root, manifest))?.projects ?? {});
+  const named = project.flatMap(([projectRoot, { targets = {} }]) =>
+    Object.values(targets).flatMap(({ inputs = [] }) =>
+      inputs.flatMap((input) =>
+        typeof input === 'string' && input.startsWith('{')
+          ? [input.replace('{workspaceRoot}', '.').replace('{projectRoot}', projectRoot)]
+          : [],
+      ),
+    ),
+  );
+
+  assert.notDeepEqual(named, []);
+  assert.deepEqual(
+    named.filter((path) => !existsSync(join(root, path))),
+    [],
   );
 });
 

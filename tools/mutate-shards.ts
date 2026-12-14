@@ -58,6 +58,8 @@ function reached(sources: ReadonlyMap<string, string>, roots: readonly string[])
 export const shared: ReadonlySet<string> = new Set([
   'package-lock.json',
   'plugins/tometo/package-lock.json',
+  // Its type and imports fields decide how every script loads.
+  'plugins/tometo/package.json',
   'stryker.base.mjs',
   ...strykerConfigs,
   'tools/mutation-groups.ts',
@@ -68,20 +70,23 @@ export const shared: ReadonlySet<string> = new Set([
   'tools/mutate-shards.ts',
 ]);
 
+interface Plan {
+  readonly wanted: boolean;
+  readonly inputs: string;
+}
+
 export function planShards(sources: ReadonlyMap<string, string>, changed: readonly string[] | 'all'): Shard[] {
   const paths = [...sources.keys()];
-  const plans = new Map<string, { readonly wanted: boolean; readonly inputs: string }>();
-  const plan = (
-    project: Shard['project'],
-    mutate: string,
-    kind: Kind,
-  ): { readonly wanted: boolean; readonly inputs: string } => {
-    const roots = paths.filter((path) => {
-      const group = groupOf(path);
-      const inGroup = group?.kind === kind && group.project === project && group.mutate === mutate;
+  const files = [...sources].flatMap(([path, text]) => {
+    const group = groupOf(path);
 
-      return inGroup || (kind === 'code' && runsSpec(project, mutate, path));
-    });
+    return group === undefined ? [] : [{ path, text, ...group }];
+  });
+  type File = (typeof files)[number];
+  const keyOf = ({ project, mutate, kind }: File): string => `${project}/${mutate}/${kind}`;
+  const plan = ({ project, mutate, kind }: File, members: readonly File[]): Plan => {
+    const specs = kind === 'code' ? paths.filter((path) => runsSpec(project, mutate, path)) : [];
+    const roots = [...members.map(({ path }) => path), ...specs];
     const reach = reached(sources, roots);
     // Stryker's incremental mode compares the group's own scripts and specs itself; everything else they reach, and
     // the shared files, go into the cache key, so a cached report is reused only while those files are unchanged.
@@ -98,18 +103,17 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
     };
   };
 
-  return [...sources].flatMap(([path, text]) => {
-    const group = groupOf(path);
+  const plans = new Map(
+    [...Map.groupBy(files, keyOf).values()].flatMap((members) => {
+      const [first] = members;
 
-    if (group === undefined) {
-      return [];
-    }
+      return first === undefined ? [] : [[keyOf(first), plan(first, members)] as const];
+    }),
+  );
 
-    const { project, mutate, kind } = group;
-    const key = `${project}/${mutate}/${kind}`;
-    const { wanted, inputs } = plans.get(key) ?? plan(project, mutate, kind);
-
-    plans.set(key, { wanted, inputs });
+  return files.flatMap((member) => {
+    const { path, text, project, mutate, kind } = member;
+    const { wanted = false, inputs = '' } = plans.get(keyOf(member)) ?? {};
 
     if (!wanted) {
       return [];

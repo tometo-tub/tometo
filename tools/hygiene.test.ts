@@ -285,13 +285,12 @@ test('the plugin ships the same license as the repository', () => {
   assert.equal(readFileSync(join(root, 'plugins/tometo/LICENSE'), 'utf8'), readFileSync(join(root, 'LICENSE'), 'utf8'));
 });
 
+// The plugin's environment variables start with TOMETO_, or _TOMETO_INTERNAL_ when internal, not the old LZ_ prefix.
 const variableName = /(?<!\w)_?LZ_[A-Z0-9_]+/g;
 
-test("the plugin's environment variables start with TOMETO_ when public and _TOMETO_INTERNAL_ when internal", () => {
+test('no plugin file names an environment variable with the old LZ_ prefix', () => {
   const misnamed = textFiles('plugins/tometo/').flatMap(({ path, text }) =>
-    (text.match(variableName) ?? [])
-      .filter((name) => !/^(?:TOMETO_|_TOMETO_INTERNAL_)/.test(name))
-      .map((name) => `${path}: ${name}`),
+    (text.match(variableName) ?? []).map((name) => `${path}: ${name}`),
   );
 
   assert.deepEqual(misnamed, []);
