@@ -45,3 +45,7 @@ test('a part with a part character right before or right after it is not held wh
     [false, false, false, false],
   );
 });
+
+test('a part held whole is found one character after a match of it that is not', () => {
+  assert.equal(holdsWhole('a~~', '~', /a/), true);
+});
