@@ -273,6 +273,13 @@ test('a text that names a temp folder shared by every user, as /tmp is, holds no
   assert.equal(holdsMachinePath('writes a fixed /tmp/cache file'), false);
 });
 
+test('a text that names a temp folder made inside /tmp holds a path on this machine, as only /tmp itself is shared', (t) => {
+  tempAt(t, '/tmp/run-1');
+  const holdsMachinePath = machinePathTestOf(t);
+
+  assert.equal(holdsMachinePath('writes /tmp/run-1/cache.json'), true);
+});
+
 test("a text that names a per-user temp folder, as macOS's /var/folders one is, holds a path on this machine", (t) => {
   tempAt(t, '/var/folders/k5/r4xq9z0d1n7b2c3/T');
   const holdsMachinePath = machinePathTestOf(t);
