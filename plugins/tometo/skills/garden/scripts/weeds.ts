@@ -598,7 +598,9 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
   }
 
   const clone = openClone(io.cwd);
+  // Stryker disable ArrayDeclaration: only a tended close reads the check texts, so the other kinds' list is never read
   const checks = request.kind === 'tended' ? checksAtBed(clone, request.by, request.check) : [];
+  // Stryker restore ArrayDeclaration
 
   if (typeof checks === 'string') {
     return refuse(io, command, `--check ${checks} is no file at ${request.by}`, 2);
