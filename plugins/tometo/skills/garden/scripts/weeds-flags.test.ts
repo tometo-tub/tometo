@@ -69,6 +69,15 @@ test('validation refuses a note holding a key or token of a known shape, and tak
   );
 });
 
+test('validation takes a note naming a key prefix with too little after it to be a key', () => {
+  const notes = ['ghp_a1', 'github_pat_a1', 'AKIA1234', 'sk-learn'].map((word) => `the docs mention ${word} here`);
+
+  assert.deepEqual(
+    notes.map((note) => validateAdd(addInput({ note }))),
+    notes.map(() => null),
+  );
+});
+
 test('validation also refuses line and paragraph separators and bidirectional controls', () => {
   assert.deepEqual(
     [0x2028, 0x2029, 0x202e].map((codePoint) =>
