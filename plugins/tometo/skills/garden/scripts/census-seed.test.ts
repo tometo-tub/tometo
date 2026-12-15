@@ -1,7 +1,15 @@
 // The seed list as data: its lines, the census they come from, and which weeds a line asks about.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offSeedList, onSeedLine, seedLines, seedLinesIn, seedLinesLeft, seedLinesOf } from './census-seed.ts';
+import {
+  offSeedList,
+  onSeedLine,
+  seedLines,
+  seedLinesIn,
+  seedLinesLeft,
+  seedLinesOf,
+  splitHit,
+} from './census-seed.ts';
 import { planAdd, stamp } from './log.ts';
 import type { AddInput } from './log.ts';
 import { now } from './test-repo.ts';
@@ -20,6 +28,10 @@ function census(fields: Partial<Census>): Census {
     ...fields,
   };
 }
+
+test('a census hit splits into its path and its whole text, which may hold colons of its own', () => {
+  assert.deepEqual(splitHit('src/a.ts:12: const a: any = 1;'), { path: 'src/a.ts', text: 'const a: any = 1;' });
+});
 
 test('a seed line of a pattern names its class and its one file, and a duplicate line every file of the name', () => {
   const lines = seedLines(
