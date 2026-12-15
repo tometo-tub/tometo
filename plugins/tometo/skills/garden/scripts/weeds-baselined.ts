@@ -35,7 +35,8 @@ const pathLead = /^(?:\/|(?:\.\.?\/)*$)/;
 /** Whether text names path whole: as a path token, or its end after a lead pathLead allows. */
 function namesPath(text: string, path: string): boolean {
   for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
-    const lead = /[\w./-]*$/.exec(text.slice(0, at))?.[0] ?? '';
+    const before = text.slice(0, at);
+    const lead = before.slice(before.search(/[\w./-]*$/));
 
     if (pathLead.test(lead) && !pathCharacter.test(text.charAt(at + path.length))) {
       return true;
