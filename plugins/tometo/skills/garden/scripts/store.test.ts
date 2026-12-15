@@ -294,6 +294,13 @@ test('a text that names a folder of the home folder in the short form the temp f
   assert.equal(holdsMachinePath('see Q:\\Users\\GARDEN~1\\Desktop\\notes.txt'), true);
 });
 
+test('a temp folder below an AppData\\Local\\Temp folder keeps that part, so a text that names its path without it holds no path on this machine', (t) => {
+  tempAt(t, 'Q:\\scratch\\AppData\\Local\\Temp\\run');
+  const holdsMachinePath = machinePathTestOf(t);
+
+  assert.equal(holdsMachinePath('see Q:\\scratch\\run\\notes.txt'), false);
+});
+
 test('a recursive tree listing as every git version prints it reads as each entry type, object and path', () => {
   const listed = `160000 commit ${'1'.repeat(40)}\tevents/50/sub\u0000100644 blob ${'2'.repeat(40)}\tevents/ab/a b.json\u0000`;
 
