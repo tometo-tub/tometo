@@ -168,6 +168,28 @@ test('a tended close-class refuses a --baselined weed whose path a --check file 
   );
 });
 
+test('a tended close-class reads past a match under a named folder to one that starts a character later', (t) => {
+  const dir = planted(t);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
+  cli(dir, ['add', '--class', 'any-type', '--where', '@@:1', '--source', 'census:any-type']);
+  // `@` is no path character, so the second `@@` stands alone, with no folder before it.
+  const by = tendedBy(dir, 'any-type', { 'checks/baseline.txt': 'x/@@@\n' });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    by,
+    '--check',
+    'checks/baseline.txt',
+    '--baselined',
+    weedId('any-type', '@@:1', 'census:any-type'),
+  ]);
+
+  assert.deepEqual([result.status, result.stderr, result.stdout], [0, '', 'closed 1; local\n']);
+});
+
 test('a tended close-class refuses a --baselined weed whose path a --check file holds only inside a longer path', (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
