@@ -259,7 +259,8 @@ export function machinePathTest(checkout: Located): (text: string) => boolean {
   // (macOS's /var/folders/<id>/T, a per-user /run/user/<uid>) is this machine's.
   const temp = fold(tmpdir()).replace(/\/appdata\/local\/temp\/?$/, '');
   const sharedTemp = /^(?:\/private)?\/(?:var\/)?tmp\/?$/.test(temp);
-  const paths = [homedir(), ...(sharedTemp ? [] : [temp]), checkout.path]
+  const paths = [homedir(), sharedTemp ? undefined : temp, checkout.path]
+    .filter((path) => path !== undefined)
     .map((path) => fold(path).replace(/\/$/, ''))
     .filter((path) => !/^(?:[a-z]:)?$/.test(path))
     // Git Bash writes d:/x as /d/x, WSL as /mnt/d/x and Cygwin as /cygdrive/d/x.
