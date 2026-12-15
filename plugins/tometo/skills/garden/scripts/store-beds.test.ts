@@ -741,6 +741,19 @@ test("a bed that took another clone's commits names them again on its next run, 
   assert.match(String(made), new RegExp(`^[0-9a-f]{40}\\.\\.${tip}$`));
 });
 
+test('a bed that took commits from another clone prints the command that clears them, naming its class', (t) => {
+  const { second } = claimedInSecondClone(t);
+
+  const { summary } = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  const checkout = String(summary.get('back')).slice('cd '.length);
+  const refs = 'refs/tometo-local/unreviewed/beds/any-type';
+  assert.equal(
+    summary.get('clear'),
+    `git -C ${checkout} update-ref -d ${refs}/from && git -C ${checkout} update-ref -d ${refs}/to`,
+  );
+});
+
 test("a regrown weed in a second clone reads not on the base from the first clone's shared bed", (t) => {
   const { second, tip } = tendedInFirstClone(t);
   assert.equal(runGarden(second, ['open']).status, 0);
