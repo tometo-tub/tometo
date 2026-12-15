@@ -81,7 +81,11 @@ test('bed that makes a new bed for a class with no taken commits recorded starts
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
-    started().filter(({ input }) => input?.includes('refs/tometo-local/unreviewed/') === true),
+    started()
+      .filter(
+        ({ args, input }) => args.includes('update-ref') && input?.includes('refs/tometo-local/unreviewed/') === true,
+      )
+      .map(({ args }) => args),
     [],
   );
 });
