@@ -5,7 +5,7 @@ import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
 import { diffDuplicates } from './census.ts';
-import { nameOnLine } from './census-duplicates.ts';
+import { nameOnLine, namesOnLines } from './census-duplicates.ts';
 import { census, censusOf, set, takeAndRecord, takeCensusInRun } from './test-census.ts';
 import { commit, now, repo, summaryOf } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
@@ -329,4 +329,12 @@ test('a weed queued by path, or one whose file is missing, names nothing on a li
     [nameOnLine(laterInA, 'src/a.ts', threeLines), nameOnLine(laterInA, 'src/a.ts:2', undefined)],
     [undefined, undefined],
   );
+});
+
+test("the names on weed lines are read from each weed's file at the revision given", (t) => {
+  const dir = repo(t);
+  const revision = commit(dir, { 'src/a.ts': `${threeLines.join('\n')}\n` });
+  const weed = { where: 'src/a.ts:2' };
+
+  assert.deepEqual(namesOnLines(dir, revision, laterInA, [weed]), [[weed, 'later']]);
 });
