@@ -28,9 +28,9 @@ export function checksAtBed(clone: Clone, by: string, checks: readonly string[])
 }
 
 const pathCharacter = /[\w./-]/;
-// What a path may follow inside one path token: nothing, `./` and `../` segments, or an absolute path from `/`. A
-// named folder before it (`lib/src/a.ts`) makes it another file's path.
-const pathLead = /^(?:\/|(?:\.\.?\/)*$)/;
+// What a path may follow inside one path token: nothing, `./` and `../` segments, or the folders of an absolute path
+// from `/`. A named folder before it (`lib/src/a.ts`), or a longer name (`/repo/xsrc/a.ts`), makes it another file's.
+const pathLead = /^(?:\/(?:[\w.-]*\/)*|(?:\.\.?\/)*)$/;
 
 /** Whether text names path whole: as a path token, or its end after a lead pathLead allows. */
 function namesPath(text: string, path: string): boolean {

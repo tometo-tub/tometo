@@ -143,6 +143,31 @@ test('a tended close-class refuses a --baselined weed whose path a --check file 
   );
 });
 
+test('a tended close-class refuses a --baselined weed whose path a --check file names only inside a longer absolute path', (t) => {
+  const dir = planted(t);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
+  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:any-type']);
+  const b = weedId('any-type', 'src/b.ts:1', 'census:any-type');
+  const by = tendedBy(dir, 'any-type', { 'checks/baseline.txt': '/repo/xsrc/b.ts\n' });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    by,
+    '--check',
+    'checks/baseline.txt',
+    '--baselined',
+    b,
+  ]);
+
+  assert.deepEqual(
+    [result.status, result.stderr],
+    [1, `weeds close-class: ${b} is in no baseline: no --check file at ${by} names src/b.ts\n`],
+  );
+});
+
 test('a tended close-class refuses a --baselined weed whose path a --check file holds only inside a longer path', (t) => {
   const dir = planted(t);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:any-type']);
