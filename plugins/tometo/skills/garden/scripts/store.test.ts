@@ -305,7 +305,10 @@ test('a temp folder below an AppData\\Local\\Temp folder keeps that part, so a t
   tempAt(t, 'Q:\\scratch\\AppData\\Local\\Temp\\run');
   const holdsMachinePath = machinePathTestOf(t);
 
-  assert.equal(holdsMachinePath('see Q:\\scratch\\run\\notes.txt'), false);
+  assert.deepEqual(
+    [holdsMachinePath('see Q:\\scratch\\run\\notes.txt'), holdsMachinePath('see Q:\\scratchrun\\notes.txt')],
+    [false, false],
+  );
 });
 
 test('a recursive tree listing as every git version prints it reads as each entry type, object and path', () => {

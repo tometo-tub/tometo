@@ -74,7 +74,7 @@ test('a tended close-class takes a --baselined weed whose file a --check file na
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/c.ts:1', '--source', 'census:any-type']);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/d.ts:1', '--source', 'census:any-type']);
   const by = tendedBy(dir, 'any-type', {
-    'tsconfig.json': '{ "exclude": ["./src/b.ts", "/repo/src/c.ts", "../../src/d.ts"] }\n',
+    'tsconfig.json': '{ "exclude": ["./src/b.ts", "/work/repo/src/c.ts", "../../src/d.ts"] }\n',
   });
 
   const closed = closeUnderClaim(dir, [
