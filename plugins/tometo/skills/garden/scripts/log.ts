@@ -248,7 +248,9 @@ export function planClose(
 ): CloseOutcome {
   const { target, ...close } = request;
   const garden = replay(events, now);
+  // Stryker disable ArrayDeclaration: equivalent, the list is read only for weed ids, ten hex digits, which the text a mutant puts in it never is
   const leftOpen = request.kind === 'tended' ? request.target.baselined : [];
+  // Stryker restore ArrayDeclaration
   // A close of a class also ends this writer's claim of it; a close by id leaves the claim as it is.
   const endsClaim = 'class' in target;
   const closing = garden.open.filter((weed) =>
