@@ -77,6 +77,17 @@ test("bed names another clone's commits on every run until a human clears them, 
   );
 });
 
+test("bed run a third time still names another clone's commits it took, as the second run did", (t) => {
+  const { dir } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const bed = (): unknown => runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary.get('taken');
+  const made = bed();
+  const again = bed();
+  const third = bed();
+
+  assert.deepEqual([again, third], [made, made]);
+  assert.notEqual(made, undefined);
+});
+
 test("bed names another clone's later commits from where they part from the local bed's own, so their diff holds only theirs", (t) => {
   const { dir, tip, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
