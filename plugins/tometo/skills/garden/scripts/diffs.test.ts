@@ -345,6 +345,20 @@ test('one commit id alone is read with plain git reads too, its parent looked up
   );
 });
 
+test('a first commit given alone is refused after plain git reads only: its parent, then whether it is a commit', (t) => {
+  const dir = repo(t);
+  const first = commit(dir, { 'a.ts': 'export const a = 1;\n' });
+  const started = startedGits(t);
+  const { io } = capturingIo(dir, process.env);
+
+  run([first], io);
+
+  assert.deepEqual(
+    started().map(({ args }) => args[0]),
+    ['rev-parse', 'rev-parse'],
+  );
+});
+
 test('a diff of exactly 400,000 characters is read, and one a character longer is skipped', (t) => {
   const dir = repo(t);
   const base = commit(dir, { 'a.ts': 'export const a = 1;\n' });
