@@ -292,6 +292,15 @@ test('a close-class refuses a --one-off reason holding a key or token, naming th
   );
 });
 
+test('a tended close-class checks --tended as a bed, not as a sentence of at most 600 characters', () => {
+  const by = 'x'.repeat(601);
+
+  assert.equal(
+    parseCloseFlags('close-class', { class: 'any-type', tended: by, check: ['eslint.config.mjs'] }),
+    `--tended must be tometo/any-type@<commit>, got ${by}`,
+  );
+});
+
 test('close-class refuses --id beside --class rather than drop it', () => {
   assert.equal(
     parseCloseFlags('close-class', { id: 'abc', class: 'any-type', keep: 'on purpose' }),
