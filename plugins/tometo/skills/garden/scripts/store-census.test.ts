@@ -139,6 +139,19 @@ test('a census whose duplicate name or path holds a control character reads as n
   );
 });
 
+test('a census whose duplicate names and paths are printable reads as a census that keeps them', () => {
+  const census = parseCensus({
+    rev: 'main',
+    sha: 'a'.repeat(40),
+    takenAt: '2026-11-13T00:00:00.000Z',
+    counts: {},
+    hits: {},
+    duplicates: { format: ['a.ts', 'b.ts'] },
+  });
+
+  assert.deepEqual(census?.duplicates, { format: ['a.ts', 'b.ts'] });
+});
+
 test('a census whose sha is a revision expression rather than a commit id reads as not a census', (t) => {
   const dir = planted(t);
   const sha = git(dir, ['rev-parse', 'HEAD']);
