@@ -3,6 +3,7 @@ import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 import { eventPath } from './log.ts';
 import { isRecord } from './log-fields.ts';
 import { logRef, openClone } from './store-log.ts';
@@ -235,6 +236,43 @@ test('a sync whose push the origin declines names no bed as left out', (t) => {
   const result = sync(openClone(dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes], ['read-only', []]);
+});
+
+// A clone with an event to push, whose origin holds a shared census that is not a census.
+function originWithNoCensus(t: TestContext): { readonly dir: string; readonly remote: string } {
+  const dir = planted(t);
+  const remote = bareRemote(dir);
+  const notACensus = git(dir, ['rev-parse', 'HEAD']);
+  writePendingCensus({ path: dir }, notACensus, '{"rev":"main"}\n');
+  git(dir, ['push', '-q', remote, `+${pendingCensusRef(notACensus)}:${censusRef}`]);
+  git(dir, ['update-ref', '-d', pendingCensusRef(notACensus)]);
+  addWeed(dir, 'src/a.ts:1');
+
+  return { dir, remote };
+}
+
+test('a sync whose push the origin declines still notes the shared census it left out', (t) => {
+  const { dir, remote } = originWithNoCensus(t);
+  remoteHook(remote, 'pre-receive', 'exit 1');
+
+  const result = sync(openClone(dir), { attempts: 1 });
+
+  assert.deepEqual(
+    [result.state, result.notes],
+    [
+      'read-only',
+      [`the shared ${censusRef} on origin is not a census; it was left out, and the next census replaces it`],
+    ],
+  );
+});
+
+test('a sync whose push did not reach origin notes nothing of the census', (t) => {
+  const { dir } = originWithNoCensus(t);
+  git(dir, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
+
+  const result = sync(openClone(dir), { attempts: 1, timeoutMs: 10_000 });
+
+  assert.deepEqual([result.state, result.notes], ['offline', []]);
 });
 
 // The log's push lands and leaves origin no repository, so the bed's push fails with git's reason, which names the
