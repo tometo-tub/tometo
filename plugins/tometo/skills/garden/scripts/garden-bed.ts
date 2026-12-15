@@ -124,11 +124,13 @@ type Taken =
 // and end (the last of origin's tips it took), so a failed run, a stopped pass, or origin's bed deleted or shared back
 // by this clone loses none of them; only a human's clear forgets them. A new bed drops an old record.
 function recordTaken(top: string, { bedClass, local, hasBranch, sharedTip }: TakenInput): Taken {
-  if (!hasBranch) {
+  const found = takenCommits(top, bedClass);
+
+  if (!hasBranch && found !== undefined) {
     dropTakenCommits(top, bedClass);
   }
 
-  const recorded = takenCommits(top, bedClass);
+  const recorded = hasBranch ? found : undefined;
   const clear = clearTakenCommand(posixShellQuoted(top), bedClass);
   const named = (taken: TakenCommits): Taken => ({ taken: `${taken.from}..${taken.to}`, clear });
 
