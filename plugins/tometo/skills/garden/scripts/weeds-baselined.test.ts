@@ -8,7 +8,7 @@ import { weedId } from './log.ts';
 import { commit } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { logFiles } from './test-log.ts';
-import { cli, cliChecked, closeUnderClaim, tendedBy } from './test-weeds.ts';
+import { addWeed, cli, cliChecked, closeUnderClaim, tendedBy } from './test-weeds.ts';
 
 test('a tended close-class leaves the weeds named in --baselined open and closes the rest', (t) => {
   const dir = planted(t);
@@ -581,6 +581,18 @@ test('a tended close-class that baselines every open weed is refused: its check 
     [result.status, result.stderr, cli(dir, ['list']).stdout.split('\n').length - 1],
     [1, 'weeds close-class: every open weed of any-type is baselined; the check holds none of them\n', 1],
   );
+});
+
+test('a tended close-class with no --baselined finds nothing open once its class has no open weed left', (t) => {
+  const dir = planted(t);
+  const id = addWeed(dir, 'src/a.ts:1');
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, ['close', '--id', id, '--one-off', 'fixed by hand']);
+  const by = tendedBy(dir, 'any-type', { 'eslint.config.mjs': 'export default [];\n' });
+
+  const result = cli(dir, ['close-class', '--class', 'any-type', '--tended', by, '--check', 'eslint.config.mjs']);
+
+  assert.deepEqual([result.status, result.stderr], [1, 'weeds close-class: nothing open for any-type\n']);
 });
 
 test('a --baselined weed no check names is refused before a --baselined id that is no open weed', (t) => {
