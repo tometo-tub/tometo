@@ -96,8 +96,9 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
   - Proof: the check is proved on a queued weed in the untouched bed before any fix, and on paved-road code, and a
     tended close holds only the weeds that proof reported or the bed fixed. A weed whose copy stays in the check's
     baseline stays open (`weeds.ts close-class --baselined`), and the close refuses, closing nothing, a baselined
-    weed whose file no `--check` file names at the bed commit, a baselined duplicate-function weed whose file defines
-    none of its names there, or a held one whose file a `--check` file names and still defines one of them that
+    weed whose file no `--check` file names at the bed commit (by its path from the root, after `./` or `../`, or as
+    the end of an absolute path that reaches it through whole folders), a baselined duplicate-function weed whose file
+    defines none of its names there, or a held one whose file a `--check` file names and still defines one of them that
     another file of its group defines too (a weed is held once the bed renamed or removed every copy it covers). A
     duplicate-function weed added on a line with `--census <sha>` records in its add event (`name`) the census name
     that line defines at `<sha>`, so the close knows the name it covers after the file's lines move. A copy is kept only on
