@@ -493,6 +493,18 @@ test("a bed whose commit message holds the repository's path stays local", (t) =
   );
 });
 
+test('a bed whose commit message holds a line that is the home folder, with more lines after it, stays local', (t) => {
+  assert.deepEqual(
+    keptLocalForAPath(t, (place) => {
+      commit(place.bed, { 'checks/notes.txt': 'notes\n' });
+      git(place.bed, ['commit', '-q', '--amend', '-m', 'notes', '-m', 'gardener-home', '-m', 'built here']);
+      tend(place, { 'checks/any-type.mjs': 'export {};\n' });
+      homeAt(t, 'gardener-home');
+    }),
+    keptForAPath,
+  );
+});
+
 function endTipMessageWithNoLineBreak(bed: string, lastLine: string): void {
   const text = git(bed, ['cat-file', 'commit', 'HEAD']);
   const ended = spawnSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], {
