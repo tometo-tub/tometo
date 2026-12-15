@@ -427,8 +427,9 @@ function add(io: Io, flags: Flags, now: Date): number {
     return refuse(io, 'add', problem, 2);
   }
 
-  // An add without --where failed validation, so every input has its path.
+  // Stryker disable ArrayDeclaration: an add without --where failed validation, so every input has its path and the default is never read
   const inputs: readonly AddInput[] = plainPaths(flags.where ?? []).map((where) => ({ ...values, where }));
+  // Stryker restore ArrayDeclaration
 
   const clone = openClone(io.cwd);
   const seeds = flags.source === 'census:seed' ? seedLinesIn(clone.path, flags.census) : undefined;
