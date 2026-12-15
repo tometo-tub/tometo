@@ -712,6 +712,35 @@ test("a class tended in one clone and claimed in another continues the same bed 
   assert.equal(git(join(second, bedFolder('any-type')), ['rev-parse', 'HEAD']), tip);
 });
 
+// The second clone claims the class the first clone tended and shared.
+function claimedInSecondClone(t: TestContext): { readonly second: string; readonly tip: string } {
+  const { second, tip } = tendedInFirstClone(t);
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  return { second, tip };
+}
+
+test("a bed that took another clone's commits names them again on its next run, and a bed made anew once they landed names nothing", (t) => {
+  const { second, tip } = claimedInSecondClone(t);
+  const bed = (): unknown => {
+    const run = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']);
+    assert.equal(run.status, 0, run.stderr);
+
+    return run.summary.get('taken');
+  };
+  const made = bed();
+  const again = bed();
+  git(second, ['merge', '-q', '--no-edit', tip]);
+  git(second, ['worktree', 'remove', '--force', join(second, bedFolder('any-type'))]);
+  git(second, ['branch', '-q', '-D', bedBranch('any-type')]);
+  const anew = bed();
+  const anewAgain = bed();
+
+  assert.deepEqual([again, anew, anewAgain], [made, undefined, undefined]);
+  assert.match(String(made), new RegExp(`^[0-9a-f]{40}\\.\\.${tip}$`));
+});
+
 test("a regrown weed in a second clone reads not on the base from the first clone's shared bed", (t) => {
   const { second, tip } = tendedInFirstClone(t);
   assert.equal(runGarden(second, ['open']).status, 0);
