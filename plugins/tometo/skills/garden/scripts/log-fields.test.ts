@@ -40,7 +40,8 @@ test('a part with a part character right before or right after it is not held wh
       holdsWhole('lib/a.ts', 'a.ts', pathCharacter),
       holdsWhole('a.tsx', 'a.ts', pathCharacter),
       holdsWhole('b.ts', 'a.ts', pathCharacter),
+      holdsWhole('see /a.ts', 'a.ts', pathCharacter),
     ],
-    [false, false, false],
+    [false, false, false, false],
   );
 });
