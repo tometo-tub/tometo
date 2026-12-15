@@ -64,7 +64,9 @@ const claimRounds = 3;
 export function claim(io: Io, clone: Clone, wanted: string | null, now: Date, seams: SyncSeams): number {
   reportSyncNotes(io, 'claim', sync(clone, { ...seams, attempts: syncTries.quick }, now));
 
+  // Stryker disable MuirProteusJsNumericLiteral: a round tries again only while left > 1, which 1 and 0 both fail
   const rounds = { holder: holderOf(clone), left: wanted === null ? claimRounds : 1 };
+  // Stryker restore MuirProteusJsNumericLiteral
 
   return claimRound(io, clone, wanted, now, seams, rounds);
 }
