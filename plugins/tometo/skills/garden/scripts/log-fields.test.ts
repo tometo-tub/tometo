@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { escapeUnprintable, holdsWhole, isRecord, placeOf } from './log-fields.ts';
+import { byCodeUnit, escapeUnprintable, holdsWhole, isRecord, placeOf } from './log-fields.ts';
 
 test('a record is a non-null object that is not an array', () => {
   assert.deepEqual([{}, { a: 1 }, null, [], 'x', 1].map(isRecord), [true, true, false, false, false, false]);
@@ -44,6 +44,10 @@ test('a part with a part character right before or right after it is not held wh
     ],
     [false, false, false, false],
   );
+});
+
+test('text compared by code unit gives -1 before, 1 after and 0 for the same text, an upper case letter before any lower case one', () => {
+  assert.deepEqual([byCodeUnit('Z', 'a'), byCodeUnit('a', 'Z'), byCodeUnit('a', 'a')], [-1, 1, 0]);
 });
 
 test('a part held whole is found one character after a match of it that is not', () => {
