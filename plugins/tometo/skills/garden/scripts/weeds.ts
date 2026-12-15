@@ -163,9 +163,10 @@ function plainPaths(paths: readonly string[]): readonly string[] {
 // notes and reasons the eval runs wrote was 437 characters.
 const noteLimit = 600;
 // The shapes of the keys and tokens most often pasted by mistake: GitHub, AWS, OpenAI-style, Slack, a JWT and a PEM
-// private key. A commit id or other plain hex is no key.
+// private key. A commit id or other plain hex is no key. Nothing anchors a shape's end, so each stops at the least
+// text that tells it apart: a Slack token one character past its dash, a JWT at its second dot.
 const credentialShaped =
-  /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abprs]-[\w-]+|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*)|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+  /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abprs]-[\w-]|eyJ[\w-]+\.eyJ[\w-]+\.)|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
 /** What is wrong with text bound for origin's log as a note or reason; flag names the flag it came in. */
 function noteProblem(note: string, flag: string): string | null {
