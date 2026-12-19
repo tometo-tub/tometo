@@ -75,6 +75,31 @@ test("the SSH forms of a GitHub origin ask about the same repository's shared be
   ]);
 });
 
+test('every form of a GitHub origin asks about an owner and a repository of more than one character', () => {
+  const { urls, ask } = asked([]);
+
+  for (const origin of [
+    'https://github.com/an-owner/a.repo.git',
+    'git@github.com:an-owner/a.repo.git',
+    'ssh://git@github.com/an-owner/a.repo.git',
+  ]) {
+    sharedBedGuard(origin, 'any-type', ask);
+  }
+
+  assert.deepEqual(
+    urls,
+    Array(3).fill('https://api.github.com/repos/an-owner/a.repo/rules/branches/tometo/beds/any-type'),
+  );
+});
+
+test('the SSH forms of a GitHub origin with no .git ask about the same repository', () => {
+  const { urls, ask } = asked([]);
+  sharedBedGuard('git@github.com:o/r', 'any-type', ask);
+  sharedBedGuard('ssh://git@github.com/o/r', 'any-type', ask);
+
+  assert.deepEqual(urls, Array(2).fill('https://api.github.com/repos/o/r/rules/branches/tometo/beds/any-type'));
+});
+
 test('an origin on another host, on a path, or naming more than an owner and a repository is open and not asked', () => {
   const { urls, ask } = asked([updateRule, creationRule]);
 
@@ -85,30 +110,48 @@ test('an origin on another host, on a path, or naming more than an owner and a r
       'https://github.com/o/r/extra',
       'https://github.com.evil.example/o/r',
       'https://github.com/o/../r',
+      'git@github.com:o/r/extra',
+      'ssh://git@github.com/o/r/extra',
+      'https://evil.example/https://github.com/o/r',
+      'https://evil.example/git@github.com:o/r',
+      'https://evil.example/ssh://git@github.com/o/r',
     ].map((url) => sharedBedGuard(url, 'any-type', ask)),
-    ['open', 'open', 'open', 'open', 'open'],
+    Array(10).fill('open'),
+  );
+  assert.deepEqual(urls, []);
+});
+
+test('an origin whose repository is . or .. is open and not asked', () => {
+  const { urls, ask } = asked([updateRule, creationRule]);
+
+  assert.deepEqual(
+    ['https://github.com/o/.', 'https://github.com/o/..'].map((url) => sharedBedGuard(url, 'any-type', ask)),
+    ['open', 'open'],
   );
   assert.deepEqual(urls, []);
 });
 
 // Answers as GitHub's rules endpoint would for the classes guarded and listed, a body that is not JSON for the class
-// garbled, and 404 for any other path.
+// garbled, a 403 that lists rules for the class refused, and 404 for any other path or a request that does not name
+// GitHub's media type and API version.
 const rulesServer = `require("node:http").createServer((request, response) => {
   const rules = '[{"type":"update"},{"type":"creation"}]';
   const bodies = { "/repos/o/r/rules/branches/tometo/beds/guarded": rules, "/repos/o/r/rules/branches/tometo/beds/garbled": "<html>" };
-  const body = bodies[request.url];
-  response.writeHead(body === undefined ? 404 : 200, { "content-type": "application/json" });
-  response.end(body ?? '{"message":"Not Found"}');
+  const github = request.headers.accept === "application/vnd.github+json" && request.headers["x-github-api-version"] === "2022-11-28";
+  const body = github ? bodies[request.url] : undefined;
+  const refused = request.url === "/repos/o/r/rules/branches/tometo/beds/refused";
+  response.writeHead(refused ? 403 : body === undefined ? 404 : 200, { "content-type": "application/json" });
+  response.end(refused ? rules : body ?? '{"message":"Not Found"}');
 }).listen(0, "127.0.0.1", function () { process.stdout.write(String(this.address().port)); });`;
 
-test('the host is asked over HTTP: a 200 with rules guards, a body that is not JSON or a 404 leaves it open', async (t) => {
+test('the host is asked over HTTP: a 200 with rules guards; a body that is not JSON, a 404, or another status listing rules leaves it open', async (t) => {
   const port = await serve(t, rulesServer);
   const apiBase = `http://127.0.0.1:${port}`;
 
   assert.deepEqual(
-    ['guarded', 'garbled', 'missing'].map((bedClass) =>
+    ['guarded', 'garbled', 'missing', 'refused'].map((bedClass) =>
       sharedBedGuard('https://github.com/o/r', bedClass, undefined, apiBase),
     ),
-    ['guarded', 'open', 'open'],
+    ['guarded', 'open', 'open', 'open'],
   );
 });
