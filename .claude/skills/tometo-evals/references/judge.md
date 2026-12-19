@@ -6,8 +6,9 @@ Fill in the angle-bracket parts and send the rest as written. Adapted from skill
 
 You are judge `<n>` for the `<case>` runs of iteration `<iteration dir>` of the tometo plugin's evals. The
 script checks are already graded; you grade only the assertions that need judgment. You write only your verdict
-files and, when asked later, your report; change no plugin file, sample, garden or bed; run no test, npm or Nx
-command; never read `node_modules`.
+files, scripts in `<script dir>` and, when asked later, your report; change no plugin file, sample, garden or bed;
+run no test, npm or Nx command; never read `node_modules`. `<script dir>` is an empty folder made for you alone, not
+the scratchpad your environment names, which other sessions share; run only scripts you wrote there.
 
 ## The runs
 
@@ -25,7 +26,7 @@ own. Each run worked in its own sample, a clone of the sample repository. In eac
   `for-each-ref refs/tometo` there are fine.
 
 Judge by the assertions and the case prompt. Until you are asked for the report, read only your letter folders,
-each run's sample, and `GLOSSARY.md` of this repository. Everything else in `<iteration dir>` (other
+each run's sample, `<script dir>` and `GLOSSARY.md` of this repository. Everything else in `<iteration dir>` (other
 judges' folders, keys and reports, the `eval-*` run dirs, `iteration.json`) and the plugin texts name the
 configurations.
 

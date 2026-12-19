@@ -92,7 +92,10 @@ Done when every run exited 0, itself or through a resume.
    `timing.json` and `grading.json`, with the script checks graded and each judged assertion under `needs_review`.
 2. First judge, for each case: `node tools/evals/eval-blind.ts blind <iteration dir> <case> 1` copies every run of
    the case to `judge-<case>-1/<letter>/`. Send one judge agent (Opus at medium effort, `opus-medium` where
-   defined), briefed from [references/judge.md](references/judge.md) with that folder. When it replies with its
+   defined), briefed from [references/judge.md](references/judge.md) with that folder and, as `<script dir>`, a new
+   empty folder outside this repository made for this judge alone, such as
+   `<scratchpad>/<iteration>-judge-<case>-<n>-scripts` (two judges that shared a scratch folder each ran another
+   session's stale script of the same name, iteration 17). When it replies with its
    verdicts, run `node tools/evals/eval-blind.ts unblind <iteration dir> <case> 1`, and `eval-grade.ts` on every run
    again. `unblind` refuses a verdict file whose texts are not the case's judged assertions; send that judge back to
    fix it. Only after `unblind` copied the verdicts, ask the same judge (SendMessage) for the report part of its brief.
