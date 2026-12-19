@@ -71,3 +71,7 @@ Prettier.
   SemVer effect on that interface.
 - Put a version bump and its CHANGELOG entry in their own commit, apart from the changes they describe.
 - Commit as the public maintainer identity; `tools/hygiene.test.ts` checks it.
+- Land every change on `main` through a pull request; the ruleset on `main` refuses a direct push. It also requires
+  the `check-passed` and `mutate-passed` jobs and CodeQL to pass first. Renaming either job leaves pull requests
+  waiting for a check that never reports, so a pull request that renames one asks Lars to update the `main` ruleset
+  (repository Settings > Rules) to the new name.
