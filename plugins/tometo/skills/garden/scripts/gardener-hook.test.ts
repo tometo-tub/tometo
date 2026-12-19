@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { hookOutput, refusal } from './gardener-hook.ts';
 
@@ -35,6 +37,8 @@ test('the gardener may read the repository through git show, log, ls-tree and gr
     'git log --no-merges --format=%h%x20%s -n 300 main',
     'git ls-tree -r --name-only main',
     'git grep -n TODO main',
+    'git rev-parse --short 96fbf2e986a0967be1239cb9b3a4512a6eada95',
+    'git log -SFOO -GOops main',
   ];
 
   assert.deepEqual(
@@ -49,6 +53,7 @@ test('git options that write a file or start a program are refused', () => {
     'git log --output x.txt main',
     'git log --out=x.txt main',
     'git grep -Ovim TODO',
+    'git grep -nOvim TODO',
     'git grep --open-files-in-pager=vim TODO',
     'git show --ext-diff main',
     'git log -p --textconv main',
@@ -70,10 +75,27 @@ test('a command that chains, pipes, redirects or substitutes is refused', () => 
     `${show} < a.ts`,
     `(${show})`,
     `${show}\ngit push`,
+    `${show}\rgit push`,
     'git show $(git push)',
     'git show `git push`',
     'git show "$(git push)"',
     'git show main:$HOME',
+  ];
+
+  assert.deepEqual(
+    commands.filter((command) => refusal(bash(command, gardener), pluginRoot) === undefined),
+    [],
+  );
+});
+
+test('unquoted characters bash would expand into other words are refused', () => {
+  const commands = [
+    'git log {--output=out.txt,HEAD}',
+    'git grep {-Osh,PWNED}',
+    'git log *',
+    'git show main:a?',
+    'git show [ab]',
+    'git log !x',
   ];
 
   assert.deepEqual(
@@ -98,15 +120,24 @@ test('a quote left open is refused', () => {
   assert.notEqual(refusal(bash('git show "main:a.ts', gardener), pluginRoot), undefined);
 });
 
-test('double quotes may escape a quote and a backslash, tabs separate words, and an empty quoted word is a word', () => {
-  const script = 'D:/plugins/tometo/skills/garden/scripts/weeds.ts';
+test('double quotes may escape a quote, a backslash and a dollar sign', () => {
+  assert.equal(
+    refusal(
+      bash('node D:/plugins/tometo/skills/garden/scripts/weeds.ts add --note "say \\"hi\\" \\\\ \\$5"', gardener),
+      pluginRoot,
+    ),
+    undefined,
+  );
+});
 
-  assert.deepEqual(
-    [
-      refusal(bash(`node\t${script} add --note "say \\"hi\\" \\\\ \\$5"`, gardener), pluginRoot),
-      typeof refusal(bash(`node "" ${script}`, gardener), pluginRoot),
-    ],
-    [undefined, 'string'],
+test('a tab separates words', () => {
+  assert.equal(refusal(bash('git\tshow\tmain:a.ts', gardener), pluginRoot), undefined);
+});
+
+test('an empty quoted word is a word, so it takes the place of the script', () => {
+  assert.notEqual(
+    refusal(bash('node "" D:/plugins/tometo/skills/garden/scripts/weeds.ts', gardener), pluginRoot),
+    undefined,
   );
 });
 
@@ -148,6 +179,54 @@ test('a plugin root given with a trailing separator matches its scripts', () => 
   );
 });
 
+test("the plugin's other files, its test utilities and the hook itself are refused", () => {
+  const scripts = ['test-http-remote.ts', 'weeds.test.ts', 'gardener-hook.ts', 'cli.ts'];
+
+  assert.deepEqual(
+    scripts.filter(
+      (name) =>
+        refusal(bash(`node D:/plugins/tometo/skills/garden/scripts/${name}`, gardener), pluginRoot) === undefined,
+    ),
+    [],
+  );
+});
+
+test('find runs in the form the search fallback gives it, and with no other option or action', () => {
+  const listing = "find 'src' -not -path '*/node_modules/*' -not -path '*/.git/*' -name '*.ts' -print";
+  const others = [
+    "find src -name '*.ts' -delete",
+    "find src -exec rm '{}' +",
+    'find src -fprint out.txt',
+    'find src -ok rm',
+  ];
+
+  assert.deepEqual(
+    [
+      refusal(bash(listing, gardener), pluginRoot),
+      others.filter((command) => refusal(bash(command, gardener), pluginRoot) === undefined),
+    ],
+    [undefined, []],
+  );
+});
+
+test('hook input that does not parse is denied when it names the gardener and passed otherwise', () => {
+  assert.deepEqual(
+    [hookOutput('{"agent_type":"tometo:gardener",', pluginRoot), hookOutput('{"agent_type":"other",', pluginRoot)],
+    [hookOutput(JSON.stringify(bash('', gardener)), pluginRoot), ''],
+  );
+});
+
+test('run as a hook, the file denies a refused call also when started through a path in other letter case', () => {
+  const file = fileURLToPath(new URL('gardener-hook.ts', import.meta.url));
+  // On Windows the drive letter's case may differ between the path Claude Code is given and the one on disk.
+  const started = process.platform === 'win32' ? file.charAt(0).toLowerCase() + file.slice(1) : file;
+  const input = JSON.stringify(bash('git push', gardener));
+  const run = spawnSync(process.execPath, [started], { input, encoding: 'utf8' });
+  const pluginFolder = fileURLToPath(new URL('../../..', import.meta.url));
+
+  assert.equal(run.stdout, hookOutput(input, pluginFolder));
+});
+
 test('a script path that climbs out of the plugin is refused', () => {
   assert.notEqual(
     refusal(bash('node D:/plugins/tometo/skills/garden/scripts/../../../../../repo/x.ts', gardener), pluginRoot),
@@ -155,6 +234,11 @@ test('a script path that climbs out of the plugin is refused', () => {
   );
 });
 
-test('the gardener may not push', () => {
-  assert.match(refusal(bash('git push origin main', gardener), pluginRoot) ?? '', /git push/);
+test('a garden script on another drive, bare node, and node --version with more words are refused', () => {
+  const commands = ['node E:/plugins/tometo/skills/garden/scripts/weeds.ts lines', 'node', 'node --version x'];
+
+  assert.deepEqual(
+    commands.filter((command) => refusal(bash(command, gardener), pluginRoot) === undefined),
+    [],
+  );
 });

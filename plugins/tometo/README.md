@@ -138,12 +138,14 @@ A tick runs in the `gardener` agent. It reads the repository with read-only git 
 through its three scripts, which keep the queue and the census in the garden's refs. It never edits planning records, agent
 instructions, hooks or settings. Tend passes propose hooks and permission rules in their report; they never build
 them. A `PreToolUse` hook of the plugin keeps the agent to those commands. It refuses each Bash call of the `gardener`
-agent that is not one of the plugin's scripts, `node --version`, or `git show`, `log`, `ls-tree` or `grep` without an
-option that writes a file or starts a program (`--output`, `-O`, `--open-files-in-pager`, `--ext-diff`,
-`--textconv`), and each call that chains, pipes, redirects or substitutes. The hook holds in every permission mode,
-`bypassPermissions` included. It runs on every Bash call while the plugin is enabled and lets every other agent's calls
-through. With hooks turned off (`disableAllHooks`), or when the hook cannot start, the agent's instructions and your
-permission rules are all that keep it to those commands.
+agent that is not one simple command the garden skill names: its four scripts, `node --version`, a read-only git
+command without an option that writes a file or opens a pager, or the file listing of the search fallback. It also
+refuses any character outside quotes that the shell could read as more than text (an operator, a redirection, an
+expansion or a glob), and its refusal says what the agent may run. The hook holds in every permission mode,
+`bypassPermissions` included. It starts Node.js on every Bash call while the plugin is enabled, so it needs the same
+Node.js 22.18 or later as the scripts, and it lets every other agent's calls through. With hooks turned off
+(`disableAllHooks`), or when the hook cannot start, the agent's instructions and your permission rules are all that
+keep it to those commands.
 
 The agent runs on your session's model. To run every subagent, the gardener included, on one model, set
 `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.

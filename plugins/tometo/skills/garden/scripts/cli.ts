@@ -1,6 +1,3 @@
-import { existsSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { escapeUnprintable } from './log-fields.ts';
 import { inRun } from './store-git.ts';
 
@@ -56,13 +53,4 @@ export function runCommand(name: string, io: Io, main: () => number): number {
   }
 }
 
-// import.meta.url is the real path, so compare real paths: run through a link, the CLI still runs.
-export function isMainModule(url: string): boolean {
-  const entry = process.argv[1];
-
-  return (
-    entry !== undefined &&
-    existsSync(entry) &&
-    realpathSync.native(resolve(entry)) === realpathSync.native(fileURLToPath(url))
-  );
-}
+export { isMainModule } from './cli-main.ts';
