@@ -53,7 +53,7 @@ test('spaces before, between and after words are only separators', () => {
 });
 
 test('only an option word is read as an option', () => {
-  const commands = ['git log --oneline main', "git grep -n 'x-Oy' main", 'git show main:docs--output.md'];
+  const commands = ['git log --oneline main', "git grep -n 'x-Oy' main", 'git show main:notes--out'];
 
   assert.deepEqual(
     commands.map((command) => refusal(bash(command, gardener), pluginRoot)),
