@@ -64,6 +64,10 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `tometo.email` when both are set, and dated in UTC, so none names the machine's time zone.
   - Permissions: carries its own rules, for reading its own files and running its own scripts and read-only git
     commands. Anything else falls back to your own settings.
+  - Gardener hook: a `PreToolUse` hook refuses each Bash call of the `gardener` agent other than one of the plugin's
+    scripts, `node --version`, or `git show`, `log`, `ls-tree` or `grep` without an option that writes a file or
+    starts a program, and each call that chains, pipes, redirects or substitutes, in every permission mode. It runs
+    on every Bash call while the plugin is enabled and lets every other agent's calls through.
   - Shared text: a weed's note, a decline's reason and a close's `--keep` or `--one-off` reason are refused past 600
     characters or when they hold a key or
     token of a common shape (GitHub, AWS, OpenAI-style or Slack tokens, a JWT, a PEM private key). A read skips, and

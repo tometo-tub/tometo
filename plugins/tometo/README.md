@@ -137,9 +137,13 @@ refused answer mean the stop.
 A tick runs in the `gardener` agent. It reads the repository with read-only git commands and writes only
 through its three scripts, which keep the queue and the census in the garden's refs. It never edits planning records, agent
 instructions, hooks or settings. Tend passes propose hooks and permission rules in their report; they never build
-them. The agent holds the whole Bash tool, and only its instructions and your permission rules keep it to those
-commands: the plugin pre-approves its scripts and read-only git, and anything else asks you. Run no tick in a session
-that skips permission prompts (`bypassPermissions`), where nothing asks.
+them. A `PreToolUse` hook of the plugin keeps the agent to those commands. It refuses each Bash call of the `gardener`
+agent that is not one of the plugin's scripts, `node --version`, or `git show`, `log`, `ls-tree` or `grep` without an
+option that writes a file or starts a program (`--output`, `-O`, `--open-files-in-pager`, `--ext-diff`,
+`--textconv`), and each call that chains, pipes, redirects or substitutes. The hook holds in every permission mode,
+`bypassPermissions` included. It runs on every Bash call while the plugin is enabled and lets every other agent's calls
+through. With hooks turned off (`disableAllHooks`), or when the hook cannot start, the agent's instructions and your
+permission rules are all that keep it to those commands.
 
 The agent runs on your session's model. To run every subagent, the gardener included, on one model, set
 `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.
