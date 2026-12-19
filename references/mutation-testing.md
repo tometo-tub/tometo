@@ -15,8 +15,8 @@ Run a heavy mutation test in CI, not on your machine:
   configs share are in `stryker.base.mjs`. A `// Stryker disable` comment names one of these mutators by its Muir
   name, such as `MuirProteusJsNumericLiteral`.
 - The `mutate` workflow runs on every push to main and every pull request, for the groups the change reaches, and
-  `gh workflow run mutate.yml -f ref=<ref> [-f project=<tometo|tools>] [-f mutate=<group>] [-f full=true]` runs it
-  on any ref (`full` ignores cached results). A group is a plugin script's name before its first hyphen, a spec's
+  `gh workflow run mutate.yml --ref <branch or tag> [-f project=<tometo|tools>] [-f mutate=<group>] [-f full=true]`
+  runs it on a pushed branch or tag (`full` ignores cached results). A group is a plugin script's name before its first hyphen, a spec's
   module (`store-sync` for `store-sync.test.ts`) or a module of `tools/evals`. Each job uploads its HTML report.
 - `tools/mutate-shards.ts` splits each group into line ranges that one 15-minute job finishes. When a job times out,
   lower the lines for the group's name before its first hyphen (`store` for `store-sync`) in the `code` entry of
