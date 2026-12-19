@@ -9,3 +9,4 @@ reports/stryker-incremental/
 !.nx/pipelines/
 .env.local
 .claude/settings.local.json
+.playwright-cli/
