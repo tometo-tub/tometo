@@ -23,9 +23,47 @@ test('a call from the main session or another agent passes whatever it runs', ()
   );
 });
 
-test("the gardener may run the plugin's scripts", () => {
+test("the gardener may run the garden skill's four scripts, quoted or not", () => {
+  const commands = [
+    'node "D:/plugins/tometo/skills/garden/scripts/weeds.ts" add --class x',
+    "node 'D:/plugins/tometo/skills/garden/scripts/garden.ts' open",
+    'node D:/plugins/tometo/skills/garden/scripts/census.ts --rev main',
+    'node D:/plugins/tometo/skills/garden/scripts/diffs.ts planted main',
+  ];
+
+  assert.deepEqual(
+    commands.map((command) => refusal(bash(command, gardener), pluginRoot)),
+    commands.map(() => undefined),
+  );
+});
+
+test('a refusal names everything the gardener may run', () => {
   assert.equal(
-    refusal(bash('node "D:/plugins/tometo/skills/garden/scripts/weeds.ts" add --class x', gardener), pluginRoot),
+    refusal(bash('git push', gardener), pluginRoot),
+    "The gardener runs only the garden scripts (node <plugin>/skills/garden/scripts/<garden|census|weeds|diffs>.ts), node --version, git show, log, ls-tree, grep, rev-parse without --output, --open-files-in-pager, --ext-diff, --textconv or grep's -O, and find with only -not -path -name -print, one command per call, with only letters, digits and _ . / : % = , @ + ^ ~ - outside quotes and no $ or backtick inside double quotes; refused `git push`.",
+  );
+});
+
+test('another program is refused', () => {
+  assert.notEqual(refusal(bash('rm -rf src', gardener), pluginRoot), undefined);
+});
+
+test('spaces before, between and after words are only separators', () => {
+  assert.equal(refusal(bash('  git  show main:a.ts ', gardener), pluginRoot), undefined);
+});
+
+test('only an option word is read as an option', () => {
+  const commands = ['git log --oneline main', "git grep -n 'x-Oy' main", 'git show main:docs--output.md'];
+
+  assert.deepEqual(
+    commands.map((command) => refusal(bash(command, gardener), pluginRoot)),
+    commands.map(() => undefined),
+  );
+});
+
+test("only the drive letter's case is ignored when a script path is compared", () => {
+  assert.notEqual(
+    refusal(bash('node D:/p/a:/tometo/skills/garden/scripts/weeds.ts lines', gardener), 'D:/p/A:/tometo'),
     undefined,
   );
 });
@@ -79,6 +117,7 @@ test('a command that chains, pipes, redirects or substitutes is refused', () => 
     'git show $(git push)',
     'git show `git push`',
     'git show "$(git push)"',
+    'git show "`git push`"',
     'git show main:$HOME',
   ];
 
@@ -225,6 +264,16 @@ test('run as a hook, the file denies a refused call also when started through a 
   const pluginFolder = fileURLToPath(new URL('../../..', import.meta.url));
 
   assert.equal(run.stdout, hookOutput(input, pluginFolder));
+});
+
+test('run as a hook, the file takes the plugin folder three levels above it as the plugin root', () => {
+  const script = fileURLToPath(new URL('weeds.ts', import.meta.url));
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL('gardener-hook.ts', import.meta.url))], {
+    input: JSON.stringify(bash(`node "${script}" lines`, gardener)),
+    encoding: 'utf8',
+  });
+
+  assert.equal(run.stdout, '');
 });
 
 test('a script path that climbs out of the plugin is refused', () => {

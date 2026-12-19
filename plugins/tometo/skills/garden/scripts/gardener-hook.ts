@@ -105,7 +105,7 @@ function isAllowed(words: readonly string[], pluginRoot: string): boolean {
       return (
         first !== undefined &&
         readingCommands.includes(first) &&
-        !words.slice(2).some((word) => startsProgramOrWrites(first, word))
+        !words.some((word) => startsProgramOrWrites(first, word))
       );
     }
     case 'find': {
