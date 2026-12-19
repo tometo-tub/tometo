@@ -76,7 +76,8 @@ Right after its fetch, a sync asks GitHub's public API once for each new tip of 
 no token, sending the owner, the repository and the class; any other host is not asked) whether active `creation`
 and `update` rules guard the branch, an `update` rule that allows fetch and merge not counting. It records a guarded
 tip in `refs/tometo-local/guarded/beds/<class>` and the tip it asked about in `refs/tometo-local/checked/beds/<class>`.
-A failed or unclear answer, such as the 404 a private repository gives, counts as not guarded for that tip; a branch
+A failed or unclear answer, such as the 404 a private repository gives, counts as not guarded for that tip until
+origin's bed moves (`git update-ref -d refs/tometo-local/checked/beds/<class>` makes the next sync ask again); a branch
 under `tometo/beds/` that names no class is not asked about. The answer says which rules apply now, not who pushed the
 tip: an actor the rules let bypass them, or a push made before they were in force, reads as guarded.
 
