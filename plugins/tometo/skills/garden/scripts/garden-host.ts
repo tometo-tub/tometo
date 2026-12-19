@@ -30,11 +30,13 @@ const branchRules = z.array(
 export type BedGuard = 'guarded' | 'open';
 
 function rulesUrl(originUrl: string, bedClass: string, apiBase: string): string | undefined {
-  const [, owner, repo] = githubOrigin.map((pattern) => pattern.exec(originUrl)).find((match) => match !== null) ?? [];
+  const repository = githubOrigin
+    .map((pattern) => pattern.exec(originUrl)?.slice(1).join('/'))
+    .find((found) => found !== undefined);
 
-  return owner === undefined || repo === undefined || repo === '.' || repo === '..'
+  return repository === undefined || repository.endsWith('/.') || repository.endsWith('/..')
     ? undefined
-    : `${apiBase}/repos/${owner}/${repo}/rules/branches/${sharedBed(bedClass)}`;
+    : `${apiBase}/repos/${repository}/rules/branches/${sharedBed(bedClass)}`;
 }
 
 /** How origin's host guards the class's shared bed. */
@@ -64,13 +66,11 @@ export function sharedBedGuard(
 
 const askScript = fileURLToPath(new URL('./garden-host-ask.ts', import.meta.url));
 
-// The answer's JSON, or undefined when the host could not be asked or did not answer 200 within the time.
+// The answer's JSON, or undefined when the host could not be asked or did not answer 200 within the time: the ask
+// script then prints nothing.
 function askHost(url: string): unknown {
+  // Stryker disable next-line MuirProteusJsNumericLiteral: a millisecond either way changes nothing a test can see
   const asked = spawnSync(process.execPath, [askScript, url], { encoding: 'utf8', timeout: 20_000 });
-
-  if (asked.status !== 0) {
-    return undefined;
-  }
 
   try {
     return JSON.parse(asked.stdout);
