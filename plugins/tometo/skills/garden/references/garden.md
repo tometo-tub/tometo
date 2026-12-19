@@ -244,7 +244,7 @@ from this clone's own to the last of origin's tips the bed took, and `clear` the
 reviewed it. `bed` records both ends under `refs/tometo-local/unreviewed/beds/<class>/` before it merges, so a failed
 run, a stopped pass, origin's bed deleted, or this clone's own bed shared back loses none of them, and names the range
 on every run until `clear` runs; a new bed drops an old record. When no range is recorded yet and origin's bed is at a
-tip the last sync found guarded (how a sync asks GitHub is at the top of this file), `bed` records nothing and prints `trusted: true` in place of `taken`
+tip the last sync found guarded (the paragraph above that starts "Right after its fetch" says how a sync asks GitHub), `bed` records nothing and prints `trusted: true` in place of `taken`
 and `clear`. It exits 2, merging nothing, when origin's bed no
 longer holds commits it took that no human reviewed (rewritten, or a squash-landed bed shared anew). One range cannot
 leave out this clone's commits that another clone tended on top of: when two clones take turns on a class with no
