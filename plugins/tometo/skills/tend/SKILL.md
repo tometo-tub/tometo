@@ -192,7 +192,7 @@ session: any file the range changes can run in the install or the checks of step
 report gives the `clear` command from the JSON, for the human to run once they have reviewed the range, and says to
 start any other work in a new session; you never run `clear` yourself. `bed` exits 2 when origin's bed no longer holds commits it took that no human reviewed: report
 that as any refusal. Only this step and your permission rules hold that gate. When its JSON has `trusted` instead of
-`taken`, origin's host enforces a rule on who may update the shared bed, so the commits taken from it need no such
+`taken`, origin's host enforces rules on who may create and update the shared bed, so the commits taken from it need no such
 stop; say in the report that the bed took them as trusted.
 When its `deps` is `install`, run the command its `install` field names before anything else in the bed: the bed has
 no dependencies until you do. When it is `linked` and a later step changes the bed's dependencies (a new lint

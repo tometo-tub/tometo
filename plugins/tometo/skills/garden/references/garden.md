@@ -21,6 +21,8 @@ garden's refs are out of their way, and the `tometo` prefix names everything the
                                            beds other clones closed
   refs/tometo-local/unpushed/beds/<class>  (git ref) a bed a sync set out to push and did not see land, which the next
                                            sync pushes again
+  refs/tometo-local/guarded/beds/<class>   (git ref) a tip of origin's bed that origin's host guarded when fetched
+  refs/tometo-local/checked/beds/<class>   (git ref) the tip of origin's bed the last answer of origin's host was for
   refs/heads/tometo/tend/<class>           a tend pass's bed branch
   .claude/worktrees/tometo-<class>/        a tend pass's bed: a worktree on tometo/tend/<class>
   .tometo/patterns.json                    optional: this repository's own census patterns; each census the garden
@@ -229,9 +231,12 @@ and `taken` and `clear` while the bed holds taken commits: `taken` is their rang
 from this clone's own to the last of origin's tips the bed took, and `clear` the command a human runs once they have
 reviewed it. `bed` records both ends under `refs/tometo-local/unreviewed/beds/<class>/` before it merges, so a failed
 run, a stopped pass, origin's bed deleted, or this clone's own bed shared back loses none of them, and names the range
-on every run until `clear` runs; a new bed drops an old record. When no range is recorded yet and GitHub's public API
-lists an active `update` rule for origin's `tometo/beds/<class>` (asked with no token; any other host, answer or
-failure counts as no rule), `bed` records nothing and prints `trusted: true` in place of `taken` and `clear`. It exits 2, merging nothing, when origin's bed no
+on every run until `clear` runs; a new bed drops an old record. When no range is recorded yet and origin's bed is at a
+tip the last sync found guarded, `bed` records nothing and prints `trusted: true` in place of `taken` and `clear`. A
+sync that shares asks GitHub's public API once for each new tip of origin's `tometo/beds/<class>` it fetches (with no
+token; any other host is not asked) whether active `creation` and `update` rules guard the branch, and records a
+guarded tip in `refs/tometo-local/guarded/beds/<class>` and the tip it asked about in
+`refs/tometo-local/checked/beds/<class>`; a failed or unclear answer is asked again on the next sync. It exits 2, merging nothing, when origin's bed no
 longer holds commits it took that no human reviewed (rewritten, or a squash-landed bed shared anew). One range cannot
 leave out this clone's commits that another clone tended on top of: when two clones take turns on a class with no
 `clear` between, the range shows this clone's commits too, and the gate may stop for them. The range also shows base

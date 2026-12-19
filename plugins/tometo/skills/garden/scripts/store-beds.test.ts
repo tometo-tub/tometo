@@ -14,6 +14,9 @@ import { bareRemote, planted, remoteHook, sharedPair, runGarden, gardenScript, w
 import { bedFromMain, cli, homeAt } from './test-weeds.ts';
 import { bedBranch, bedFolder } from './garden-names.ts';
 import { makeBed } from './garden-bed.ts';
+import type { BedGuard } from './garden-host.ts';
+import { fetchedBedRef, guardedBedRef } from './store-beds.ts';
+import type { BedGuardCheck } from './store-beds.ts';
 
 function gitTop(dir: string): string {
   return git(dir, ['rev-parse', '--show-toplevel']);
@@ -750,34 +753,83 @@ test('a bed that took commits from another clone prints the command that clears 
   );
 });
 
-test("a bed whose host restricts updates to origin's shared bed takes its commits as trusted, recording none", (t) => {
-  const { second } = claimedInSecondClone(t);
-  const origins: string[] = [];
+function guardAnswering(answer: BedGuard): { readonly asked: string[]; readonly guard: BedGuardCheck } {
+  const asked: string[] = [];
 
-  const made = makeBed(gitTop(second), 'any-type', 'main', (originUrl, bedClass) => {
-    origins.push(`${bedClass} ${originUrl}`);
+  return {
+    asked,
+    guard: (originUrl, bedClass) => {
+      asked.push(`${bedClass} ${originUrl}`);
 
-    return true;
-  });
+      return answer;
+    },
+  };
+}
+
+test("a bed whose host guards origin's shared bed takes its commits as trusted, recording none", (t) => {
+  const { second } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('guarded');
+  sync(openClone(second), { attempts: 1, guard });
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  const made = makeBed(gitTop(second), 'any-type', 'main');
 
   assert.deepEqual(
-    [made.taken, made.trusted, origins, git(second, ['for-each-ref', 'refs/tometo-local/unreviewed'])],
+    [made.taken, made.trusted, asked, git(second, ['for-each-ref', 'refs/tometo-local/unreviewed'])],
     [undefined, true, [`any-type ${git(second, ['remote', 'get-url', 'origin'])}`], ''],
   );
 });
 
-test('a bed still names the commits it took before its host restricted updates, and does not ask', (t) => {
+test("a bed whose host leaves origin's shared bed open records the commits it takes", (t) => {
+  const { second } = tendedInFirstClone(t);
+  sync(openClone(second), { attempts: 1, guard: guardAnswering('open').guard });
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  const made = makeBed(gitTop(second), 'any-type', 'main');
+
+  assert.deepEqual([made.trusted, typeof made.taken], [undefined, 'string']);
+});
+
+test('a sync asks the host about a shared bed once for each tip it fetches', (t) => {
+  const { second } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
+
+  sync(openClone(second), { attempts: 1, guard });
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.equal(asked.length, 1);
+});
+
+test('a sync whose host gave no answer about a shared bed asks again on the next sync', (t) => {
+  const { second } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('unknown');
+
+  sync(openClone(second), { attempts: 1, guard });
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.equal(asked.length, 2);
+});
+
+test('a garden that does not share asks no host about a shared bed', (t) => {
+  const { second } = tendedInFirstClone(t);
+  git(second, ['config', 'tometo.share', 'false']);
+  const { asked, guard } = guardAnswering('guarded');
+
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.deepEqual(asked, []);
+});
+
+test('a bed still names the commits it took before its host guarded origin, and stays untrusted', (t) => {
   const { second } = claimedInSecondClone(t);
   const before = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']).summary.get('taken');
-  const asked: string[] = [];
+  git(second, ['update-ref', guardedBedRef('any-type'), fetchedBedRef('any-type')]);
 
-  const made = makeBed(gitTop(second), 'any-type', 'main', (originUrl) => {
-    asked.push(originUrl);
+  const made = makeBed(gitTop(second), 'any-type', 'main');
 
-    return true;
-  });
-
-  assert.deepEqual([made.taken, made.trusted, asked], [before, undefined, []]);
+  assert.deepEqual([made.taken, made.trusted], [before, undefined]);
 });
 
 test("a regrown weed in a second clone reads not on the base from the first clone's shared bed", (t) => {

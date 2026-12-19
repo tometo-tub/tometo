@@ -1,8 +1,8 @@
-// node garden-host-ask.ts <url>: GET a GitHub API URL with no token and print its body; exit 1 unless it answers 200.
-// Run as a child of garden-host.ts, whose callers are synchronous.
+// node garden-host-ask.ts <url>: GET a URL that garden-host.ts built with no token and print its body; exit 1 unless it
+// answers 200. Run as a child of garden-host.ts, whose callers are synchronous.
 const [url] = process.argv.slice(2);
 
-if (url === undefined || !url.startsWith('https://api.github.com/')) {
+if (url === undefined) {
   process.exitCode = 1;
 } else {
   try {

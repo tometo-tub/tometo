@@ -27,7 +27,7 @@
 //                                           the base's commit; prints {bed, branch, start, created, run, tool,
 //                                           back, deps, taken?, clear?, trusted?}: taken the range of origin's bed
 //                                           commits no human has reviewed yet, clear the command that forgets them,
-//                                           trusted when GitHub restricts updates to origin's bed instead; run and
+//                                           trusted instead when GitHub guarded the tip a sync fetched; run and
 //                                           tool the forms that run a package script and a tool in the bed from
 //                                           the checkout (for this bed's package manager, with <script>, <tool>
 //                                           and <args> to fill in), back the call that

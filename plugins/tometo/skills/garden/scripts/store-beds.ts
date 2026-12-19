@@ -1,6 +1,7 @@
 // The shared beds: which bed branches a sync pushes to origin as the branch tometo/beds/<class>, which stay local and
 // why.
 import { ownCommits } from './store-bed-commits.ts';
+import type { BedGuard } from './garden-host.ts';
 import { bedBranch, bedBranchRefs, fetchedBedsNamespace, localNamespace, sharedBedRef } from './garden-names.ts';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
 import {
@@ -20,6 +21,60 @@ import type { Clone } from './store-log.ts';
 
 export function fetchedBedRef(weedClass: string): string {
   return `${fetchedBedsNamespace}${weedClass}`;
+}
+
+// The tip of origin's bed a sync fetched while origin's host guarded it, and the tip a sync last asked the host about,
+// so a sync asks once for each tip.
+const guardedBeds = `${localNamespace}guarded/beds/`;
+const checkedBeds = `${localNamespace}checked/beds/`;
+
+export function guardedBedRef(weedClass: string): string {
+  return `${guardedBeds}${weedClass}`;
+}
+
+function checkedBedRef(weedClass: string): string {
+  return `${checkedBeds}${weedClass}`;
+}
+
+export type BedGuardCheck = (originUrl: string, weedClass: string) => BedGuard;
+
+/** Asks origin's host about each fetched shared bed whose tip it has not answered for yet, and drops the answers for
+ * beds origin no longer has. */
+export function checkBedGuards(clone: Clone, tips: BedTips, originUrl: string, guard: BedGuardCheck): void {
+  const updates = [...tips].flatMap(([name, oid]) => {
+    const answered = [guardedBeds, checkedBeds].find((prefix) => name.startsWith(prefix));
+
+    if (answered !== undefined) {
+      return tips.has(fetchedBedRef(name.slice(answered.length))) ? [] : [`delete ${name}\n`];
+    }
+
+    if (!name.startsWith(fetchedBedsNamespace)) {
+      return [];
+    }
+
+    const weedClass = name.slice(fetchedBedsNamespace.length);
+
+    if (tips.get(checkedBedRef(weedClass)) === oid) {
+      return [];
+    }
+
+    const answer = guard(originUrl, weedClass);
+
+    if (answer === 'unknown') {
+      return [];
+    }
+
+    const guarded = guardedBedRef(weedClass);
+
+    return [
+      `update ${checkedBedRef(weedClass)} ${oid}\n`,
+      answer === 'guarded' ? `update ${guarded} ${oid}\n` : `delete ${guarded}\n`,
+    ];
+  });
+
+  if (updates.length > 0) {
+    git(clone.path, ['update-ref', '--stdin'], { input: updates.join('') });
+  }
 }
 
 // The taken commits of a bed: where another clone's commits it took, and no human has reviewed, start and end. Kept in
@@ -173,9 +228,15 @@ export interface MarkedBeds {
   readonly [marked]: BedPlan;
 }
 
-export function planBeds(clone: Clone, leaving: readonly { readonly path: string }[]): BedPlan {
-  // Stryker disable next-line ArrayDeclaration: equivalent, with no prefix git lists every ref, and only the refs under these three are read from the list
-  const tips = refsUnder(clone.path, [bedBranchRefs, fetchedBedsNamespace, unpushedBeds]);
+/** The tips of every bed ref a sync reads, by ref name: bed branches, origin's fetched beds, and this clone's marks on them. */
+export type BedTips = ReadonlyMap<string, string>;
+
+export function bedTips(clone: Clone): BedTips {
+  // Stryker disable next-line ArrayDeclaration: equivalent, with no prefix git lists every ref, and only the refs under these are read from the list
+  return refsUnder(clone.path, [bedBranchRefs, fetchedBedsNamespace, unpushedBeds, guardedBeds, checkedBeds]);
+}
+
+export function planBeds(clone: Clone, tips: BedTips, leaving: readonly { readonly path: string }[]): BedPlan {
   const candidates = [...tips].flatMap(([name, oid]) => {
     const weedClass = name.slice(bedBranchRefs.length);
 

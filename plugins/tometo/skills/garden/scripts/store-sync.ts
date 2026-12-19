@@ -1,17 +1,13 @@
 // Sharing with origin: fetch origin's garden refs, merge its log into the local one, give back claims a sync lost, settle
 // the census, and push the log, the census and the beds.
 import type { SpawnSyncReturns } from 'node:child_process';
-import {
-  fetchedBedsNamespace,
-  fetchedNamespace,
-  localNamespace,
-  sharedBedRefs,
-  sharedNamespace,
-} from './garden-names.ts';
+import { fetchedBedsNamespace, fetchedNamespace, sharedBedRefs, sharedNamespace } from './garden-names.ts';
 import { eventPathPattern, parseEvent, planGiveBack, releasesOfLostClaims } from './log.ts';
 import { escapeUnprintable } from './log-fields.ts';
 import type { LostClaim } from './log.ts';
-import { markUnpushed, planBeds, pushBeds } from './store-beds.ts';
+import { bedTips, checkBedGuards, markUnpushed, planBeds, pushBeds } from './store-beds.ts';
+import type { BedGuardCheck } from './store-beds.ts';
+import { sharedBedGuard } from './garden-host.ts';
 import {
   censusNotes,
   censusRef,
@@ -114,6 +110,8 @@ export interface SyncOptions {
   readonly wait?: ((ms: number) => void) | undefined;
   readonly timeoutMs?: number;
   readonly census?: string | undefined;
+  /** How origin's host guards a shared bed; GitHub's rules by default. */
+  readonly guard?: BedGuardCheck | undefined;
 }
 
 /** The sync options a test may set: how a sync waits between tries, and its time limit. */
@@ -273,8 +271,10 @@ function declined(porcelain: string): boolean {
   return [...pushReport(porcelain).values()].some(({ flag }) => flag === '!');
 }
 
-// A fetch lost to another sync of this repository, which held or moved the shared ref first.
-const lostSharedRefLock = `cannot lock ref '${localNamespace}shared`;
+// A fetch lost to another sync of this repository, which held or moved a fetched ref first.
+const lostFetchedRefLocks = [fetchedNamespace, fetchedBedsNamespace].map(
+  (namespace) => `cannot lock ref '${namespace}`,
+);
 
 interface Failure {
   readonly state: 'behind' | 'offline' | 'read-only';
@@ -294,7 +294,9 @@ function failureOf(
 }
 
 function fetchRefusal({ stderr }: SpawnSyncReturns<string>): Failure {
-  return { state: stderr.includes(lostSharedRefLock) ? 'behind' : 'offline', reason: gitReason(stderr) };
+  const lost = lostFetchedRefLocks.some((lock) => stderr.includes(lock));
+
+  return { state: lost ? 'behind' : 'offline', reason: gitReason(stderr) };
 }
 
 function pushRefusal({ stdout, stderr }: SpawnSyncReturns<string>): Failure {
@@ -382,7 +384,7 @@ type Tried = SyncResult & Learned & { readonly recorded?: Recorded | undefined }
 
 function syncWithOrigin(
   clone: Clone,
-  { attempts, wait = sleep, timeoutMs = networkTimeoutMs, census: pendingSha }: SyncOptions,
+  { attempts, wait = sleep, timeoutMs = networkTimeoutMs, census: pendingSha, guard = sharedBedGuard }: SyncOptions,
   now: Date,
 ): Learned & { readonly result: SyncResult; readonly recorded: Recorded | undefined } {
   const urls = originUrls(clone.path);
@@ -402,7 +404,7 @@ function syncWithOrigin(
       givenBack: givenBackThisTry,
       unpushedBeds,
       ...result
-    } = syncOnce(clone, { fetchUrl, pushUrl, timeoutMs, pendingSha, now });
+    } = syncOnce(clone, { fetchUrl, pushUrl, timeoutMs, pendingSha, now, guard });
     givenBack = [...givenBack, ...givenBackThisTry];
     // A try keeps the shared content of each conflict, so a later try lists the path again only after origin changed it
     // again; a skipped file stays skipped on every try, so the tries list it once.
@@ -423,6 +425,7 @@ interface Attempt {
   readonly timeoutMs: number;
   readonly pendingSha: string | undefined;
   readonly now: Date;
+  readonly guard: BedGuardCheck;
 }
 
 interface GivenBack {
@@ -519,7 +522,9 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     notes: censusNotes(settled.ignored, localCensus),
   };
 
-  const beds = markUnpushed(clone, planBeds(clone, leaving));
+  const tips = bedTips(clone);
+  checkBedGuards(clone, tips, fetchUrl, attempt.guard);
+  const beds = markUnpushed(clone, planBeds(clone, tips, leaving));
 
   const pushed =
     upToDate && !censusAhead

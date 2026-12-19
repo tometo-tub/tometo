@@ -86,8 +86,9 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     the bed another clone shared that no human has reviewed yet, with `clear`, the command that forgets them. The tend
     pass lists their files before any install or check runs, and stops for a human when they leave any file
     different from the base; `bed` names the range on every run until that human runs `clear`, and exits 2 when origin's bed
-    no longer holds such commits. When GitHub reports an active rule that restricts updates to the shared bed's
-    branch, `bed` prints `trusted` instead and records nothing, and the pass does not stop. A class tended again before its bed lands is tended in the same bed.
+    no longer holds such commits. When GitHub reported active rules that restrict both creating and updating the
+    shared bed's branch for the tip a sync fetched, `bed` prints `trusted` instead and records nothing, and the pass
+    does not stop. A class tended again before its bed lands is tended in the same bed.
   - Close: closes the class as tended, one-off or kept. A tended close names the bed and where each of its checks
     lives (`--check` once per check file, each a file the tended bed commit holds, `./a` and `a` recorded once as
     `a`; the event's `check` field joins them with `, `), and shares the bed on `origin` as the branch

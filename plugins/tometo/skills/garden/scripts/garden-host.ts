@@ -1,5 +1,6 @@
-// What origin's host says about a shared bed: whether a rule it enforces restricts who updates the branch
-// tometo/beds/<class>. Only GitHub is asked, through its public API with no token; any failure to ask reads as no rule.
+// What origin's host says about a shared bed: whether the rules it enforces keep every writer but those it lets bypass
+// them from creating or updating the branch tometo/beds/<class>. Only GitHub is asked, through its public API with no
+// token.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -11,33 +12,54 @@ const githubOrigin = [
   /^ssh:\/\/git@github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/,
 ];
 
-// GitHub lists only the rules in force (a ruleset in evaluate or disabled mode lists none), for a branch that need not
-// exist yet.
-const branchRules = z.array(z.object({ type: z.string() }));
+const githubApi = 'https://api.github.com';
 
-function rulesUrl(originUrl: string, bedClass: string): string | undefined {
+// GitHub lists only the rules in force (a ruleset in evaluate or disabled mode lists none), for a branch that need not
+// exist yet. An update rule that allows fetch and merge lets a fork's branch take its upstream's commits.
+const branchRules = z.array(
+  z.object({
+    type: z.string(),
+    parameters: z.object({ update_allows_fetch_and_merge: z.boolean().optional() }).optional(),
+  }),
+);
+
+/**
+ * `guarded` when the host restricts both creating and updating the shared bed, `open` when it does not or is not
+ * GitHub, `unknown` when it could not be asked or gave no list of rules.
+ */
+export type BedGuard = 'guarded' | 'open' | 'unknown';
+
+function rulesUrl(originUrl: string, bedClass: string, apiBase: string): string | undefined {
   const [, owner, repo] = githubOrigin.map((pattern) => pattern.exec(originUrl)).find((match) => match !== null) ?? [];
 
   return owner === undefined || repo === undefined || repo === '.' || repo === '..'
     ? undefined
-    : `https://api.github.com/repos/${owner}/${repo}/rules/branches/${sharedBed(bedClass)}`;
+    : `${apiBase}/repos/${owner}/${repo}/rules/branches/${sharedBed(bedClass)}`;
 }
 
-/** Whether origin's host enforces a rule that restricts updates to the class's shared bed. */
-export function bedUpdatesRestricted(
+/** How origin's host guards the class's shared bed. */
+export function sharedBedGuard(
   originUrl: string,
   bedClass: string,
   ask: (url: string) => unknown = askHost,
-): boolean {
-  const url = rulesUrl(originUrl, bedClass);
+  apiBase: string = githubApi,
+): BedGuard {
+  const url = rulesUrl(originUrl, bedClass, apiBase);
 
   if (url === undefined) {
-    return false;
+    return 'open';
   }
 
   const rules = branchRules.safeParse(ask(url));
 
-  return rules.success && rules.data.some(({ type }) => type === 'update');
+  if (!rules.success) {
+    return 'unknown';
+  }
+
+  const restricts = (type: string): boolean =>
+    rules.data.some((rule) => rule.type === type && rule.parameters?.update_allows_fetch_and_merge !== true);
+
+  return restricts('update') && restricts('creation') ? 'guarded' : 'open';
 }
 
 const askScript = fileURLToPath(new URL('./garden-host-ask.ts', import.meta.url));

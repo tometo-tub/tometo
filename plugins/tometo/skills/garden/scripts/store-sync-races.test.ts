@@ -414,6 +414,23 @@ test("a sync whose fetch finds a fetched ref's lock left behind ends behind with
   );
 });
 
+test("a sync whose fetch finds a fetched shared bed's lock left behind ends behind with git's reason", (t) => {
+  const dir = planted(t);
+  const remote = bareRemote(dir);
+  addWeed(dir, 'src/a.ts:1');
+  sync(openClone(dir), { attempts: 1 });
+  git(dir, ['push', '-q', remote, 'HEAD:refs/heads/tometo/beds/any-type']);
+  mkdirSync(join(dir, '.git', 'refs', 'tometo-local', 'shared-beds'), { recursive: true });
+  writeFileSync(join(dir, '.git', 'refs', 'tometo-local', 'shared-beds', 'any-type.lock'), '');
+
+  const result = sync(openClone(dir), { attempts: 1 });
+
+  assert.deepEqual(
+    [result.state, result.reason?.includes("cannot lock ref 'refs/tometo-local/shared-beds/any-type'")],
+    ['behind', true],
+  );
+});
+
 test('an atomic push origin refused one ref of for its own reason lost no race, though the other ref reports the failed transaction', () => {
   const porcelain = [
     '!\trefs/tometo/log:refs/tometo/log\t[remote rejected] (atomic transaction failed)',

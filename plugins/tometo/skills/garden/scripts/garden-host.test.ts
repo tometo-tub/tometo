@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bedUpdatesRestricted } from './garden-host.ts';
+import { sharedBedGuard } from './garden-host.ts';
+import { serve } from './test-serve.ts';
 
-const updateRule = { type: 'update', ruleset_source_type: 'Repository', ruleset_source: 'o/r', ruleset_id: 1 };
+const rule = { ruleset_source_type: 'Repository', ruleset_source: 'o/r', ruleset_id: 1 };
+const updateRule = { ...rule, type: 'update' };
+const creationRule = { ...rule, type: 'creation' };
 
 function asked(answer: unknown): { readonly urls: string[]; readonly ask: (url: string) => unknown } {
   const urls: string[] = [];
@@ -17,37 +20,54 @@ function asked(answer: unknown): { readonly urls: string[]; readonly ask: (url: 
   };
 }
 
-test("a GitHub origin whose host lists an update rule for the class's shared bed restricts its updates", () => {
-  const { urls, ask } = asked([updateRule]);
+test("a GitHub origin whose host restricts both updates and creations of the class's shared bed guards it", () => {
+  const { urls, ask } = asked([updateRule, creationRule]);
 
   assert.deepEqual(
-    [bedUpdatesRestricted('https://github.com/o/r.git', 'any-type', ask), urls],
-    [true, ['https://api.github.com/repos/o/r/rules/branches/tometo/beds/any-type']],
+    [sharedBedGuard('https://github.com/o/r.git', 'any-type', ask), urls],
+    ['guarded', ['https://api.github.com/repos/o/r/rules/branches/tometo/beds/any-type']],
   );
 });
 
-test('rules that do not restrict updates leave the shared bed unrestricted', () => {
-  const { ask } = asked([
-    { ...updateRule, type: 'non_fast_forward' },
-    { ...updateRule, type: 'deletion' },
-  ]);
-
-  assert.equal(bedUpdatesRestricted('https://github.com/o/r', 'any-type', ask), false);
+test('a host that restricts updates but not creations leaves the shared bed open, as any writer can create it anew', () => {
+  assert.equal(sharedBedGuard('https://github.com/o/r', 'any-type', asked([updateRule]).ask), 'open');
 });
 
-test('an answer the host could not give, or that is not a list of rules, leaves the shared bed unrestricted', () => {
+test("an update rule that lets the branch follow its upstream's leaves the shared bed open", () => {
+  const followsUpstream = { ...updateRule, parameters: { update_allows_fetch_and_merge: true } };
+  const followsNothing = { ...updateRule, parameters: { update_allows_fetch_and_merge: false } };
+
+  assert.deepEqual(
+    [
+      [followsUpstream, creationRule],
+      [followsNothing, creationRule],
+    ].map((rules) => sharedBedGuard('https://github.com/o/r', 'any-type', asked(rules).ask)),
+    ['open', 'guarded'],
+  );
+});
+
+test('rules that restrict neither updates nor creations leave the shared bed open', () => {
+  const { ask } = asked([
+    { ...rule, type: 'non_fast_forward' },
+    { ...rule, type: 'deletion' },
+  ]);
+
+  assert.equal(sharedBedGuard('https://github.com/o/r', 'any-type', ask), 'open');
+});
+
+test('an answer the host could not give, or that is not a list of rules, is not known', () => {
   assert.deepEqual(
     [undefined, { message: 'Not Found' }, [{ kind: 'update' }], 'update'].map((answer) =>
-      bedUpdatesRestricted('https://github.com/o/r', 'any-type', asked(answer).ask),
+      sharedBedGuard('https://github.com/o/r', 'any-type', asked(answer).ask),
     ),
-    [false, false, false, false],
+    ['unknown', 'unknown', 'unknown', 'unknown'],
   );
 });
 
 test("the SSH forms of a GitHub origin ask about the same repository's shared bed", () => {
   const { urls, ask } = asked([]);
-  bedUpdatesRestricted('git@github.com:o/r.git', 'any-type', ask);
-  bedUpdatesRestricted('ssh://git@github.com/o/r.git', 'any-type', ask);
+  sharedBedGuard('git@github.com:o/r.git', 'any-type', ask);
+  sharedBedGuard('ssh://git@github.com/o/r.git', 'any-type', ask);
 
   assert.deepEqual(urls, [
     'https://api.github.com/repos/o/r/rules/branches/tometo/beds/any-type',
@@ -55,8 +75,8 @@ test("the SSH forms of a GitHub origin ask about the same repository's shared be
   ]);
 });
 
-test('an origin on another host, on a path, or naming more than an owner and a repository is not asked', () => {
-  const { urls, ask } = asked([updateRule]);
+test('an origin on another host, on a path, or naming more than an owner and a repository is open and not asked', () => {
+  const { urls, ask } = asked([updateRule, creationRule]);
 
   assert.deepEqual(
     [
@@ -65,8 +85,30 @@ test('an origin on another host, on a path, or naming more than an owner and a r
       'https://github.com/o/r/extra',
       'https://github.com.evil.example/o/r',
       'https://github.com/o/../r',
-    ].map((url) => bedUpdatesRestricted(url, 'any-type', ask)),
-    [false, false, false, false, false],
+    ].map((url) => sharedBedGuard(url, 'any-type', ask)),
+    ['open', 'open', 'open', 'open', 'open'],
   );
   assert.deepEqual(urls, []);
+});
+
+// Answers as GitHub's rules endpoint would for the classes guarded and listed, a body that is not JSON for the class
+// garbled, and 404 for any other path.
+const rulesServer = `require("node:http").createServer((request, response) => {
+  const rules = '[{"type":"update"},{"type":"creation"}]';
+  const bodies = { "/repos/o/r/rules/branches/tometo/beds/guarded": rules, "/repos/o/r/rules/branches/tometo/beds/garbled": "<html>" };
+  const body = bodies[request.url];
+  response.writeHead(body === undefined ? 404 : 200, { "content-type": "application/json" });
+  response.end(body ?? '{"message":"Not Found"}');
+}).listen(0, "127.0.0.1", function () { process.stdout.write(String(this.address().port)); });`;
+
+test('the host is asked over HTTP: a 200 with rules guards, a body that is not JSON or a 404 is not known', async (t) => {
+  const port = await serve(t, rulesServer);
+  const apiBase = `http://127.0.0.1:${port}`;
+
+  assert.deepEqual(
+    ['guarded', 'garbled', 'missing'].map((bedClass) =>
+      sharedBedGuard('https://github.com/o/r', bedClass, undefined, apiBase),
+    ),
+    ['guarded', 'unknown', 'unknown'],
+  );
 });

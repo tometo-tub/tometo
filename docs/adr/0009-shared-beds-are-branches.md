@@ -33,8 +33,14 @@ required reviews, signed commits), and a host can say whether such a rule is in 
 - ADR 0004's "never the repository's branches" no longer holds for shared beds; it still holds for the log and census.
 - Trust (the maintainer's ruling, 2026-12-18: "1. Trust bar: Build B′."): `garden.ts bed` takes another clone's
   commits without recording them for review only when GitHub's `GET /repos/{owner}/{repo}/rules/branches/<branch>`,
-  asked with no token, lists an `update` rule for `tometo/beds/<class>`. GitHub lists only rules in force (a ruleset in
-  `evaluate` or `disabled` mode lists none). Any other answer, host or failure keeps the stop. Limits: the answer is
-  cached publicly for up to 60 seconds, so a rule removed less than a minute ago can still read as in force; it does
-  not say who may bypass the rule; and commits a bed took before the rule existed stay recorded until a human clears
-  them.
+  asked with no token, lists both a `creation` and an `update` rule for `tometo/beds/<class>`, the `update` rule
+  without `update_allows_fetch_and_merge`. An update rule alone is not enough: a bed is usually deleted once it lands,
+  and any writer could then create it anew. GitHub lists only rules in force (a ruleset in `evaluate` or `disabled`
+  mode lists none). Any other answer, host or failure keeps the stop. The sync asks, once for each tip of a shared bed
+  it fetches, and records a guarded tip in `refs/tometo-local/guarded/beds/<class>`; `bed` trusts only that tip, and
+  only while no record is open. A garden that does not share asks nothing. Limits: the answer is cached publicly for
+  up to 60 seconds, so a rule removed less than a minute ago can still read as in force; it does not say who may
+  bypass the rule, so a CI gardener must push as an app or deploy key on the bypass list, not with the workflow's own
+  token; it says nothing about a tip pushed before the rule existed or while it was off, so the README asks to delete
+  existing shared beds when adding the ruleset; and commits a bed took before the rule existed stay recorded until a
+  human clears them.
