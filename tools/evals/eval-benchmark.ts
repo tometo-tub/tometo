@@ -211,7 +211,7 @@ export function writeBenchmark(iteration: string, skillName: string, timestamp: 
     configs: [first, second],
     skillName,
     skillPath: configs[first] ?? '',
-    executorModel: models.join(', '),
+    executorModel: models.filter((model) => folders.some(({ evalName }) => evalName.endsWith(`-${model}`))).join(', '),
     timestamp,
   });
 
