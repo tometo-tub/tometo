@@ -24,10 +24,10 @@ const branchRules = z.array(
 );
 
 /**
- * `guarded` when the host restricts both creating and updating the shared bed, `open` when it does not or is not
- * GitHub, `unknown` when it could not be asked or gave no list of rules.
+ * `guarded` when the host restricts both creating and updating the shared bed; `open` when it does not, is not GitHub,
+ * could not be asked or gave no list of rules (a private repository answers 404 to a request with no token).
  */
-export type BedGuard = 'guarded' | 'open' | 'unknown';
+export type BedGuard = 'guarded' | 'open';
 
 function rulesUrl(originUrl: string, bedClass: string, apiBase: string): string | undefined {
   const [, owner, repo] = githubOrigin.map((pattern) => pattern.exec(originUrl)).find((match) => match !== null) ?? [];
@@ -53,7 +53,7 @@ export function sharedBedGuard(
   const rules = branchRules.safeParse(ask(url));
 
   if (!rules.success) {
-    return 'unknown';
+    return 'open';
   }
 
   const restricts = (type: string): boolean =>

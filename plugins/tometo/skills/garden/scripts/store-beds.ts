@@ -4,6 +4,7 @@ import { ownCommits } from './store-bed-commits.ts';
 import type { BedGuard } from './garden-host.ts';
 import { bedBranch, bedBranchRefs, fetchedBedsNamespace, localNamespace, sharedBedRef } from './garden-names.ts';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
+import { classPattern } from './log-fields.ts';
 import {
   git,
   gitReason,
@@ -38,8 +39,11 @@ function checkedBedRef(weedClass: string): string {
 
 export type BedGuardCheck = (originUrl: string, weedClass: string) => BedGuard;
 
-/** Asks origin's host about each fetched shared bed whose tip it has not answered for yet, and drops the answers for
- * beds origin no longer has. */
+/**
+ * Asks origin's host about each fetched shared bed of a class whose tip it has not answered for yet, and drops the
+ * answers for beds origin no longer has. A branch under tometo/beds/ that names no class is never asked about. The
+ * answers only save asking again, so a write another sync wins is left to it.
+ */
 export function checkBedGuards(clone: Clone, tips: BedTips, originUrl: string, guard: BedGuardCheck): void {
   const updates = [...tips].flatMap(([name, oid]) => {
     const answered = [guardedBeds, checkedBeds].find((prefix) => name.startsWith(prefix));
@@ -48,19 +52,13 @@ export function checkBedGuards(clone: Clone, tips: BedTips, originUrl: string, g
       return tips.has(fetchedBedRef(name.slice(answered.length))) ? [] : [`delete ${name}\n`];
     }
 
-    if (!name.startsWith(fetchedBedsNamespace)) {
-      return [];
-    }
-
     const weedClass = name.slice(fetchedBedsNamespace.length);
 
-    if (tips.get(checkedBedRef(weedClass)) === oid) {
+    if (!name.startsWith(fetchedBedsNamespace) || !classPattern.test(weedClass)) {
       return [];
     }
 
-    const answer = guard(originUrl, weedClass);
-
-    if (answer === 'unknown') {
+    if (tips.get(checkedBedRef(weedClass)) === oid) {
       return [];
     }
 
@@ -68,12 +66,12 @@ export function checkBedGuards(clone: Clone, tips: BedTips, originUrl: string, g
 
     return [
       `update ${checkedBedRef(weedClass)} ${oid}\n`,
-      answer === 'guarded' ? `update ${guarded} ${oid}\n` : `delete ${guarded}\n`,
+      guard(originUrl, weedClass) === 'guarded' ? `update ${guarded} ${oid}\n` : `delete ${guarded}\n`,
     ];
   });
 
   if (updates.length > 0) {
-    git(clone.path, ['update-ref', '--stdin'], { input: updates.join('') });
+    gitSucceeds(clone.path, ['update-ref', '--stdin'], { input: updates.join('') });
   }
 }
 

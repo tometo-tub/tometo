@@ -492,6 +492,8 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     return { ...fetchFailure, ...nothingTried };
   }
 
+  const tips = bedTips(clone);
+  checkBedGuards(clone, tips, fetchUrl, attempt.guard);
   const { upToDate, census: censusTips, sharedTip, leaving, ...mergedLog } = mergeShared(clone);
   const given = giveBackLosingClaims(clone, sharedTip, leaving, attempt.now);
   const found = {
@@ -522,8 +524,6 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     notes: censusNotes(settled.ignored, localCensus),
   };
 
-  const tips = bedTips(clone);
-  checkBedGuards(clone, tips, fetchUrl, attempt.guard);
   const beds = markUnpushed(clone, planBeds(clone, tips, leaving));
 
   const pushed =

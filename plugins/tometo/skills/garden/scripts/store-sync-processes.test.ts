@@ -103,7 +103,7 @@ for (const strategy of readStrategies) {
       [
         'synced',
         strategy === 'spawn'
-          ? ['rev-parse', 'rev-parse', 'config', 'remote', 'fetch', 'cat-file', 'for-each-ref']
+          ? ['rev-parse', 'rev-parse', 'config', 'remote', 'fetch', 'for-each-ref', 'cat-file']
           : ['rev-parse', 'cat-file', 'config', 'remote', 'fetch', 'for-each-ref'],
       ],
     );
@@ -138,11 +138,11 @@ test('a sync that pushes a weed and gives back no claim fetches, compares the lo
         'config',
         'remote',
         'fetch',
+        'for-each-ref',
         'cat-file',
         'diff-tree',
         'merge-base',
         'cat-file',
-        'for-each-ref',
         'push',
       ],
     ],

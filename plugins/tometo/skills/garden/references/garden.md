@@ -236,7 +236,8 @@ tip the last sync found guarded, `bed` records nothing and prints `trusted: true
 sync that shares asks GitHub's public API once for each new tip of origin's `tometo/beds/<class>` it fetches (with no
 token; any other host is not asked) whether active `creation` and `update` rules guard the branch, and records a
 guarded tip in `refs/tometo-local/guarded/beds/<class>` and the tip it asked about in
-`refs/tometo-local/checked/beds/<class>`; a failed or unclear answer is asked again on the next sync. It exits 2, merging nothing, when origin's bed no
+`refs/tometo-local/checked/beds/<class>`. A failed or unclear answer, such as the 404 a private repository gives,
+counts as not guarded for that tip; a branch under `tometo/beds/` that names no class is not asked about. It exits 2, merging nothing, when origin's bed no
 longer holds commits it took that no human reviewed (rewritten, or a squash-landed bed shared anew). One range cannot
 leave out this clone's commits that another clone tended on top of: when two clones take turns on a class with no
 `clear` between, the range shows this clone's commits too, and the gate may stop for them. The range also shows base

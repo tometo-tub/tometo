@@ -802,14 +802,16 @@ test('a sync asks the host about a shared bed once for each tip it fetches', (t)
   assert.equal(asked.length, 1);
 });
 
-test('a sync whose host gave no answer about a shared bed asks again on the next sync', (t) => {
-  const { second } = tendedInFirstClone(t);
-  const { asked, guard } = guardAnswering('unknown');
-
+test('a shared bed origin replaced with a branch that names no class is not asked about, and the sync still syncs', (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
   sync(openClone(second), { attempts: 1, guard });
-  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type/x', tip]);
 
-  assert.equal(asked.length, 2);
+  const result = sync(openClone(second), { attempts: 1, guard });
+
+  assert.deepEqual([result.state, asked.length], ['synced', 1]);
 });
 
 test('a garden that does not share asks no host about a shared bed', (t) => {

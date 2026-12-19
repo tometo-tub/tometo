@@ -55,12 +55,12 @@ test('rules that restrict neither updates nor creations leave the shared bed ope
   assert.equal(sharedBedGuard('https://github.com/o/r', 'any-type', ask), 'open');
 });
 
-test('an answer the host could not give, or that is not a list of rules, is not known', () => {
+test('an answer the host could not give, or that is not a list of rules, leaves the shared bed open', () => {
   assert.deepEqual(
     [undefined, { message: 'Not Found' }, [{ kind: 'update' }], 'update'].map((answer) =>
       sharedBedGuard('https://github.com/o/r', 'any-type', asked(answer).ask),
     ),
-    ['unknown', 'unknown', 'unknown', 'unknown'],
+    ['open', 'open', 'open', 'open'],
   );
 });
 
@@ -101,7 +101,7 @@ const rulesServer = `require("node:http").createServer((request, response) => {
   response.end(body ?? '{"message":"Not Found"}');
 }).listen(0, "127.0.0.1", function () { process.stdout.write(String(this.address().port)); });`;
 
-test('the host is asked over HTTP: a 200 with rules guards, a body that is not JSON or a 404 is not known', async (t) => {
+test('the host is asked over HTTP: a 200 with rules guards, a body that is not JSON or a 404 leaves it open', async (t) => {
   const port = await serve(t, rulesServer);
   const apiBase = `http://127.0.0.1:${port}`;
 
@@ -109,6 +109,6 @@ test('the host is asked over HTTP: a 200 with rules guards, a body that is not J
     ['guarded', 'garbled', 'missing'].map((bedClass) =>
       sharedBedGuard('https://github.com/o/r', bedClass, undefined, apiBase),
     ),
-    ['guarded', 'unknown', 'unknown'],
+    ['guarded', 'open', 'open'],
   );
 });
