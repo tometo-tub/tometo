@@ -5,7 +5,19 @@ import { censusRef } from './store-census.ts';
 import { commit, git, repo } from './test-repo.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { bareRemote, pendCensus, planted, remoteHook, sharedPair, runGarden } from './test-garden.ts';
-import { cli, readToken } from './test-weeds.ts';
+import { cli, readToken, tendedBed } from './test-weeds.ts';
+
+test("sync shares a tended close's bed as origin's branch tometo/beds/<class>", (t) => {
+  const { dir, tip } = tendedBed(t, { 'checks/any-type.mjs': 'export {};\n' });
+  const remote = bareRemote(dir);
+
+  const synced = runGarden(dir, ['sync']);
+
+  assert.deepEqual(
+    [synced.status, synced.stderr, git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type'])],
+    [0, '', tip],
+  );
+});
 
 test('sync in a repository with no origin prints that the garden stays local and that no events were shared', (t) => {
   const dir = planted(t);

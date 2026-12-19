@@ -6,6 +6,7 @@ import type { TestContext } from 'node:test';
 import { commit, git } from './test-repo.ts';
 import { sharedPair, runGarden } from './test-garden.ts';
 import { claimAnyType } from './test-weeds.ts';
+import { guardedBedRef } from './store-beds.ts';
 
 function sharedBed(
   t: TestContext,
@@ -56,6 +57,35 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
   assert.deepEqual(
     [result.summary.get('start'), readFileSync(join(bed, 'src', 'a.ts'), 'utf8'), existsSync(join(bed, 'src', 'b.ts'))],
     [gained, 'export const a: number = 1;\n', true],
+  );
+});
+
+test("bed takes the shared bed's tip the last sync found guarded by origin's host as trusted, recording nothing", (t) => {
+  const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  git(dir, ['update-ref', guardedBedRef('any-type'), tip]);
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.deepEqual(
+    [result.status, result.summary.get('taken'), result.summary.get('trusted')],
+    [0, undefined, true],
+    result.stderr,
+  );
+  assert.equal(git(dir, ['for-each-ref', 'refs/tometo-local/unreviewed/']), '');
+});
+
+test("bed extends the commits it took no human cleared to a later tip origin's host guards, and stays untrusted", (t) => {
+  const { dir, share } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
+  const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
+  const later = share({ 'src/c.ts': 'export const c = 3;\n' });
+  assert.equal(runGarden(dir, ['sync']).status, 0);
+  git(dir, ['update-ref', guardedBedRef('any-type'), later]);
+
+  const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  assert.deepEqual(
+    [result.status, result.summary.get('taken'), result.summary.get('trusted')],
+    [0, `${String(made.get('taken')).replace(/\.\..*$/, '')}..${later}`, undefined],
   );
 });
 
