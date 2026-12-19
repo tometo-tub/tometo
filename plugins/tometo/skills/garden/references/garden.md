@@ -21,6 +21,9 @@ garden's refs are out of their way, and the `tometo` prefix names everything the
                                            beds other clones closed
   refs/tometo-local/unpushed/beds/<class>  (git ref) a bed a sync set out to push and did not see land, which the next
                                            sync pushes again
+  refs/tometo-local/unreviewed/beds/<class>/{from,to}
+                                           (git refs) the range of another clone's commits a bed took that no human
+                                           has reviewed; the command bed prints as `clear` deletes them
   refs/tometo-local/guarded/beds/<class>   (git ref) a tip of origin's bed that origin's host guarded when fetched
   refs/tometo-local/checked/beds/<class>   (git ref) the tip of origin's bed the last answer of origin's host was for
   refs/heads/tometo/tend/<class>           a tend pass's bed branch
@@ -68,6 +71,14 @@ here and is named too. So is every bed while a `HEAD` here is on a branch with n
 which git refuses to read. So is a bed whose commits add a line, or hold a message, with this machine's home folder or the
 checkout's path in it, spelled as the event check below reads them; merges and files git reads as binary count. A bed
 ref deleted on `origin` after a sync saw it there (in its push report or a later fetch) stays deleted.
+
+Right after its fetch, a sync asks GitHub's public API once for each new tip of origin's `tometo/beds/<class>` (with
+no token, sending the owner, the repository and the class; any other host is not asked) whether active `creation`
+and `update` rules guard the branch, an `update` rule that allows fetch and merge not counting. It records a guarded
+tip in `refs/tometo-local/guarded/beds/<class>` and the tip it asked about in `refs/tometo-local/checked/beds/<class>`.
+A failed or unclear answer, such as the 404 a private repository gives, counts as not guarded for that tip; a branch
+under `tometo/beds/` that names no class is not asked about. The answer says which rules apply now, not who pushed the
+tip: an actor the rules let bypass them, or a push made before they were in force, reads as guarded.
 
 A census is shared only while a branch fetched from `origin` (`refs/remotes/origin/*`) holds its base commit.
 Otherwise it stays here, and `garden.ts` says so on stderr; a later sync, once that commit is pushed and fetched, shares
@@ -232,12 +243,8 @@ from this clone's own to the last of origin's tips the bed took, and `clear` the
 reviewed it. `bed` records both ends under `refs/tometo-local/unreviewed/beds/<class>/` before it merges, so a failed
 run, a stopped pass, origin's bed deleted, or this clone's own bed shared back loses none of them, and names the range
 on every run until `clear` runs; a new bed drops an old record. When no range is recorded yet and origin's bed is at a
-tip the last sync found guarded, `bed` records nothing and prints `trusted: true` in place of `taken` and `clear`. A
-sync that shares asks GitHub's public API once for each new tip of origin's `tometo/beds/<class>` it fetches (with no
-token; any other host is not asked) whether active `creation` and `update` rules guard the branch, and records a
-guarded tip in `refs/tometo-local/guarded/beds/<class>` and the tip it asked about in
-`refs/tometo-local/checked/beds/<class>`. A failed or unclear answer, such as the 404 a private repository gives,
-counts as not guarded for that tip; a branch under `tometo/beds/` that names no class is not asked about. It exits 2, merging nothing, when origin's bed no
+tip the last sync found guarded (how a sync asks GitHub is at the top of this file), `bed` records nothing and prints `trusted: true` in place of `taken`
+and `clear`. It exits 2, merging nothing, when origin's bed no
 longer holds commits it took that no human reviewed (rewritten, or a squash-landed bed shared anew). One range cannot
 leave out this clone's commits that another clone tended on top of: when two clones take turns on a class with no
 `clear` between, the range shows this clone's commits too, and the gate may stop for them. The range also shows base
