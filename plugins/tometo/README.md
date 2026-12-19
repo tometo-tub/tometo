@@ -127,8 +127,8 @@ anything from them, unless the host restricts who may create and update the shar
 ruleset for `refs/heads/tometo/beds/**` with the rules "Restrict creations" and "Restrict updates" (without "Allow
 fetch and merge"), bypassed only by the accounts and apps that run the gardener, and leave `tometo/beds/**` out of
 rulesets that require pull requests for every branch. A gardener in GitHub Actions then pushes its beds as such an
-app or with a deploy key on the bypass list: anyone who can push a workflow can use the workflow's own token, so do
-not put GitHub Actions itself on that list. Delete the `tometo/beds/*` branches that exist when you add the ruleset:
+app or with a deploy key on the bypass list. GitHub does not take GitHub Actions itself on a repository ruleset's
+bypass list, so the workflow's own token, which anyone who can push a workflow can use, cannot push a bed. Delete the `tometo/beds/*` branches that exist when you add the ruleset:
 the rule says nothing about commits pushed before it. Each sync asks GitHub's public API, once for each new tip of a
 shared bed, whether both rules are in force (only an active ruleset counts, and the answer can be a minute old), and
 the bed takes that tip's commits as trusted only when they are. Any other host, a private repository, and a failed or
