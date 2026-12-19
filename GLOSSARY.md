@@ -180,6 +180,12 @@ range, `taken`, which can also show this clone's own commits that another clone 
 clone merged in. Not the claim refusal's "taken by", which says another writer holds a class.
 _Avoid_: shared commits, foreign commits
 
+**Trusted**:
+Said of a shared bed whose tip the last sync found guarded: GitHub's active rules let only the actors who may bypass
+them create and update its branch. A bed takes a trusted bed's commits without making them taken commits. It says
+which rules applied when the sync asked, not who pushed the tip.
+_Avoid_: verified, safe, reviewed
+
 ## Places
 
 **Base branch**:
