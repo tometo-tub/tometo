@@ -802,6 +802,51 @@ test('a sync asks the host about a shared bed once for each tip it fetches', (t)
   assert.equal(asked.length, 1);
 });
 
+test('a bed is not trusted when origin returns to a tip its host guarded once the host has left the shared bed open', (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const answers: BedGuard[] = ['guarded', 'open', 'open'];
+  const guard: BedGuardCheck = () => answers.shift() ?? 'open';
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', git(remote, ['rev-parse', 'main'])]);
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
+  sync(openClone(second), { attempts: 1, guard });
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  const made = makeBed(gitTop(second), 'any-type', 'main');
+
+  assert.deepEqual([answers, made.trusted, typeof made.taken], [[], undefined, 'string']);
+});
+
+test("a sync asks the host once about another class's shared bed beside a bed it already asked about", (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/other', tip]);
+
+  sync(openClone(second), { attempts: 1, guard });
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.deepEqual(
+    asked.map((line) => line.split(' ')[0]),
+    ['any-type', 'other'],
+  );
+});
+
+test('a sync asks the host again about a shared bed origin deleted and then shared anew at the same tip', (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
+
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.equal(asked.length, 2);
+});
+
 test('a shared bed origin replaced with a branch that names no class is not asked about, and the sync still syncs', (t) => {
   const { second, remote, tip } = tendedInFirstClone(t);
   const { asked, guard } = guardAnswering('open');
