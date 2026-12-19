@@ -20,7 +20,12 @@ export function sharedBed(bedClass: string): string {
   return `${sharedBedPrefix}${bedClass}`;
 }
 
-/** Where a sync fetches origin's shared beds to, apart from the log and census so neither fetch prunes the other. */
+/** The ref on origin that shares a class's bed. */
+export function sharedBedRef(bedClass: string): string {
+  return `${sharedBedRefs}${bedClass}`;
+}
+
+/** Where a sync fetches origin's shared beds to, apart from the log and census so the log's refspec never prunes them. */
 export const fetchedBedsNamespace = `${localNamespace}shared-beds/`;
 
 const bedBranchPrefix = 'tometo/tend/';
@@ -33,7 +38,10 @@ export function bedBranch(bedClass: string): string {
   return `${bedBranchPrefix}${bedClass}`;
 }
 
-/** How a tended close names its bed in the log: `tometo/<class>@<commit>`, the form events have always carried. */
+/**
+ * How a tended close names its bed in the log: `tometo/<class>@<commit>`, the form events have always carried. A
+ * label, not a ref: the bed is the branch `tometo/tend/<class>`, and on origin `tometo/beds/<class>`.
+ */
 export function bedBy(bedClass: string, commit: string): string {
   return `tometo/${bedClass}@${commit}`;
 }

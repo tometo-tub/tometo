@@ -1,7 +1,7 @@
 // The shared beds: which bed branches a sync pushes to origin as the branch tometo/beds/<class>, which stay local and
 // why.
 import { ownCommits } from './store-bed-commits.ts';
-import { bedBranch, bedBranchRefs, fetchedBedsNamespace, localNamespace, sharedBedRefs } from './garden-names.ts';
+import { bedBranch, bedBranchRefs, fetchedBedsNamespace, localNamespace, sharedBedRef } from './garden-names.ts';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
 import {
   git,
@@ -18,14 +18,8 @@ import {
 import { logRef, machinePathTest, readReplica } from './store-log.ts';
 import type { Clone } from './store-log.ts';
 
-const fetchedBeds = fetchedBedsNamespace;
-
 export function fetchedBedRef(weedClass: string): string {
-  return `${fetchedBeds}${weedClass}`;
-}
-
-function sharedBedRef(weedClass: string): string {
-  return `${sharedBedRefs}${weedClass}`;
+  return `${fetchedBedsNamespace}${weedClass}`;
 }
 
 // The taken commits of a bed: where another clone's commits it took, and no human has reviewed, start and end. Kept in
@@ -181,7 +175,7 @@ export interface MarkedBeds {
 
 export function planBeds(clone: Clone, leaving: readonly { readonly path: string }[]): BedPlan {
   // Stryker disable next-line ArrayDeclaration: equivalent, with no prefix git lists every ref, and only the refs under these three are read from the list
-  const tips = refsUnder(clone.path, [bedBranchRefs, fetchedBeds, unpushedBeds]);
+  const tips = refsUnder(clone.path, [bedBranchRefs, fetchedBedsNamespace, unpushedBeds]);
   const candidates = [...tips].flatMap(([name, oid]) => {
     const weedClass = name.slice(bedBranchRefs.length);
 
