@@ -41,3 +41,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: ${{ matrix.run || 'npm run check' }}
+  # This workflow's one check that main's ruleset requires, so a change to the matrix does not change the required
+  # names. It runs after a cancel too and fails there, since a skipped required check would count as passed.
+  check-passed:
+    needs: check
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1

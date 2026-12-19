@@ -167,3 +167,14 @@ jobs:
           path: reports/mutation/
           if-no-files-found: ignore
           retention-days: 14
+  # This workflow's one check that main's ruleset requires: the shards' names follow the planned ranges, and a change
+  # that reaches no group skips them. It runs after a cancel too and fails there, since a skipped required check would
+  # count as passed.
+  mutate-passed:
+    needs: [plan, shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
