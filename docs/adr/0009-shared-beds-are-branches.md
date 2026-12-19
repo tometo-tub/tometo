@@ -41,6 +41,9 @@ required reviews, signed commits), and a host can say whether such a rule is in 
   only while no record is open. A garden that does not share asks nothing. Limits: the answer is cached publicly for
   up to 60 seconds, so a rule removed less than a minute ago can still read as in force; it does not say who may
   bypass the rule, so a CI gardener must push as an app or deploy key on the bypass list, not with the workflow's own
-  token; it says nothing about a tip pushed before the rule existed or while it was off, so the README asks to delete
+  token (GitHub refuses GitHub Actions itself as a bypass actor of a repository ruleset, measured 2026-12-19); it says nothing about a tip pushed before the rule existed or while it was off, so the README asks to delete
   existing shared beds when adding the ruleset; and commits a bed took before the rule existed stay recorded until a
   human clears them.
+- A stricter bar, trusting only a tip that arrives after an earlier guarded answer for its class, would also cover a
+  tip pushed before the rule existed or while it was off. It is not built while the plugin has no users (the
+  maintainer's ruling, 2026-12-19: "2: OK"); the README's step of deleting existing shared beds covers that case.
