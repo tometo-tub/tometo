@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { sessionTranscripts, toolCalls } from './eval-transcript.ts';
+import { assistantTurns, sessionTranscripts, toolCalls } from './eval-transcript.ts';
 
 function projectsWith(
   cwd: string,
@@ -116,4 +116,32 @@ test('a tool call the session never got a result for, as when it was stopped, ha
     isError: false,
     denied: false,
   });
+});
+
+test("a transcript's turns are the model's replies, each counted once however many entries it spans", () => {
+  const reply = (id: string, block: unknown): string =>
+    line({ type: 'assistant', message: { id, role: 'assistant', content: [block] } });
+  const lines = [
+    reply('m1', { type: 'text', text: 'Reading the weeds.' }),
+    reply('m1', { type: 'tool_use', id: 't1', name: 'Bash', input: {} }),
+    toolResult('t1', 'ok'),
+    reply('m2', { type: 'text', text: 'Done.' }),
+  ];
+
+  assert.equal(assistantTurns(lines), 2);
+});
+
+test('a usage-limit notice Claude Code writes as a synthetic reply is not a turn', () => {
+  const lines = [
+    line({
+      type: 'assistant',
+      message: { id: 'm1', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: 'Hi.' }] },
+    }),
+    line({
+      type: 'assistant',
+      message: { id: 'u1', model: '<synthetic>', content: [{ type: 'text', text: 'limit' }] },
+    }),
+  ];
+
+  assert.equal(assistantTurns(lines), 1);
 });

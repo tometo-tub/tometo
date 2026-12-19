@@ -8,7 +8,7 @@ import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts'
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { checks } from './eval-checks.ts';
 import { evalFolderOf, isAssertion, readJson, type Assertion } from './eval-layout.ts';
-import { sessionTranscripts, toolCalls, type ToolCall } from './eval-transcript.ts';
+import { assistantTurns, sessionTranscripts, toolCalls, type ToolCall } from './eval-transcript.ts';
 import { slimOutput, type SlimOutput } from './slim-output.ts';
 
 export interface Timing {
@@ -217,16 +217,15 @@ export function parseTiming(value: unknown, file: string): Timing {
   return value;
 }
 
-// Seconds and turns are each part's own; tokens and cost are running totals of the session every resume continues.
-export function timing(outputs: readonly SlimOutput[]): Timing {
-  const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
+// Seconds are each part's own; tokens and cost are running totals of the session every resume continues.
+export function timing(outputs: readonly SlimOutput[], turns: number): Timing {
   const results = outputs.map(({ result }) => result);
 
   return {
     total_tokens: Math.max(0, ...results.map(tokens)),
-    total_duration_seconds: Math.round(sum(outputs.map(({ ms }) => ms)) / 1000),
+    total_duration_seconds: Math.round(outputs.reduce((total, { ms }) => total + ms, 0) / 1000),
     total_cost_usd: Math.round(Math.max(0, ...results.map((result) => numberAt(result, 'total_cost_usd'))) * 100) / 100,
-    turns: sum(results.map((result) => numberAt(result, 'num_turns'))),
+    turns,
   };
 }
 
@@ -262,15 +261,18 @@ export function gradeRunDir(runDir: string, projects: string): void {
       return typeof session === 'string' && cwd !== null ? [[`${cwd}\0${session}`, { cwd, session }] as const] : [];
     }),
   );
-  const calls = [...sessions.values()].flatMap(({ cwd, session }) =>
-    sessionTranscripts(projects, cwd, session).flatMap(({ agent, file }) => {
+  const transcripts = [...sessions.values()].flatMap(({ cwd, session }) =>
+    sessionTranscripts(projects, cwd, session).map(({ agent, file }) => {
       if (!existsSync(file)) {
         throw new Error(`no transcript for session ${session} at ${file}`);
       }
 
-      return toolCalls(readFileSync(file, 'utf8').split('\n').filter(Boolean), agent);
+      return { agent, lines: readFileSync(file, 'utf8').split('\n').filter(Boolean) };
     }),
   );
+  const calls = transcripts.flatMap(({ agent, lines }) => toolCalls(lines, agent));
+  // Not Claude Code's num_turns, which stays 0 when the work all ran in a forked agent, as a seed run's does.
+  const turns = transcripts.reduce((total, { lines }) => total + assistantTurns(lines), 0);
 
   // The judge reads the calls, not the transcripts: a tend transcript runs to megabytes.
   const callLines = calls.map((call, index) =>
@@ -279,7 +281,7 @@ export function gradeRunDir(runDir: string, projects: string): void {
 
   writeFileSync(join(runDir, 'outputs', 'final.md'), finals.join('\n'));
   writeFileSync(join(runDir, 'outputs', 'calls.jsonl'), callLines.map((line) => `${line}\n`).join(''));
-  writeFileSync(join(runDir, 'timing.json'), `${JSON.stringify(timing(outputs), null, 2)}\n`);
+  writeFileSync(join(runDir, 'timing.json'), `${JSON.stringify(timing(outputs, turns), null, 2)}\n`);
   const graded =
     sessions.size === 0
       ? failedGrading(assertions, 'The session printed no result: it timed out or crashed.')
