@@ -11,8 +11,8 @@ export type Kind = 'code' | 'test-code';
 interface ProjectRules {
   // The folder of the modules the project mutates.
   readonly folder: string;
-  // A plugin script's group takes every module of its name before the first hyphen and starts every spec whose name
-  // starts with it; an eval module is a group of its own, and every eval spec runs for it.
+  // A plugin script's group takes every module of its name before the first hyphen and starts every spec named the
+  // same way (<name>.test.ts, <name>-*.test.ts); an eval module is a group of its own, and every eval spec runs for it.
   readonly groupsByPrefix: boolean;
   readonly configs: Readonly<Record<Kind, string>>;
   readonly tsconfigFile: string;
@@ -80,19 +80,26 @@ export function groupOf(
 function codeGlobs(
   project: Project,
   selected: string,
-): { readonly mutated: readonly string[]; readonly notMutated: readonly string[]; readonly testFiles: string } {
+): {
+  readonly mutated: readonly string[];
+  readonly notMutated: readonly string[];
+  readonly testFiles: readonly string[];
+} {
   const { folder, groupsByPrefix } = projects[project];
 
+  // A group's specs are named as its modules are, so the garden group does not start gardener-*.test.ts.
   return {
     mutated: groupsByPrefix ? [`${folder}/${selected}.ts`, `${folder}/${selected}-*.ts`] : [`${folder}/${selected}.ts`],
     notMutated: [`${folder}/*.test.ts`, `${folder}/test-*.ts`],
-    testFiles: `${folder}/${groupsByPrefix ? selected : ''}*.test.ts`,
+    testFiles: groupsByPrefix
+      ? [`${folder}/${selected}.test.ts`, `${folder}/${selected}-*.test.ts`]
+      : [`${folder}/*.test.ts`],
   };
 }
 
 // Whether Stryker starts the spec at path for a code group.
 export function runsSpec(project: Project, mutate: string, path: string): boolean {
-  return posix.matchesGlob(path, codeGlobs(project, mutate).testFiles);
+  return codeGlobs(project, mutate).testFiles.some((glob) => posix.matchesGlob(path, glob));
 }
 
 export interface StrykerRun {
@@ -110,7 +117,7 @@ export function strykerRun(project: Project, kind: Kind, selected = '*', cwd = p
   const { folder, tsconfigFile, reportPrefix, thresholds } = projects[project];
   const spec = `${folder}/${selected}.test.ts`;
   const { mutated, notMutated, testFiles } =
-    kind === 'code' ? codeGlobs(project, selected) : { mutated: [spec], notMutated: [], testFiles: spec };
+    kind === 'code' ? codeGlobs(project, selected) : { mutated: [spec], notMutated: [], testFiles: [spec] };
 
   if (globSync(mutated, { cwd, exclude: notMutated }).length === 0) {
     throw new Error(`MUTATE=${selected} names no ${kind === 'code' ? 'module' : 'spec'} in ${folder}`);
@@ -119,7 +126,7 @@ export function strykerRun(project: Project, kind: Kind, selected = '*', cwd = p
   const name = `${reportPrefix}${selected === '*' ? 'all' : selected}${kind === 'code' ? '' : '.test-code'}`;
 
   return {
-    muirSirynNodeTest: { testFiles: [testFiles] },
+    muirSirynNodeTest: { testFiles },
     incrementalFile: `reports/stryker-incremental/${name}.json`,
     tsconfigFile,
     htmlReporter: { fileName: `reports/mutation/${name}.html` },

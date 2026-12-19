@@ -36,7 +36,19 @@ test("a plugin code run mutates the group's modules apart from specs and test ut
     `!${scripts}/*.test.ts`,
     `!${scripts}/test-*.ts`,
   ]);
-  assert.deepEqual(run.muirSirynNodeTest.testFiles, [`${scripts}/store*.test.ts`]);
+  assert.deepEqual(run.muirSirynNodeTest.testFiles, [`${scripts}/store.test.ts`, `${scripts}/store-*.test.ts`]);
+});
+
+test("a plugin code run starts no spec of a longer name that only begins with the group's", () => {
+  const folder = 'plugins/tometo/skills/garden/scripts';
+
+  assert.deepEqual(
+    [
+      runsSpec('tometo', 'garden', `${folder}/gardener-hook.test.ts`),
+      runsSpec('tometo', 'garden', `${folder}/garden-bed.test.ts`),
+    ],
+    [false, true],
+  );
 });
 
 test('an eval code run mutates one module and starts every eval spec', () => {
