@@ -3,9 +3,10 @@ name: mutate
 # Mutation testing runs here, not on a shared development machine: a Stryker run starts many Node.js processes for
 # minutes on end. A push to main or a pull request mutates the groups its change reaches; a manual run mutates every
 # group of a branch or tag, or the one a project and group name:
-#   gh workflow run mutate.yml --ref <branch or tag> [-f project=<tometo|tools>] [-f mutate=<group>] [-f full=true]
-# A manual run checks out the ref it runs on and saves its caches in that ref's scope, so it cannot put code from another
-# ref into the caches a run on main restores.
+#   gh workflow run mutate.yml --ref <branch or tag> [-f project=<tometo|tools>] [-f mutate=<group>] \
+#     [-f full=true]
+# A manual run checks out the ref it runs on and saves its caches in that ref's scope, so it cannot put code from
+# another ref into the caches a run on main restores.
 # tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job. Scripts run on their
 # project's stryker.config.mjs, and each spec, a group of its own, on its project's stryker.test-code.config.mjs.
 on:
