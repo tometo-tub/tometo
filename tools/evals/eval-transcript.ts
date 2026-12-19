@@ -64,6 +64,15 @@ export function sessionTranscripts(projects: string, cwd: string, session: strin
   ];
 }
 
+// A reply's content blocks are written as entries of their own that share its message id.
+export function assistantTurns(lines: readonly string[]): number {
+  const replies = blocks(lines)
+    .filter(({ entry }) => entry['type'] === 'assistant')
+    .map(({ entry }) => (isRecord(entry['message']) ? entry['message']['id'] : undefined));
+
+  return new Set(replies).size;
+}
+
 export function toolCalls(lines: readonly string[], agent: string): ToolCall[] {
   const all = blocks(lines);
   const results = new Map(

@@ -117,7 +117,7 @@ test('gradeRunDir writes timing.json and grading.json from the run outputs, the 
       readFileSync(join(runDir, 'outputs', 'final.md'), 'utf8'),
     ],
     [
-      { total_tokens: 0, total_duration_seconds: 2, total_cost_usd: 0.5, turns: 3 },
+      { total_tokens: 0, total_duration_seconds: 2, total_cost_usd: 0.5, turns: 1 },
       [{ text: 'closed', passed: true, evidence: 'closed 2; synced' }],
       `${JSON.stringify({
         index: 1,
@@ -131,6 +131,22 @@ test('gradeRunDir writes timing.json and grading.json from the run outputs, the 
       '## result.json\n\nClosed 2.\n',
     ],
   );
+});
+
+test("gradeRunDir counts a run's turns as the replies of every agent, as for a seed run whose work all ran forked", () => {
+  const { runDir, projects } = tendRun();
+  const subagents = join(projects, 'D--sample', 's1', 'subagents');
+  const reply = (id: string): string =>
+    JSON.stringify({ type: 'assistant', message: { id, content: [{ type: 'text', text: id }] } });
+  mkdirSync(subagents, { recursive: true });
+  writeFileSync(join(subagents, 'agent-a1.meta.json'), JSON.stringify({ agentType: 'tometo:gardener' }));
+  writeFileSync(join(subagents, 'agent-a1.jsonl'), [reply('m1'), reply('m1'), reply('m2'), reply('m3')].join('\n'));
+
+  gradeRunDir(runDir, projects);
+
+  const written: unknown = JSON.parse(readFileSync(join(runDir, 'timing.json'), 'utf8'));
+
+  assert.equal(isRecord(written) ? written['turns'] : undefined, 4);
 });
 
 test('gradeRunDir grades a resumed run from both parts and takes the judges majority from their verdict files', () => {
@@ -165,7 +181,7 @@ test('gradeRunDir grades a resumed run from both parts and takes the judges majo
       readFileSync(join(runDir, 'outputs', 'final.md'), 'utf8'),
     ],
     [
-      { total_tokens: 0, total_duration_seconds: 3, total_cost_usd: 0.5, turns: 5 },
+      { total_tokens: 0, total_duration_seconds: 3, total_cost_usd: 0.5, turns: 1 },
       [
         { text: 'closed', passed: true, evidence: 'closed 2; synced' },
         { text: 'reported', passed: true, evidence: 'j1 | j3' },
@@ -291,9 +307,9 @@ test('parseGrading reads back a grading the grader wrote and refuses one with a 
 });
 
 test('parseTiming reads back a timing the grader wrote and refuses one with a field missing', () => {
-  const { turns, ...noTurns } = timing([]);
+  const { turns, ...noTurns } = timing([], 0);
 
-  assert.deepEqual([parseTiming(timing([]), 't.json'), turns], [timing([]), 0]);
+  assert.deepEqual([parseTiming(timing([], 0), 't.json'), turns], [timing([], 0), 0]);
   assert.throws(() => parseTiming(noTurns, 't.json'), /t\.json is not a timing/);
 });
 
@@ -307,10 +323,10 @@ function slimOut(result: Record<string, unknown>, ms: number): unknown {
 }
 
 test('timing of a run with no output parts is zero throughout', () => {
-  assert.deepEqual(timing([]), { total_tokens: 0, total_duration_seconds: 0, total_cost_usd: 0, turns: 0 });
+  assert.deepEqual(timing([], 0), { total_tokens: 0, total_duration_seconds: 0, total_cost_usd: 0, turns: 0 });
 });
 
-test('timing sums the seconds and turns of a run and its resume, and takes tokens and cost from the session total', () => {
+test('timing sums the seconds of a run and its resume, and takes tokens and cost from the session total', () => {
   const usage = (tokens: number, cost: number): unknown => ({
     'claude-sonnet-5-5': {
       inputTokens: tokens,
@@ -329,7 +345,7 @@ test('timing sums the seconds and turns of a run and its resume, and takes token
     1_154_000,
   );
 
-  assert.deepEqual(timing([first, resumed].map(slimOutput)), {
+  assert.deepEqual(timing([first, resumed].map(slimOutput), 234), {
     total_tokens: 400,
     total_duration_seconds: 1454,
     total_cost_usd: 4.5,
