@@ -130,3 +130,18 @@ test("a transcript's turns are the model's replies, each counted once however ma
 
   assert.equal(assistantTurns(lines), 2);
 });
+
+test('a usage-limit notice Claude Code writes as a synthetic reply is not a turn', () => {
+  const lines = [
+    line({
+      type: 'assistant',
+      message: { id: 'm1', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: 'Hi.' }] },
+    }),
+    line({
+      type: 'assistant',
+      message: { id: 'u1', model: '<synthetic>', content: [{ type: 'text', text: 'limit' }] },
+    }),
+  ];
+
+  assert.equal(assistantTurns(lines), 1);
+});

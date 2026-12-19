@@ -217,8 +217,7 @@ export function parseTiming(value: unknown, file: string): Timing {
   return value;
 }
 
-// Seconds are each part's own; tokens and cost are running totals of the session every resume continues. Turns come
-// from the transcripts: Claude Code's num_turns counts the main session alone, 0 when the work all ran in a forked agent.
+// Seconds are each part's own; tokens and cost are running totals of the session every resume continues.
 export function timing(outputs: readonly SlimOutput[], turns: number): Timing {
   const results = outputs.map(({ result }) => result);
 
@@ -272,6 +271,7 @@ export function gradeRunDir(runDir: string, projects: string): void {
     }),
   );
   const calls = transcripts.flatMap(({ agent, lines }) => toolCalls(lines, agent));
+  // Not Claude Code's num_turns, which stays 0 when the work all ran in a forked agent, as a seed run's does.
   const turns = transcripts.reduce((total, { lines }) => total + assistantTurns(lines), 0);
 
   // The judge reads the calls, not the transcripts: a tend transcript runs to megabytes.

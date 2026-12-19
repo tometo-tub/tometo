@@ -1,4 +1,4 @@
-// Reads the tool calls of a Claude Code session transcript (`<session>.jsonl`, one JSON entry per line) for the eval
+// Reads the tool calls and turns of a Claude Code session transcript (`<session>.jsonl`, one JSON entry per line) for the eval
 // grader. Repository-only; nothing here ships with the plugin.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,11 +64,19 @@ export function sessionTranscripts(projects: string, cwd: string, session: strin
   ];
 }
 
-// A reply's content blocks are written as entries of their own that share its message id.
+// A reply's content blocks are written as entries of their own that share its message id. A usage-limit notice is
+// written as a reply of the model `<synthetic>`.
 export function assistantTurns(lines: readonly string[]): number {
-  const replies = blocks(lines)
-    .filter(({ entry }) => entry['type'] === 'assistant')
-    .map(({ entry }) => (isRecord(entry['message']) ? entry['message']['id'] : undefined));
+  const replies = blocks(lines).flatMap(({ entry }) => {
+    const message = entry['message'];
+
+    return entry['type'] === 'assistant' &&
+      isRecord(message) &&
+      message['model'] !== '<synthetic>' &&
+      typeof message['id'] === 'string'
+      ? [message['id']]
+      : [];
+  });
 
   return new Set(replies).size;
 }

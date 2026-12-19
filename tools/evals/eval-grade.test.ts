@@ -44,7 +44,6 @@ function tendRun({ transcript = true, finished = true }: RunShape = {}): {
         ? JSON.stringify({
             type: 'result',
             session_id: 's1',
-            num_turns: 3,
             total_cost_usd: 0.5,
             result: 'Closed 2.',
           })
@@ -62,6 +61,7 @@ function tendRun({ transcript = true, finished = true }: RunShape = {}): {
       JSON.stringify({
         type: 'assistant',
         message: {
+          id: 'r1',
           content: [
             {
               type: 'tool_use',
@@ -133,7 +133,7 @@ test('gradeRunDir writes timing.json and grading.json from the run outputs, the 
   );
 });
 
-test("gradeRunDir counts a run's turns as the replies of every agent, as for a seed run whose work all ran forked", () => {
+test("gradeRunDir counts a run's turns as the replies of its main session and of every subagent", () => {
   const { runDir, projects } = tendRun();
   const subagents = join(projects, 'D--sample', 's1', 'subagents');
   const reply = (id: string): string =>
@@ -144,9 +144,9 @@ test("gradeRunDir counts a run's turns as the replies of every agent, as for a s
 
   gradeRunDir(runDir, projects);
 
-  const written: unknown = JSON.parse(readFileSync(join(runDir, 'timing.json'), 'utf8'));
+  const written = parseTiming(JSON.parse(readFileSync(join(runDir, 'timing.json'), 'utf8')), 'timing.json');
 
-  assert.equal(isRecord(written) ? written['turns'] : undefined, 4);
+  assert.equal(written.turns, 4);
 });
 
 test('gradeRunDir grades a resumed run from both parts and takes the judges majority from their verdict files', () => {
@@ -161,7 +161,7 @@ test('gradeRunDir grades a resumed run from both parts and takes the judges majo
     JSON.stringify({
       cwd: 'D:\\sample',
       ms: 1000,
-      stdout: JSON.stringify({ type: 'result', session_id: 's1', num_turns: 2, result: 'Resumed.' }),
+      stdout: JSON.stringify({ type: 'result', session_id: 's1', result: 'Resumed.' }),
     }),
   );
   const verdict = (passed: boolean, evidence: string): string =>
@@ -326,7 +326,7 @@ test('timing of a run with no output parts is zero throughout', () => {
   assert.deepEqual(timing([], 0), { total_tokens: 0, total_duration_seconds: 0, total_cost_usd: 0, turns: 0 });
 });
 
-test('timing sums the seconds of a run and its resume, and takes tokens and cost from the session total', () => {
+test('timing sums the seconds of a run and its resume, takes tokens and cost from the session total, and keeps the turns it is given', () => {
   const usage = (tokens: number, cost: number): unknown => ({
     'claude-sonnet-5-5': {
       inputTokens: tokens,
@@ -337,18 +337,18 @@ test('timing sums the seconds of a run and its resume, and takes tokens and cost
     },
   });
   const first = slimOut(
-    { type: 'result', session_id: 's1', num_turns: 77, total_cost_usd: 1.25, modelUsage: usage(10, 1.25) },
+    { type: 'result', session_id: 's1', total_cost_usd: 1.25, modelUsage: usage(10, 1.25) },
     300_000,
   );
   const resumed = slimOut(
-    { type: 'result', session_id: 's1', num_turns: 157, total_cost_usd: 4.5, modelUsage: usage(100, 4.5) },
+    { type: 'result', session_id: 's1', total_cost_usd: 4.5, modelUsage: usage(100, 4.5) },
     1_154_000,
   );
 
-  assert.deepEqual(timing([first, resumed].map(slimOutput), 234), {
+  assert.deepEqual(timing([first, resumed].map(slimOutput), 7), {
     total_tokens: 400,
     total_duration_seconds: 1454,
     total_cost_usd: 4.5,
-    turns: 234,
+    turns: 7,
   });
 });
