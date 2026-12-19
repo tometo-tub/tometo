@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   copyPlugin,
+  evalSetQueries,
   improvedText,
   newWorkspaceRefusal,
   recordedIterations,
@@ -96,7 +97,7 @@ test('improvedText refuses an improve call the usage limit ended, which reports 
     is_error: false,
     result: "You've hit your 5-hour limit · resets 3pm",
   });
-  writeFileSync(out, JSON.stringify({ status: 0, stdout: result }));
+  writeFileSync(out, JSON.stringify({ status: 0, ms: 1, stdout: result }));
 
   assert.throws(() => improvedText(0, out), /the improve call hit a usage limit; see .*result\.json/);
 });
@@ -104,7 +105,7 @@ test('improvedText refuses an improve call the usage limit ended, which reports 
 test('improvedText returns the description a finished improve call wrote and refuses a call with no result', () => {
   const folder = mkdtempSync(join(tmpdir(), 'trigger-optimize-'));
   const out = join(folder, 'result.json');
-  writeFileSync(out, JSON.stringify({ stdout: JSON.stringify({ type: 'result', result: 'Garden the repo.' }) }));
+  writeFileSync(out, JSON.stringify({ ms: 1, stdout: JSON.stringify({ type: 'result', result: 'Garden the repo.' }) }));
 
   assert.equal(improvedText(0, out), 'Garden the repo.');
   assert.throws(() => improvedText(1, out), /the improve call exited 1 with no result/);
@@ -216,6 +217,15 @@ test('copyPlugin makes a first copy where no partial copy was left', () => {
   copyPlugin(plugin, join(root, 'copy'), 's', 'new');
 
   assert.deepEqual(readdirSync(join(root, 'copy')), ['skills']);
+});
+
+test('evalSetQueries refuses a set that holds a query twice, whose results would be graded against the first', () => {
+  const set = JSON.stringify([
+    { query: 'tend it', should_trigger: true },
+    { query: 'tend it', should_trigger: false },
+  ]);
+
+  assert.throws(() => evalSetQueries(set, 'e.json'), /^Error: e\.json holds these queries more than once: tend it$/);
 });
 
 test('trigger-optimize refuses a holdout that leaves no training set', () => {

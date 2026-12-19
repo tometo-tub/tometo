@@ -19,7 +19,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
+import { readJson, required } from './eval-layout.ts';
 import { limitStopped, slimOutput } from './slim-output.ts';
 import {
   caseNames,
@@ -33,10 +34,6 @@ import {
 import { optimize, type Recorded } from './trigger-loop.ts';
 import { queryResults } from './trigger-results.ts';
 
-function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(path, 'utf8'));
-}
-
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
@@ -45,14 +42,21 @@ function isQuery(value: unknown): value is EvalQuery {
   return isRecord(value) && typeof value['query'] === 'string' && typeof value['should_trigger'] === 'boolean';
 }
 
-function required(env: string): string {
-  const value = process.env[env];
+export function evalSetQueries(text: string, path: string): readonly EvalQuery[] {
+  const queries: unknown = JSON.parse(text);
 
-  if (value === undefined || value === '') {
-    throw new Error(`${env} is not set; see the header of trigger-optimize.ts`);
+  if (!Array.isArray(queries) || !queries.every(isQuery)) {
+    throw new Error(`${path} is not a list of {query, should_trigger}`);
   }
 
-  return value;
+  // The results look each query's should_trigger up by its text, so a second entry would be graded as the first.
+  const repeated = queries.filter(({ query }, index) => queries.findIndex((other) => other.query === query) !== index);
+
+  if (repeated.length > 0) {
+    throw new Error(`${path} holds these queries more than once: ${repeated.map(({ query }) => query).join(', ')}`);
+  }
+
+  return queries;
 }
 
 function wholeNumber(name: string, raw: string, least: number): number {
@@ -267,12 +271,7 @@ if (isMainModule(import.meta.url)) {
   const runSlim = required('LZ_EVAL_RUN_SLIM');
   const claude = process.env['LZ_EVAL_CLAUDE'] ?? 'claude';
   const optionsFile = join(workspace, 'options.json');
-  const queries: unknown = JSON.parse(evalSetText);
-
-  if (!Array.isArray(queries) || !queries.every(isQuery)) {
-    throw new Error(`${evalSet} is not a list of {query, should_trigger}`);
-  }
-
+  const queries = evalSetQueries(evalSetText, evalSet);
   const { name, description, body } = skillParts(skillText);
   const split = splitEvalSet(queries, holdout, seed);
   mkdirSync(workspace, { recursive: true });

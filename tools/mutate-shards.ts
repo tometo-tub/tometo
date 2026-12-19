@@ -9,17 +9,16 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { configOf, groupOf, type Kind, type Project, runsSpec, strykerConfigs } from './mutation-groups.ts';
 
 export interface Shard {
-  readonly project: 'tometo' | 'tools';
+  readonly project: Project;
   readonly mutate: string;
   readonly range: string;
   readonly name: string;
   readonly inputs: string;
   readonly config: string;
 }
-
-type Kind = 'code' | 'test-code';
 
 // Lines per shard, sized for a slowest job of about ten minutes against the 15-minute limit. Measured worst cases in
 // CI, seconds per line: store 16, garden 7, weeds 3.4, the rest 2.4, census 1.8.
@@ -31,39 +30,6 @@ const chunkLines: Readonly<
   code: { groups: { store: 30, garden: 80, census: 300, weeds: 150 }, other: 200 },
   'test-code': { groups: { store: 1200, garden: 1200 }, other: 2400 },
 };
-
-// A script or eval module is mutated as code, a spec as test code; test utilities and data are never mutated.
-function kindOf(path: string): Kind | undefined {
-  const file = posix.basename(path);
-
-  if (!/^(?:plugins\/tometo\/skills\/[^/]+\/scripts|tools\/evals)\/[^/]+\.ts$/.test(path) || file.startsWith('test-')) {
-    return undefined;
-  }
-
-  return file.endsWith('.test.ts') ? 'test-code' : 'code';
-}
-
-// A plugin script's group takes every module of its name before the first hyphen; an eval module and a spec are
-// groups of their own, so a test-code run runs only the spec it mutates.
-function groupOf(path: string, kind: Kind): { readonly project: Shard['project']; readonly mutate: string } {
-  const project = path.startsWith('tools/') ? 'tools' : 'tometo';
-  const module = posix.basename(posix.basename(path, '.ts'), '.test');
-
-  return { project, mutate: project === 'tools' || kind === 'test-code' ? module : (module.split('-')[0] ?? module) };
-}
-
-// The Stryker config a shard's job runs.
-const configs: Readonly<Record<Shard['project'], Readonly<Record<Kind, string>>>> = {
-  tometo: { code: 'stryker.config.mjs', 'test-code': 'stryker.test-code.config.mjs' },
-  tools: { code: 'tools/stryker.config.mjs', 'test-code': 'tools/stryker.test-code.config.mjs' },
-};
-
-// The specs Stryker runs for a group, as stryker.config.mjs and tools/stryker.config.mjs select them.
-function runsSpec(project: Shard['project'], mutate: string, path: string): boolean {
-  const file = posix.basename(path);
-
-  return file.endsWith('.test.ts') && (project === 'tools' ? path.startsWith('tools/') : file.startsWith(mutate));
-}
 
 // A file depends on every known file it names in a quoted relative path or bare file name: what it imports, and the
 // scripts and data its tests start or read by name, as `join(import.meta.dirname, 'garden.ts')`.
@@ -92,8 +58,11 @@ function reached(sources: ReadonlyMap<string, string>, roots: readonly string[])
 export const shared: ReadonlySet<string> = new Set([
   'package-lock.json',
   'plugins/tometo/package-lock.json',
+  // Its type and imports fields decide how every script loads.
+  'plugins/tometo/package.json',
   'stryker.base.mjs',
-  ...Object.values(configs).flatMap((byKind) => Object.values(byKind)),
+  ...strykerConfigs,
+  'tools/mutation-groups.ts',
   'tsconfig.base.json',
   'plugins/tometo/tsconfig.json',
   'tools/tsconfig.json',
@@ -101,21 +70,23 @@ export const shared: ReadonlySet<string> = new Set([
   'tools/mutate-shards.ts',
 ]);
 
+interface Plan {
+  readonly wanted: boolean;
+  readonly inputs: string;
+}
+
 export function planShards(sources: ReadonlyMap<string, string>, changed: readonly string[] | 'all'): Shard[] {
   const paths = [...sources.keys()];
-  const plans = new Map<string, { readonly wanted: boolean; readonly inputs: string }>();
-  const plan = (
-    project: Shard['project'],
-    mutate: string,
-    kind: Kind,
-  ): { readonly wanted: boolean; readonly inputs: string } => {
-    const roots = paths.filter((path) => {
-      const pathKind = kindOf(path);
-      const group = pathKind === undefined ? undefined : groupOf(path, pathKind);
-      const inGroup = pathKind === kind && group?.project === project && group.mutate === mutate;
+  const files = [...sources].flatMap(([path, text]) => {
+    const group = groupOf(path);
 
-      return inGroup || (kind === 'code' && runsSpec(project, mutate, path));
-    });
+    return group === undefined ? [] : [{ path, text, ...group }];
+  });
+  type File = (typeof files)[number];
+  const keyOf = ({ project, mutate, kind }: File): string => `${project}/${mutate}/${kind}`;
+  const plan = ({ project, mutate, kind }: File, members: readonly File[]): Plan => {
+    const specs = kind === 'code' ? paths.filter((path) => runsSpec(project, mutate, path)) : [];
+    const roots = [...members.map(({ path }) => path), ...specs];
     const reach = reached(sources, roots);
     // Stryker's incremental mode compares the group's own scripts and specs itself; everything else they reach, and
     // the shared files, go into the cache key, so a cached report is reused only while those files are unchanged.
@@ -132,18 +103,17 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
     };
   };
 
-  return [...sources].flatMap(([path, text]) => {
-    const kind = kindOf(path);
+  const plans = new Map(
+    [...Map.groupBy(files, keyOf).values()].flatMap((members) => {
+      const [first] = members;
 
-    if (kind === undefined) {
-      return [];
-    }
+      return first === undefined ? [] : [[keyOf(first), plan(first, members)] as const];
+    }),
+  );
 
-    const { project, mutate } = groupOf(path, kind);
-    const key = `${project}/${mutate}/${kind}`;
-    const { wanted, inputs } = plans.get(key) ?? plan(project, mutate, kind);
-
-    plans.set(key, { wanted, inputs });
+  return files.flatMap((member) => {
+    const { path, text, project, mutate, kind } = member;
+    const { wanted = false, inputs = '' } = plans.get(keyOf(member)) ?? {};
 
     if (!wanted) {
       return [];
@@ -159,7 +129,7 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
         range: `${path}:${String(from)}-${String(to)}`,
         name: `${file}-${String(index + 1)}`,
         inputs,
-        config: configs[project][kind],
+        config: configOf(project, kind),
       }),
     );
   });

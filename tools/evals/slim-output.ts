@@ -1,6 +1,6 @@
 // The `--out` file of the slim `claude -p` runner: `{cwd, status, ms, stdout}`, with the session's stream-json lines in
 // `stdout`. Repository-only; nothing here ships with the plugin.
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 
 export interface SlimOutput {
   readonly cwd: string | null;
@@ -12,9 +12,14 @@ export interface SlimOutput {
 }
 
 export function slimOutput(value: unknown): SlimOutput {
-  const output = isRecord(value) ? value : {};
-  const { cwd, ms, stdout } = output;
-  const lines = (typeof stdout === 'string' ? stdout : '').split('\n').flatMap((line): unknown[] => {
+  const { cwd, ms, stdout } = isRecord(value) ? value : {};
+
+  // A truncated or wrong file must not pass for a session that printed nothing.
+  if (typeof ms !== 'number' || typeof stdout !== 'string') {
+    throw new Error('not a slim runner output file: it needs a numeric ms and a string stdout');
+  }
+
+  const lines = stdout.split('\n').flatMap((line): unknown[] => {
     try {
       return [JSON.parse(line)];
     } catch {
@@ -28,7 +33,7 @@ export function slimOutput(value: unknown): SlimOutput {
 
   return {
     cwd: typeof cwd === 'string' ? cwd : null,
-    ms: typeof ms === 'number' ? ms : 0,
+    ms,
     result: isRecord(last) ? last : {},
     session: sessions.at(-1) ?? null,
   };

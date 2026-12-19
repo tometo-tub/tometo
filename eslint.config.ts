@@ -26,26 +26,30 @@ export default tseslint.config(
   },
   {
     files: scriptsAndTools,
-    ignores: ['plugins/tometo/skills/garden/scripts/log-guard.ts'],
+    ignores: ['plugins/tometo/skills/garden/scripts/log-fields.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
         {
           selector: 'FunctionDeclaration[id.name="isRecord"], VariableDeclarator[id.name="isRecord"]',
-          message: 'isRecord is defined once, in garden/scripts/log-guard.ts: import it instead of redefining it.',
+          message: 'isRecord is defined once, in garden/scripts/log-fields.ts: import it instead of redefining it.',
         },
       ],
     },
   },
   {
-    files: ['plugins/tometo/skills/garden/scripts/log-guard.ts'],
+    files: [
+      'plugins/tometo/skills/garden/scripts/log-fields.ts',
+      'plugins/tometo/skills/garden/scripts/garden-names.ts',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',
         {
-          selector: 'ImportDeclaration, ImportExpression, ExportAllDeclaration, ExportNamedDeclaration[source]',
+          selector:
+            'ImportDeclaration[importKind!="type"][source.value!="./garden-names.ts"], ImportExpression, ExportAllDeclaration, ExportNamedDeclaration[source]',
           message:
-            "log-guard.ts imports nothing: the workspace's Nx plugin loads it on every nx command, without the plugin's packages.",
+            "log-fields.ts and garden-names.ts import no value but garden-names.ts: the workspace's Nx plugin loads them on every nx command, without the plugin's packages.",
         },
       ],
     },

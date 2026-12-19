@@ -35,12 +35,12 @@ test('improvePrompt lists the misses, the false triggers and earlier attempts by
   assert.ok(prompt.endsWith('Respond with only the new description text in <new_description> tags, nothing else.'));
 });
 
-test('parseDescription takes the tagged text without quotes, or the whole reply when it has no tags', () => {
-  assert.deepEqual(
-    [
-      parseDescription('Sure.\n<new_description>\n"Use for weeds."\n</new_description>'),
-      parseDescription(' "Plain." '),
-    ],
-    ['Use for weeds.', 'Plain.'],
-  );
+test('parseDescription takes the tagged text without quotes', () => {
+  assert.equal(parseDescription('Sure.\n<new_description>\n"Use for weeds."\n</new_description>'), 'Use for weeds.');
+});
+
+test('parseDescription refuses a reply with no tags, whose preamble would become the description', () => {
+  assert.throws(() => parseDescription('Here is a better one: "Plain."'), {
+    message: 'the improve call answered without <new_description> tags: Here is a better one: "Plain."',
+  });
 });

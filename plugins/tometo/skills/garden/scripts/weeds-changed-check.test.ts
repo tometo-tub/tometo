@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { commit, git, repo } from './test-repo.ts';
 import { configEnv, runGarden, writeCensus } from './test-garden.ts';
-import { cli, eslintConfig, tendedBed } from './test-weeds.ts';
+import { cli, cliChecked, comeBack, eslintConfig, regrownLine, tendedBed } from './test-weeds.ts';
 import { weedId } from './log.ts';
 
 test('a check whose file the base deleted after the bed landed is not on the base', (t) => {
@@ -17,12 +17,9 @@ test('a check whose file the base deleted after the bed landed is not on the bas
   git(dir, ['commit', '-q', '-m', 'x']);
   writeCensus(dir, git(dir, ['rev-parse', 'HEAD']));
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs', ' not on the base'));
 });
 
 test('a user who colours every git diff still sees an unlanded check as not on the base', (t) => {
@@ -31,16 +28,9 @@ test('a user who colours every git diff still sees an unlanded check as not on t
   });
   writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['lib/**']", '{}') }));
 
-  const back = cli(
-    dir,
-    ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333'],
-    configEnv([['color.diff', 'always']]),
-  );
+  const back = comeBack(dir, [], configEnv([['color.diff', 'always']]));
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs', ' not on the base'));
 });
 
 test('a user whose diffs carry no a/ and b/ prefixes still sees a bed squash-landed on the base as on it', (t) => {
@@ -51,9 +41,9 @@ test('a user whose diffs carry no a/ and b/ prefixes still sees a bed squash-lan
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"),
   });
   const tip = commit(bed, second);
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',
@@ -81,20 +71,9 @@ test('run from a folder inside the checkout, an unlanded check is still not on t
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"),
   });
 
-  const back = cli(join(dir, 'src'), [
-    'add',
-    '--class',
-    'any-type',
-    '--where',
-    'src/b.ts:1',
-    '--source',
-    'commit:ccc3333',
-  ]);
+  const back = comeBack(join(dir, 'src'));
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs', ' not on the base'));
 });
 
 test('a check the bed took from an unrelated history it merged is not on the base', (t) => {
@@ -104,9 +83,9 @@ test('a check the bed took from an unrelated history it merged is not on the bas
   git(bed, ['fetch', '-q', other, 'main']);
   git(bed, ['merge', '-q', '--allow-unrelated-histories', '-X', 'theirs', '-m', 'x', 'FETCH_HEAD']);
   const tip = git(bed, ['rev-parse', 'HEAD']);
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',
@@ -141,9 +120,9 @@ test('a check the bed and the base both took from the same older unrelated histo
   }
   const tip = git(bed, ['rev-parse', 'HEAD']);
   writeCensus(dir, git(dir, ['rev-parse', 'HEAD']));
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',
@@ -165,12 +144,9 @@ test('a new check file the base created with content of its own is on the base',
   const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   writeCensus(dir, commit(dir, { 'checks/any-type.test.mjs': 'export const other = 1;\n' }));
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs'));
 });
 
 test('a check the bed changed and then changed back is on the base', (t) => {
@@ -178,9 +154,9 @@ test('a check the bed changed and then changed back is on the base', (t) => {
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"),
   });
   const tip = commit(bed, { 'eslint.config.mjs': eslintConfig("['src/**']", '{}') });
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',
@@ -203,9 +179,9 @@ test('a check the bed changed and then changed back is on the base, though the b
     'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"),
   });
   const tip = commit(bed, { 'eslint.config.mjs': eslintConfig("['src/**']", '{}') });
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',
@@ -231,12 +207,9 @@ test('a check the base changed in another way than the bed did is not on the bas
   });
   writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-debugger': 'error' }") }));
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs', ' not on the base'));
 });
 
 test('a check path holding glob characters names that one file, not the files the glob would match', (t) => {
@@ -245,12 +218,9 @@ test('a check path holding glob characters names that one file, not the files th
     'src/b.txt': 'b\n',
   });
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: src/[ab].txt)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'src/[ab].txt'));
 });
 
 test('a checkout cloned without every object never fetches for the label', (t) => {
@@ -268,14 +238,17 @@ test('a checkout cloned without every object never fetches for the label', (t) =
   ]);
   const census = git(partial, ['rev-parse', 'HEAD']);
   const elsewhere = commit(bed, { 'src/c.ts': 'export const c = 1;\n' });
-  [
-    ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333'],
-    ['claim', '--class', 'any-type'],
-    ['close-class', '--class', 'any-type', '--tended', `tometo/any-type@${elsewhere}`, '--check', 'src/c.ts'],
-  ].forEach((args) => {
-    const ran = cli(dir, args);
-    assert.equal(ran.status, 0, `${args[0] ?? ''}: ${ran.stderr}`);
-  });
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
+    'close-class',
+    '--class',
+    'any-type',
+    '--tended',
+    `tometo/any-type@${elsewhere}`,
+    '--check',
+    'src/c.ts',
+  ]);
   const opened = runGarden(partial, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
 

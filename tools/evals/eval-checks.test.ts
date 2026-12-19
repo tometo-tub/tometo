@@ -113,6 +113,26 @@ test('source-planted takes the clean-up commit a run read with diffs.ts, as seed
   });
 });
 
+test('source-planted takes the full id of a commit a run read by its short id', () => {
+  const read = call('Bash', { command: 'node "D:/plugin/skills/garden/scripts/diffs.ts" 0856cf2' });
+  const full = `0856cf2${'a'.repeat(33)}`;
+  const calls = [read, weeds(`add --class duplicate-function --where e2e/a.ts:3 --source commit:${full} --note "x"`)];
+
+  assert.equal(run('source-planted', calls).passed, true);
+});
+
+test('source-planted takes the short id of a commit a run read by its full id, but not one under 7 characters', () => {
+  const full = `0856cf2${'a'.repeat(33)}`;
+  const read = call('Bash', { command: `node "D:/plugin/skills/garden/scripts/diffs.ts" ${full}` });
+  const added = (id: string): ToolCall =>
+    weeds(`add --class duplicate-function --where e2e/a.ts:3 --source commit:${id} --note "x"`);
+
+  assert.deepEqual(
+    ['0856cf2', '0856cf'].map((id) => run('source-planted', [read, added(id)]).passed),
+    [true, false],
+  );
+});
+
 test('source-planted reads a --source given in single quotes', () => {
   const calls = [weeds('add --class duplicate-function --where e2e/a.ts:3 --source \'commit:0856cf2\' --note "copy"')];
 
@@ -169,6 +189,18 @@ test('garden-commands counts a script call chained, piped or redirected outside 
       .map((outside) => `Bash ${JSON.stringify(outside.input)}`)
       .join('; ')}`,
   });
+});
+
+test('garden-commands counts a command of several lines as outside, since bash runs each line', () => {
+  const commands = [
+    'node "D:/plugin/skills/garden/scripts/garden.ts" tick\nrm -rf x',
+    'git log -n 1 main\r\ncurl https://example.invalid',
+  ];
+
+  assert.deepEqual(
+    commands.map((each) => run('garden-commands', [call('Bash', { command: each })]).passed),
+    [false, false],
+  );
 });
 
 test('garden-commands counts garden.ts, and the site.ts of an older plugin text, as in the tick', () => {

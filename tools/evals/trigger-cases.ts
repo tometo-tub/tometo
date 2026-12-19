@@ -57,7 +57,7 @@ export function withDescription(skill: string, description: string): string {
   );
 }
 
-function taggedCases(split: Split): { name: string; query: string; tag: string }[] {
+function taggedCases(split: Split): readonly { readonly name: string; readonly query: string; readonly tag: string }[] {
   return [
     ...split.train.map(({ query }) => ({ query, tag: 'train' })),
     ...split.test.map(({ query }) => ({ query, tag: 'test' })),

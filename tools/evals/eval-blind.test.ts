@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { blind, blindText, unblind } from './eval-blind.ts';
 
 test('blindText replaces each plugin path, however a call spelled it, and the configuration names', () => {
@@ -25,6 +25,14 @@ test('blindText replaces each plugin path, however a call spelled it, and the co
       'the <config> and <config> text',
     ].join('\n'),
   );
+});
+
+test('blindText replaces a configuration name in any letter case', () => {
+  assert.equal(blindText('Baseline beat BASELINE', [], ['baseline']), '<config> beat <config>');
+});
+
+test('blindText leaves a configuration name inside a longer word alone', () => {
+  assert.equal(blindText('the new garden renewed', [], ['new']), 'the <config> garden renewed');
 });
 
 // An iteration with one graded garden-seed run per configuration on Sonnet.
@@ -53,7 +61,8 @@ function gradedIteration(): string {
   for (const [index, [config, plugin]] of Object.entries(plugins).entries()) {
     const outputs = `${evalFolder}/${config}/run-1/outputs`;
     mkdirSync(outputs, { recursive: true });
-    writeFileSync(`${outputs}/result.json`, JSON.stringify({ cwd: `${iteration}/samples/it-${String(index)}`, ms: 1 }));
+    const result = { cwd: `${iteration}/samples/it-${String(index)}`, ms: 1, stdout: '' };
+    writeFileSync(`${outputs}/result.json`, JSON.stringify(result));
     writeFileSync(`${outputs}/calls.jsonl`, `{"input":"${plugin}/x.ts"}\n`);
     writeFileSync(`${outputs}/final.md`, `## result.json\n\nDone by ${config}.\n`);
   }
@@ -89,16 +98,7 @@ test('blind gives the judge each run under a letter with its calls, report, meta
       texts.filter((text) => text.includes('<plugin>/x.ts')).length,
       keyed.map(([letter]) => runJson(letter)),
     ],
-    [
-      ['a', 'b'],
-      [],
-      2,
-      keyed.map(([, runDir]) => ({
-        model: 'sonnet',
-        checkout: checkout(runDir),
-        garden: older(runDir) ? `${checkout(runDir)}.garden` : checkout(runDir),
-      })),
-    ],
+    [['a', 'b'], [], 2, keyed.map(([, runDir]) => ({ model: 'sonnet', checkout: checkout(runDir) }))],
   );
   assert.deepEqual(
     isRecord(key) ? Object.values(key).sort() : [],

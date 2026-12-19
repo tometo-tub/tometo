@@ -18,7 +18,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, dirname, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import {
   evalFolder,
   gardenLayout,
@@ -26,6 +26,7 @@ import {
   olderGardenClone,
   readIteration,
   readJson,
+  required,
   runFolder,
   type Assertion,
   type Iteration,
@@ -104,7 +105,7 @@ export function findEvalCase(evals: unknown, name: string): EvalCase {
   return parsed;
 }
 
-export function evalCases(evals: unknown): EvalCase[] {
+export function evalCases(evals: unknown): readonly EvalCase[] {
   return caseEntries(evals).map((candidate, index) => {
     const parsed = evalCase(candidate);
 
@@ -122,7 +123,7 @@ function opaque(...parts: readonly (string | number)[]): string {
 }
 
 // One sample per configuration, model and run; every case of the iteration runs on the same samples, in order.
-export function samples(input: SampleInput): Sample[] {
+export function samples(input: SampleInput): readonly Sample[] {
   const label = basename(input.iterationDir);
   const runs = Array.from({ length: input.runs }, (_, index) => index + 1);
 
@@ -139,7 +140,7 @@ export function samples(input: SampleInput): Sample[] {
   );
 }
 
-export function runPlan(input: SampleInput & { readonly evalCase: EvalCase }): PlannedRun[] {
+export function runPlan(input: SampleInput & { readonly evalCase: EvalCase }): readonly PlannedRun[] {
   return samples(input).map((sample) => ({
     ...sample,
     runDir: runFolder(input.iterationDir, input.evalCase.name, sample.model, sample.config, sample.run),
@@ -160,7 +161,7 @@ export function sampleFolders(sample: string): readonly [clone: string, origin: 
 }
 
 // A sample whose folders all exist is kept, so raising an iteration's runs scaffolds only the new runs' samples.
-export function unscaffolded(all: readonly Sample[]): Sample[] {
+export function unscaffolded(all: readonly Sample[]): readonly Sample[] {
   const found = all.map((sample) => ({
     sample,
     exists: sampleFolders(sample.sample).map((folder) => existsSync(folder)),
@@ -190,18 +191,23 @@ export function scaffold(sample: Sample, origin: string, patterns: string): void
   copyFileSync(patterns, `${folder}/patterns.json`);
 }
 
-export function slimArgs(evalCase: EvalCase, evalsDir: string, run: PlannedRun): string[] {
+export function slimArgs(
+  evalCase: EvalCase,
+  evalsDir: string,
+  run: PlannedRun,
+  out = `${run.runDir}/outputs/result.json`,
+): string[] {
   return [
     ...['--cwd', run.sample, '--prompt-file', `${evalsDir}/${evalCase.prompt}`],
     ...gardenLayout(run.sample).addDirs.flatMap((dir) => ['--add-dir', dir]),
-    ...['--out', `${run.runDir}/outputs/result.json`, '--plugin-dir', run.plugin, '--model', run.model],
+    ...['--out', out, '--plugin-dir', run.plugin, '--model', run.model],
     ...['--timeout-min', String(evalCase.timeoutMinutes), '--allow', evalCase.allow],
     ...(evalCase.rules === null ? [] : ['--rules', `${evalsDir}/${evalCase.rules}`]),
   ];
 }
 
 // A stopped run goes on in its own session, from its latest output file, into result-resume-<n>.json beside it.
-export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun): { readonly args: string[] } {
+export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun): string[] {
   const outputs = `${run.runDir}/outputs`;
   const resumes = existsSync(outputs)
     ? readdirSync(outputs).flatMap((name) => /^result-resume-(\d+)\.json$/.exec(name)?.[1] ?? [])
@@ -214,15 +220,14 @@ export function resumeRun(evalCase: EvalCase, evalsDir: string, run: PlannedRun)
     throw new Error(`${latest} names no session to resume`);
   }
 
-  const args = slimArgs({ ...evalCase, prompt: 'prompts/resume.md' }, evalsDir, run);
-  args[args.indexOf('--out') + 1] = `${outputs}/result-resume-${String(last + 1)}.json`;
+  const out = `${outputs}/result-resume-${String(last + 1)}.json`;
 
-  return { args: [...args, '--resume', session] };
+  return [...slimArgs({ ...evalCase, prompt: 'prompts/resume.md' }, evalsDir, run, out), '--resume', session];
 }
 
 // A run with a result is done; `run` starts the others, so raising an iteration's runs keeps the runs done. A limit
 // takes the first of them, so a long case runs in parts that each hold the heavy-run lock for one wave.
-export function newRuns(plan: readonly PlannedRun[], limit = Infinity): PlannedRun[] {
+export function newRuns(plan: readonly PlannedRun[], limit = Infinity): readonly PlannedRun[] {
   return plan.filter((run) => !existsSync(`${run.runDir}/outputs/result.json`)).slice(0, limit);
 }
 
@@ -264,7 +269,7 @@ export function staleRuns(
   iterationDir: string,
   name: string,
   run: Pick<Sample, 'model' | 'config' | 'run'>,
-): string[] {
+): readonly string[] {
   const names = [name];
 
   for (let index = 0; index < names.length; index += 1) {
@@ -308,16 +313,6 @@ export function prepareRuns(
 
 // Stryker disable all: the heavy lock, the spawned sessions and the command line below start real processes, which
 // no unit test does
-function required(name: string): string {
-  const value = process.env[name];
-
-  if (value === undefined || value === '') {
-    throw new Error(`set ${name}`);
-  }
-
-  return value;
-}
-
 function heavyLock(args: readonly string[]): number {
   return spawnSync(process.execPath, [required('LZ_EVAL_HEAVY_LOCK'), ...args], { stdio: 'inherit' }).status ?? 1;
 }
@@ -470,25 +465,33 @@ if (isMainModule(import.meta.url)) {
       });
     }
 
-    if (command !== 'resume') {
-      const refusal = runRefusal(plan, iteration, evalCase);
+    const refuse = (): void => {
+      const refusal = command === 'resume' ? null : runRefusal(plan, iteration, evalCase);
 
       if (refusal !== null) {
         throw new Error(refusal);
       }
+    };
+    refuse();
 
+    if (command !== 'resume') {
       prepareRuns(plan, iteration, evalCase, readFileSync(`${evalsDir}/${evalCase.prompt}`, 'utf8'));
     }
 
     const argsOf = (run: PlannedRun): string[] =>
-      command === 'resume' ? resumeRun(evalCase, evalsDir, run).args : slimArgs(evalCase, evalsDir, run);
+      command === 'resume' ? resumeRun(evalCase, evalsDir, run) : slimArgs(evalCase, evalsDir, run);
     // A run with no session to resume refuses here, before the lock is taken.
     plan.forEach(argsOf);
     const waves = Math.ceil(plan.length / concurrency);
     const failed = await withHeavyLock(
       `tometo eval ${String(command)} ${evalCase.name} ${basename(iteration)}: ${String(plan.length)} slim claude -p runs, ${String(concurrency)} at a time`,
       waves * (evalCase.timeoutMinutes + 2),
-      () => runAll(plan, concurrency, (run) => slimRun(runSlim, argsOf(run))),
+      () => {
+        // Another call of the same case may have started these runs while this one waited for the lock.
+        refuse();
+
+        return runAll(plan, concurrency, (run) => slimRun(runSlim, argsOf(run)));
+      },
     );
 
     if (failed.length > 0) {

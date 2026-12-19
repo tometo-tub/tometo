@@ -3,9 +3,10 @@
 // and numeric-literal mutators of @muirjs/proteus-node and @muirjs/proteus-js beside Stryker's own, test code the
 // assertion mutators of @muirjs/proteus-node-test in place of Stryker's own. This module installs none, since a
 // mutator installed here would stay on in the test-code configs.
+import { strykerRun } from './tools/mutation-groups.ts';
 
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
-export const base = {
+const base = {
   // The node:test runner of @muirjs/siryn-node-test runs per mutant only the tests that cover it.
   appendPlugins: ['@muirjs/siryn-node-test'],
   testRunner: 'muir-siryn-node-test',
@@ -18,3 +19,20 @@ export const base = {
   // Eval workspaces, Claude Code worktrees, Nx's cache and old reports stay out of the sandbox.
   ignorePatterns: ['/.claude', '/.nx', '/.scratch', '/reports'],
 };
+
+// The options of a run over the group the MUTATE environment variable names; tools/mutation-groups.ts owns the groups.
+/**
+ * @param {import('./tools/mutation-groups.ts').Project} project
+ * @param {import('./tools/mutation-groups.ts').Kind} kind
+ * @returns {import('@stryker-mutator/api/core').PartialStrykerOptions}
+ */
+export function strykerConfig(project, kind) {
+  const run = strykerRun(project, kind, process.env.MUTATE);
+
+  return {
+    ...base,
+    ...run,
+    muirSirynNodeTest: { testFiles: [...run.muirSirynNodeTest.testFiles] },
+    mutate: [...run.mutate],
+  };
+}

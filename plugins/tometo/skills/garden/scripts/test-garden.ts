@@ -231,3 +231,15 @@ export function configEnv(settings: readonly (readonly [string, string])[]): Nod
     ),
   };
 }
+
+export function pendCensus(
+  dir: string,
+  found: { readonly hits?: Record<string, string[]>; readonly duplicates?: Record<string, string[]> } = {},
+): { readonly sha: string; readonly pending: string } {
+  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const hits = found.hits ?? {};
+  const counts = Object.fromEntries(Object.entries(hits).map(([id, items]) => [id, items.length]));
+  writePendingCensus({ path: dir }, sha, censusText(sha, { counts, hits, duplicates: found.duplicates ?? {} }));
+
+  return { sha, pending: git(dir, ['rev-parse', pendingCensusRef(sha)]) };
+}

@@ -4,7 +4,8 @@ The plugin uses one repository and no clone beside it. The maintainer's requirem
 repo. All plugin work should be in worktrees/branches/tags in the very same repo. All branches, tags, worktrees, etc.
 managed by the plugin should be prefixed with "tometo-" or "tometo/" for clarity." So the garden's shared refs are
 `refs/tometo/*` (the log, the census and the shared beds), the refs that stay on one machine are
-`refs/tometo-local/*`, each bed is the branch `tometo/<class>` with its worktree at
+`refs/tometo-local/*`, each bed is the branch `tometo/<class>` (since ADR 0009, `tometo/tend/<class>`, and shared
+beds are the branches `tometo/beds/<class>`) with its worktree at
 `.claude/worktrees/tometo-<class>` in the main checkout, and the census patterns file is `.tometo/patterns.json`.
 The scripts write the garden's refs with plumbing only, so the checkout's branch, index and files stay as they were.
 

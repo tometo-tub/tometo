@@ -37,7 +37,8 @@ A weed held only at layer 4 to 6 regrows whenever an agent misses the text. Pref
 ## Census classes
 
 `scripts/patterns.json` finds these by text; the class id is the pattern id. A repository adds or overrides
-patterns in the repository's `.tometo/patterns.json` (same shape). A pattern without `paths` searches the JavaScript and
+patterns in the checkout's `.tometo/patterns.json` (same shape); with no such file, the census uses the patterns
+the garden's last census carries. A pattern without `paths` searches the JavaScript and
 TypeScript source files (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`), the files the census looks for
 duplicate functions in, so data files and prose do not count. Duplicate functions count only definitions at the
 start of a line, the module's own, not a function defined inside another; they leave out test files (`*.spec.*`,

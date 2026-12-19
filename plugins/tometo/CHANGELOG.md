@@ -3,9 +3,9 @@
 This plugin uses [Semantic Versioning](https://semver.org/). Its public interface is: the plugin name; the skill
 names and their slash commands; the agent name; who may invoke each skill; the arguments each skill takes; the
 garden's layout in the repository (the `refs/tometo-local/pending/<sha>` and
-`refs/tometo-local/unpushed/beds/<class>` refs, `.tometo/patterns.json`, the `tometo/<class>` bed branches and their
-worktrees at `.claude/worktrees/tometo-<class>`); the `refs/tometo/log`, `refs/tometo/census` and
-`refs/tometo/beds/<class>` refs the garden shares on the repository's `origin`, and the `tometo.share`,
+`refs/tometo-local/unpushed/beds/<class>` refs, `.tometo/patterns.json`, the `tometo/tend/<class>` bed branches and
+their worktrees at `.claude/worktrees/tometo-<class>`); the `refs/tometo/log` and `refs/tometo/census` refs and the
+`tometo/beds/<class>` branches the garden shares on the repository's `origin`, and the `tometo.share`,
 `tometo.name` and `tometo.email` settings; the formats of the event files and `garden.json` in `refs/tometo/log`, of
 `census.json` and `patterns.json` in `refs/tometo/census`, and of `.tometo/patterns.json`; and the class ids a queue
 may hold. A change that makes an existing garden, queue or census unreadable is a major change.
@@ -49,7 +49,7 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     pattern without `paths` searches the JavaScript and TypeScript source files (`.ts`, `.tsx`, `.mts`, `.cts`,
     `.js`, `.jsx`, `.mjs`, `.cjs`).
   - Share: the queue (`refs/tometo/log`) and the census (`refs/tometo/census`) are shared through the repository's
-    `origin`. No ref outside `refs/tometo/` is pushed. `git config tometo.share false` keeps the garden local.
+    `origin`. No ref outside `refs/tometo/` and the `tometo/beds/` branches is pushed. `git config tometo.share false` keeps the garden local.
     An event in the queue that the scripts would not write, such as an add whose id does not match its class,
     `where` (line included) and source, is skipped and named on stderr, and a close ends only the weeds of its own
     class. A sync names on stderr what it left out, kept local or gave back (a shared census that is not one, a
@@ -64,6 +64,11 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     `tometo.email` when both are set, and dated in UTC, so none names the machine's time zone.
   - Permissions: carries its own rules, for reading its own files and running its own scripts and read-only git
     commands. Anything else falls back to your own settings.
+  - Shared text: a weed's note, a decline's reason and a close's `--keep` or `--one-off` reason are refused past 600
+    characters or when they hold a key or
+    token of a common shape (GitHub, AWS, OpenAI-style or Slack tokens, a JWT, a PEM private key). A read skips, and
+    names, an event whose `clock` is past the number of events the log holds, and a census whose duplicate-function
+    names or paths hold a control character is not a census; a census leaves out every file whose path holds one.
 - `tend` skill (`/tometo:tend [<class>] [--base <branch>]`): takes one class of queued weeds, adds the
   check that keeps it from growing back, then fixes or baselines every instance.
   - Claim: claims its class first, so no other clone tends it at the same time. A claim lasts six hours, and the
@@ -71,25 +76,31 @@ First release. The scripts use one npm package, Zod, which Claude Code installs 
     than seven hours after the reader's clock, holds nothing. A claim names its holder by `tometo.name`, else by
     `writer` and the first 8 characters of the clone's random writer id, never by `user.name`.
   - Bed: works in a bed, a worktree of the repository at `.claude/worktrees/tometo-<class>` on branch
-    `tometo/<class>`, which `garden.ts open` hides from `git status` with a line in `.git/info/exclude` unless the
+    `tometo/tend/<class>`, which `garden.ts open` hides from `git status` with a line in `.git/info/exclude` unless the
     repository's ignore rules already do, and says to add the folder to `.gitignore` while the root `.gitignore`
     does not hide it, or that a `.gitignore` lets it back in. `garden.ts bed` exits 1 while `user.name` or
     `user.email` is not set, so no bed commit carries an identity git made up from the machine's login and host
     name. The bed comes with the checkout's Node.js dependencies linked in or an install command named (npm, pnpm,
     Yarn 1, Yarn 4 or later). `garden.ts bed` also prints `run` and `tool`, the forms that run a package script and a
-    tool in the bed from the checkout, and `back`, the call back to the checkout. A class tended again before its bed
-    lands is tended in the same bed.
+    tool in the bed from the checkout, `back`, the call back to the checkout, and `taken`, the range of commits from
+    the bed another clone shared that no human has reviewed yet, with `clear`, the command that forgets them. The tend
+    pass lists their files before any install or check runs, and stops for a human when they leave any file
+    different from the base; `bed` names the range on every run until that human runs `clear`, and exits 2 when origin's bed
+    no longer holds such commits. When GitHub reported active rules that restrict both creating and updating the
+    shared bed's branch for the tip a sync fetched, `bed` prints `trusted` instead and records nothing, and the pass
+    does not stop. A class tended again before its bed lands is tended in the same bed.
   - Close: closes the class as tended, one-off or kept. A tended close names the bed and where each of its checks
     lives (`--check` once per check file, each a file the tended bed commit holds, `./a` and `a` recorded once as
-    `a`; the event's `check` field joins them with `, `), and shares the bed on `origin` as
-    `refs/tometo/beds/<class>` for a human to fetch and land; a bed a sync did not see land (a failed or timed-out
+    `a`; the event's `check` field joins them with `, `), and shares the bed on `origin` as the branch
+    `tometo/beds/<class>`, which the repository's branch rules cover, for a human to land; a bed a sync did not see land (a failed or timed-out
     push, or a sync stopped once its log landed) is pushed again by the next sync. Bed commits carry the identity of
     whoever commits them.
   - Proof: the check is proved on a queued weed in the untouched bed before any fix, and on paved-road code, and a
     tended close holds only the weeds that proof reported or the bed fixed. A weed whose copy stays in the check's
     baseline stays open (`weeds.ts close-class --baselined`), and the close refuses, closing nothing, a baselined
-    weed whose file no `--check` file names at the bed commit, a baselined duplicate-function weed whose file defines
-    none of its names there, or a held one whose file a `--check` file names and still defines one of them that
+    weed whose file no `--check` file names at the bed commit (by its path from the root, after `./` or `../`, or as
+    the end of an absolute path that reaches it through whole folders), a baselined duplicate-function weed whose file
+    defines none of its names there, or a held one whose file a `--check` file names and still defines one of them that
     another file of its group defines too (a weed is held once the bed renamed or removed every copy it covers). A
     duplicate-function weed added on a line with `--census <sha>` records in its add event (`name`) the census name
     that line defines at `<sha>`, so the close knows the name it covers after the file's lines move. A copy is kept only on

@@ -3,17 +3,20 @@ import { test } from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { benchmark, benchmarkMarkdown, stats, writeBenchmark } from './eval-benchmark.ts';
 import type { Grading, Timing } from './eval-grade.ts';
 
-function iterationWith(runs: readonly { config: string; passed: number }[]): string {
+function iterationWith(
+  runs: readonly { config: string; passed: number }[],
+  models: readonly string[] = ['opus'],
+): string {
   const iteration = mkdtempSync(join(tmpdir(), 'eval-benchmark-'));
   const evalDir = join(iteration, 'eval-tend-opus');
   mkdirSync(evalDir);
   writeFileSync(
     join(iteration, 'iteration.json'),
-    JSON.stringify({ configs: { new_skill: { plugin: 'b' }, old_skill: { plugin: 'a' } }, models: ['opus'], runs: 1 }),
+    JSON.stringify({ configs: { new_skill: { plugin: 'b' }, old_skill: { plugin: 'a' } }, models, runs: 1 }),
   );
   writeFileSync(join(evalDir, 'eval_metadata.json'), JSON.stringify({ eval_id: 11, assertions: [] }));
 
@@ -60,6 +63,14 @@ test('writeBenchmark writes benchmark.json, benchmark.md and summary.md, configu
   );
 });
 
+test('writeBenchmark names in benchmark.md the models whose runs it holds, not the ones iteration.json lists', () => {
+  const iteration = iterationWith([{ config: 'new_skill', passed: 1 }], ['sonnet', 'opus', 'haiku']);
+
+  writeBenchmark(iteration, 'tometo', 't');
+
+  assert.equal(readFileSync(join(iteration, 'benchmark.md'), 'utf8').split('\n')[2], '**Model**: opus');
+});
+
 test('writeBenchmark refuses an eval folder where judge 2 read some runs and not others, naming the runs it left out', () => {
   const iteration = iterationWith([
     { config: 'old_skill', passed: 1 },
@@ -70,6 +81,18 @@ test('writeBenchmark refuses an eval folder where judge 2 read some runs and not
   assert.throws(() => {
     writeBenchmark(iteration, 'tometo', 't');
   }, /judge 2 read some runs of eval-tend-opus but not eval-tend-opus\/old_skill\/run-1;/);
+});
+
+test('writeBenchmark refuses an eval folder where judge 1 read some runs and not others, naming the runs it left out', () => {
+  const iteration = iterationWith([
+    { config: 'old_skill', passed: 1 },
+    { config: 'new_skill', passed: 1 },
+  ]);
+  writeFileSync(join(iteration, 'eval-tend-opus', 'old_skill', 'run-1', 'llm-grades.json'), '[]');
+
+  assert.throws(() => {
+    writeBenchmark(iteration, 'tometo', 't');
+  }, /judge 1 read some runs of eval-tend-opus but not eval-tend-opus\/new_skill\/run-2;/);
 });
 
 test('writeBenchmark writes an eval folder where judge 2 read every run', () => {

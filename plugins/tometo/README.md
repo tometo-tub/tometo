@@ -82,10 +82,10 @@ queue and `refs/tometo/census` the census. Everything it adds that you can see i
   refs/tometo-local/                (git refs) this machine's own bookkeeping, never pushed
   .tometo/patterns.json             optional extra census patterns for this repository; pushed to origin as it is,
                                     in each census
-  .claude/worktrees/tometo-<class>/ a tend pass's bed: a worktree on branch tometo/<class>
+  .claude/worktrees/tometo-<class>/ a tend pass's bed: a worktree on branch tometo/tend/<class>
 ```
 
-On `origin`, a tended close also shares its bed as `refs/tometo/beds/<class>`.
+On `origin`, a tended close also shares its bed as the branch `tometo/beds/<class>`.
 
 Add `/.claude/worktrees/` to your repository's `.gitignore`. Without it, the gardener hides the beds from `git status`
 with a line in `.git/info/exclude`, but tools that read only `.gitignore`, such as Prettier, still read the beds' files.
@@ -97,7 +97,7 @@ both back, so
 every clone that runs the gardener, on your machine or another, sees one queue and reads on from the last census any
 clone took. A tend pass claims its class in the queue first, so two clones never tend one class at once, and shares
 its close and its bed when it ends; a class is closed, like a bed made, only under the closer's own claim. No ref
-outside `refs/tometo/` is pushed, and a garden fetch writes no `FETCH_HEAD` and fetches no tags. A clone that cannot reach `origin`, or may
+outside `refs/tometo/` and the `tometo/beds/` branches is pushed, and a garden fetch writes no `FETCH_HEAD` and fetches no tags. A clone that cannot reach `origin`, or may
 not push to it, keeps working on its own copy and shares it on a later tick. Whoever can read the repository can read
 the shared queue: each claim names its holder by `tometo.name` when you set it, and otherwise by `writer` and the
 first 8 characters of this clone's random writer id, never by your `user.name`; the bed commits carry the
@@ -112,20 +112,34 @@ repository's git config. To keep the garden local only:
 git config tometo.share false
 ```
 
-To take a tend pass's change, merge its branch `tometo/<class>` the way you land any work, then delete the bed's ref
-on `origin`. From another clone, fetch the shared bed first:
+To take a tend pass's change, merge its branch `tometo/tend/<class>` the way you land any work, then delete the shared
+bed on `origin`. From another clone, land the shared bed, the branch `tometo/beds/<class>` on `origin`, then delete it:
 
 ```bash
-git fetch origin refs/tometo/beds/<class>
+git push origin --delete tometo/beds/<class>
 ```
 
-A bed that was not shared is only in the clone that tended it, on `tometo/<class>`. The tend pass's report says when
+A bed that was not shared is only in the clone that tended it, on `tometo/tend/<class>`. The tend pass's report says when
 this applies: its close did not end `synced`, or the close named the bed on stderr.
+
+A tend pass that continues a bed another clone shared stops for a human to review the commits it took, before it runs
+anything from them, unless the host restricts who may create and update the shared bed. On GitHub, add a branch
+ruleset for `refs/heads/tometo/beds/**` with the rules "Restrict creations" and "Restrict updates" (without "Allow
+fetch and merge"), bypassed only by the accounts and apps that run the gardener, and leave `tometo/beds/**` out of
+rulesets that require pull requests for every branch. A gardener in GitHub Actions then pushes its beds as such an
+app or with a deploy key on the bypass list: anyone who can push a workflow can use the workflow's own token, so do
+not put GitHub Actions itself on that list. Delete the `tometo/beds/*` branches that exist when you add the ruleset:
+the rule says nothing about commits pushed before it. Each sync asks GitHub's public API, once for each new tip of a
+shared bed, whether both rules are in force (only an active ruleset counts, and the answer can be a minute old), and
+the bed takes that tip's commits as trusted only when they are. Any other host, a private repository, and a failed or
+refused answer mean the stop.
 
 A tick runs in the `gardener` agent. It reads the repository with read-only git commands and writes only
 through its three scripts, which keep the queue and the census in the garden's refs. It never edits planning records, agent
 instructions, hooks or settings. Tend passes propose hooks and permission rules in their report; they never build
-them.
+them. The agent holds the whole Bash tool, and only its instructions and your permission rules keep it to those
+commands: the plugin pre-approves its scripts and read-only git, and anything else asks you. Run no tick in a session
+that skips permission prompts (`bypassPermissions`), where nothing asks.
 
 The agent runs on your session's model. To run every subagent, the gardener included, on one model, set
 `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.
@@ -137,7 +151,7 @@ files, running its own scripts and `node --version`, and `git ls-tree` and `git 
 read-only `git log` and `git show` a tick also uses without asking anyway. They grant nothing more; any other
 command falls back to your own permission settings, so a tick never needs a broad rule such as `Bash(git *)`,
 which would also allow a push. The `garden.ts` and `weeds.ts` scripts push `refs/tometo/log`, `refs/tometo/census` and
-`refs/tometo/beds/<class>` themselves. No argument names a remote, a URL or a ref to push: they push only those
+the branches `tometo/beds/<class>` themselves. No argument names a remote, a URL or a ref to push: they push only those
 fixed refs, so their rules cannot be turned into another push; `tometo.share false` is the switch for those
 pushes. Claude Code asks before it runs a skill with its own rules. Allow it
 once, in `.claude/settings.json` or `.claude/settings.local.json`, so a `/loop` tick never waits on a prompt:
@@ -194,7 +208,7 @@ on:
   #   - cron: '17 6 * * 1-5'
 
 permissions:
-  # The garden scripts push refs/tometo/log, refs/tometo/census and refs/tometo/beds/* with this job's token.
+  # The garden scripts push refs/tometo/log, refs/tometo/census and the tometo/beds/* branches with this job's token.
   contents: write
 
 jobs:
@@ -206,15 +220,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The census reads the base's history since the last census.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - uses: anthropics/claude-code-action@v1
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}

@@ -55,7 +55,8 @@ function textFiles(prefix = ''): { readonly path: string; readonly text: string 
 
 // RFC 2606 reserves example.com and its subdomains, so test fixtures may use them.
 function isAllowedEmail(email: string): boolean {
-  return email === publicEmail || /@(?:[\w-]+\.)*example\.com$/i.test(email);
+  // git@github.com is GitHub's SSH login, as in an origin URL, not anyone's address.
+  return email === publicEmail || email === 'git@github.com' || /@(?:[\w-]+\.)*example\.com$/i.test(email);
 }
 
 function emails(text: string): string[] {
@@ -285,13 +286,12 @@ test('the plugin ships the same license as the repository', () => {
   assert.equal(readFileSync(join(root, 'plugins/tometo/LICENSE'), 'utf8'), readFileSync(join(root, 'LICENSE'), 'utf8'));
 });
 
+// The plugin's environment variables start with TOMETO_, or _TOMETO_INTERNAL_ when internal, not the old LZ_ prefix.
 const variableName = /(?<!\w)_?LZ_[A-Z0-9_]+/g;
 
-test("the plugin's environment variables start with TOMETO_ when public and _TOMETO_INTERNAL_ when internal", () => {
+test('no plugin file names an environment variable with the old LZ_ prefix', () => {
   const misnamed = textFiles('plugins/tometo/').flatMap(({ path, text }) =>
-    (text.match(variableName) ?? [])
-      .filter((name) => !/^(?:TOMETO_|_TOMETO_INTERNAL_)/.test(name))
-      .map((name) => `${path}: ${name}`),
+    (text.match(variableName) ?? []).map((name) => `${path}: ${name}`),
   );
 
   assert.deepEqual(misnamed, []);
@@ -299,6 +299,32 @@ test("the plugin's environment variables start with TOMETO_ when public and _TOM
 
 test('no file under a node_modules folder is committed, the plugin folder included', () => {
   assert.deepEqual(gitPaths(['--', ':(glob)**/node_modules/**']), []);
+});
+
+// In Claude Code the key also makes the Skill tool refuse the skill and keeps autonomous sessions from running it.
+function disablesModelInvocation(skill: string): boolean {
+  return /^disable-model-invocation:\s*true\b/m.test(/^---\r?\n([\s\S]*?)\r?\n---/.exec(skill)?.[1] ?? '');
+}
+
+test('the skill scan finds disable-model-invocation: true in the frontmatter, not in the body', () => {
+  assert.deepEqual(
+    [
+      '---\nname: a\ndisable-model-invocation: true\n---\nBody.\n',
+      '---\nname: a\n---\ndisable-model-invocation: true\n',
+      '---\nname: a\ndisable-model-invocation: false\n---\n',
+    ].map(disablesModelInvocation),
+    [true, false, false],
+  );
+});
+
+test('no skill sets disable-model-invocation: true', () => {
+  const skills = textFiles('plugins/tometo/').filter(({ path }) => path.endsWith('/SKILL.md'));
+
+  assert.notDeepEqual(skills, []);
+  assert.deepEqual(
+    skills.filter(({ text }) => disablesModelInvocation(text)).map(({ path }) => path),
+    [],
+  );
 });
 
 test("CI runs only the plugin's tests on the plugin's floor", () => {

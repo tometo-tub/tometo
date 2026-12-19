@@ -5,16 +5,16 @@
 //   node tools/evals/eval-blind.ts unblind <iteration dir> <case> <judge 1|2|3>
 //
 // blind writes <iteration dir>/judge-<case>-<judge>/<letter>/ per run (calls.jsonl, final.md, eval_metadata.json and
-// run.json with the model, checkout and garden), in a random order, with the plugin paths and configuration names
+// run.json with the model and checkout), in a random order, with the plugin paths and configuration names
 // replaced; the letter key goes beside the folder, where the judge's brief keeps it out of reach. unblind copies each
 // letter's llm-grades.json back to its run as that judge's verdict file.
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { judgeFiles } from './eval-grade.ts';
-import { evalFolder, evalFolderOf, gardenLayout, readIteration, readJson } from './eval-layout.ts';
+import { evalFolder, evalFolderOf, readIteration, readJson } from './eval-layout.ts';
 import { slimOutput } from './slim-output.ts';
 
 function escaped(text: string): string {
@@ -22,7 +22,7 @@ function escaped(text: string): string {
 }
 
 // Every spelling of a plugin path a session's calls use: forward slashes, backslashes, JSON-escaped backslashes and
-// Git Bash's /d/ form, in any letter case.
+// Git Bash's /d/ form, in any letter case; and each configuration name as a whole word, in any letter case.
 export function blindText(text: string, plugins: readonly string[], configs: readonly string[]): string {
   const spellings = plugins.flatMap((plugin) => {
     return [plugin.replaceAll('/', '\\\\'), plugin.replaceAll('/', '\\'), plugin, plugin.replace(/^(\w):/, '/$1')];
@@ -32,7 +32,10 @@ export function blindText(text: string, plugins: readonly string[], configs: rea
     text,
   );
 
-  return configs.reduce((blinded, config) => blinded.replaceAll(config, '<config>'), withoutPlugins);
+  return configs.reduce(
+    (blinded, config) => blinded.replace(new RegExp(`(?<!\\w)${escaped(config)}(?!\\w)`, 'gi'), '<config>'),
+    withoutPlugins,
+  );
 }
 
 const letters = 'abcdefghijklmnopqrstuvwxyz';
@@ -92,10 +95,7 @@ export function blind(iterationDir: string, evalCase: string, judge: number, run
       writeFileSync(`${target}/${file}`, hide(readFileSync(`${runDir}/outputs/${file}`, 'utf8')));
     });
     copyFileSync(`${evalFolderOf(runDir)}/eval_metadata.json`, `${target}/eval_metadata.json`);
-    writeFileSync(
-      `${target}/run.json`,
-      `${JSON.stringify({ model, checkout: cwd, garden: cwd === null ? null : gardenLayout(cwd).garden }, null, 2)}\n`,
-    );
+    writeFileSync(`${target}/run.json`, `${JSON.stringify({ model, checkout: cwd }, null, 2)}\n`);
   });
   writeFileSync(`${folder}.key.json`, `${JSON.stringify(Object.fromEntries(key), null, 2)}\n`);
 }

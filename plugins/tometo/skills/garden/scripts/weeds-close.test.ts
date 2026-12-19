@@ -47,7 +47,7 @@ test('close --id of a weed whose class another writer holds a claim of exits 1, 
   const dir = planted(t);
   const id = addWeed(dir, 'src/a.ts:1');
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
-  const held = { op: 'claim', uuid, clock: 9, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
+  const held = { op: 'claim', uuid, clock: 2, at: now.toISOString(), class: 'any-type', writer: 'w', holder: 'Bea' };
   writeToLogByHand(dir, `events/0f/${uuid}.json`, JSON.stringify({ ...held, until: '2026-11-07T15:00:00.000Z' }));
 
   const closed = cli(dir, ['close', '--id', id, '--one-off', 'generated code'], process.env, now);
@@ -118,7 +118,7 @@ test('close-class --tended by the holder shares the close and the release, then 
   const closed = tendedClose(dir, tip);
 
   assert.deepEqual(
-    [closed.stdout, ownerOn(remote), git(remote, ['rev-parse', 'refs/tometo/beds/any-type'])],
+    [closed.stdout, ownerOn(remote), git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type'])],
     ['closed 1; synced\n', undefined, tip],
   );
 });
@@ -207,7 +207,7 @@ test('a tended close made with sharing off exits 0, and the next open pushes the
       closed.status,
       closed.stdout,
       opened.summary.get('shared'),
-      git(remote, ['rev-parse', 'refs/tometo/beds/any-type']),
+      git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type']),
     ],
     [0, 'closed 1; local\n', 'synced', tip],
   );
@@ -241,7 +241,7 @@ test('close-class --tended whose bed does not descend from the shared bed names 
 
   assert.deepEqual(
     [closed.status, closed.stdout, closed.stderr],
-    [0, 'closed 1; synced\n', "weeds close-class: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, 'closed 1; synced\n', "weeds close-class: any-type: tometo/tend/any-type does not descend from origin's bed\n"],
   );
 });
 
@@ -262,7 +262,7 @@ test('claim names on stderr a bed its first sync could not share', (t) => {
 
   assert.deepEqual(
     [claimed.status, claimed.stderr],
-    [0, "weeds claim: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, "weeds claim: any-type: tometo/tend/any-type does not descend from origin's bed\n"],
   );
 });
 

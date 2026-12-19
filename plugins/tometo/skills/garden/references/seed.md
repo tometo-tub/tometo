@@ -2,10 +2,10 @@
 
 Run on every tick until a seed pass is recorded, in this clone or another (`garden.ts open` reports `seeded: false`).
 The census records every current hit as its starting count, so nothing in it is "new"; the seed pass queues what the
-repository already shows instead, so the first tend pass has evidence to work from. Read `weeds.md`, in the same
-folder as this file, first. Queue with the tick's step 4 command, and stay in the repository's working directory
+repository already shows instead, so the first tend pass has evidence to work from. Queue with the tick's step 4 command, and stay in the repository's working directory
 throughout. Run all four steps: the records and the history find the weeds the census cannot, so a seed that stops
-after the seed list misses them.
+after the seed list misses them. `<skill dir>` in the commands below is the skill's folder, the path the tick's own
+commands in SKILL.md name, with `/` between its folders.
 
 ## 1. The seed list
 
@@ -15,7 +15,7 @@ it lists, naming that reason. The same suppression with the same reason in two o
 file. Before you decide the lines of a census pattern's class, print them with their hits:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" lines --class <class> --census <sha>
+node "<skill dir>/scripts/weeds.ts" lines --class <class> --census <sha>
 ```
 
 It prints each `=` line of the class, each followed by the hits the census holds for it, and last
@@ -24,7 +24,7 @@ says the output was saved to a file, Read that file in parts with an offset and 
 line. Decline with
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/weeds.ts" decline --class <class> --where <path> --reason "<why it is no weed>" --census <sha> --read <token>
+node "<skill dir>/scripts/weeds.ts" decline --class <class> --where <path> --reason "<why it is no weed>" --census <sha> --read <token>
 ```
 
 which keeps the line's weed out of the queue for good. `<sha>` is the census's commit, as in the tick's add command,
@@ -53,8 +53,8 @@ left.
   every file of the line, not one of them, through steps 1 to 3 of the tick's step 4 in `SKILL.md` (its `git show`,
   the words that make a documented copy), with two differences. A documented copy is declined,
   `--class duplicate-function --where <path> --reason` the words you found (with `--in <record path>` when they are
-  in a record, not in the file), instead of going on a `left out:` line. Quote one unbroken run of the words, with
-  no `...`, and pick a run that holds no backtick, `$` or double quote; the command matches it against the file or
+  in a record, not in the file), instead of going on a `left out:` line. Quote one unbroken run of the words, at
+  most 600 characters (`weeds.ts` refuses a longer reason, or one holding a key), with no `...`, and pick a run that holds no backtick, `$` or double quote; the command matches it against the file or
   record at the census's commit with comment markers and line breaks ignored, and refuses words it does not hold, so
   your own account of why a copy differs is no reason to decline it. Every other file is queued with
   `--source census:seed`, the note naming the definition to keep, a file whose `<name>` does a different job
@@ -70,8 +70,8 @@ Done when every `=` line has its weeds queued or is declined.
 Read the repository's records listed under "Records" in `weeds.md`, as they are on the base. List the whole tree
 once, `git ls-tree -r --name-only <base>`, and read every ADR, changelog, lesson file and ledger of findings it
 names, wherever it sits, with `git show <base>:<path>`, one call per record sent together in one message (`git show`
-of several files runs them together, and a `lesson:` source needs each record's own line numbers); skim plans and
-summaries, not every plan. For a record too large to read whole, `git show <base>:<path>` saves its output to a
+of several files runs them together, and a `lesson:` source needs each record's own line numbers); of plans and
+summaries, read the newest five and any whose name or first heading names a clean-up, a revert or a lesson. For a record too large to read whole, `git show <base>:<path>` saves its output to a
 file the tool result names: Grep that file with no `head_limit`, and Read the lines you queue from with an offset.
 
 - A lesson, correction or finding that appears twice or more: `repeated-lesson`, `--where` the code it is about,
@@ -111,7 +111,7 @@ Look for reverts, "again", "still", "re-fix", repeated subjects and clean-up run
 20 commits a page at a time, as the tick's step 3 reads its range, with a budget of 72,000 characters (three pages):
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/diffs.ts" <commit>..<sha> --chars 72000
+node "<skill dir>/scripts/diffs.ts" <commit>..<sha> --chars 72000
 ```
 
 `<commit>` is the 21st line's commit in the log above, and `<sha>` the census's commit; with 21 lines or fewer, take
@@ -119,11 +119,11 @@ the last line's commit, which the range leaves out. Read every page, one call pe
 The commits page 1 marks `skip` stay unread: count them for the report, and read none of them with `git show`.
 
 Then read the commits pointed at that the pages did not show: each clean-up commit step 2 named and each commit the
-log scan above flagged, up to five, the clean-ups first. Read each in one page by its own id alone, the first word of
+log reading above flagged, up to five, the clean-ups first. Read each in one page by its own id alone, the first word of
 its line in the log:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/diffs.ts" <commit> --chars 24000
+node "<skill dir>/scripts/diffs.ts" <commit> --chars 24000
 ```
 
 A commit that marks `skip` there is too large for the seed pass, and the first commit, which `diffs.ts` refuses as it

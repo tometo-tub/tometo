@@ -13,6 +13,14 @@ import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
 import { bareRemote, planted, remoteHook, sharedPair, runGarden, gardenScript, writeCensus } from './test-garden.ts';
 import { bedFromMain, cli, homeAt } from './test-weeds.ts';
 import { bedBranch, bedFolder } from './garden-names.ts';
+import { makeBed } from './garden-bed.ts';
+import type { BedGuard } from './garden-host.ts';
+import { fetchedBedRef, guardedBedRef } from './store-beds.ts';
+import type { BedGuardCheck } from './store-beds.ts';
+
+function gitTop(dir: string): string {
+  return git(dir, ['rev-parse', '--show-toplevel']);
+}
 
 interface Tended {
   readonly dir: string;
@@ -21,7 +29,7 @@ interface Tended {
 }
 
 function bedRef(remote: string, weedClass = 'any-type'): string {
-  return git(remote, ['for-each-ref', '--format=%(objectname)', `refs/tometo/beds/${weedClass}`]);
+  return git(remote, ['for-each-ref', '--format=%(objectname)', `refs/heads/tometo/beds/${weedClass}`]);
 }
 
 function withBed(t: TestContext): Tended {
@@ -69,7 +77,7 @@ function tendedWhileLocal(
   return { ...place, tip };
 }
 
-test("a sync that shares a tended close puts its bed commit on the origin's refs/tometo/beds/<class>", (t) => {
+test("a sync that shares a tended close puts its bed commit on the origin's refs/heads/tometo/beds/<class>", (t) => {
   const place = withBed(t);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
 
@@ -106,7 +114,7 @@ test("a tended close made in another clone is not pushed from this clone's own b
 test('a bed branch moved past the commit its close names pushes nothing', (t) => {
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export const again = 1;\n' }, 'src/b.ts:1');
   commit(place.bed, { 'src/later.ts': 'export const later = 1;\n' });
@@ -121,32 +129,11 @@ test('a bed ref deleted on the origin after its close was shared is not pushed b
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual([result.state, result.notes, bedRef(place.remote)], ['synced', [], '']);
-});
-
-test('a bed whose ref on origin is not a commit stays local and is named, and the log still lands', (t) => {
-  const place = withBed(t);
-  tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  sync(openClone(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', 'refs/tometo/beds/any-type', `${logRef}^{tree}`]);
-  git(place.dir, ['config', 'tometo.share', 'false']);
-  tend(place, { 'checks/any-type.mjs': 'export const later = 1;\n' }, 'src/b.ts:1');
-  git(place.dir, ['config', 'tometo.share', 'true']);
-
-  const result = sync(openClone(place.dir), { attempts: 1 });
-
-  assert.deepEqual(
-    [result.state, result.notes, git(place.remote, ['rev-parse', logRef])],
-    [
-      'synced',
-      ["any-type: tometo/any-type stays local: origin's refs/tometo/beds/any-type is not a commit"],
-      git(place.dir, ['rev-parse', logRef]),
-    ],
-  );
 });
 
 test('garden sync names a bed it left out on stderr', (t) => {
@@ -159,7 +146,7 @@ test('garden sync names a bed it left out on stderr', (t) => {
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, "garden: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, "garden: any-type: tometo/tend/any-type does not descend from origin's bed\n"],
   );
 });
 
@@ -168,7 +155,7 @@ test("a bed the origin refuses leaves the log synced and is named with git's rea
   remoteHook(
     place.remote,
     'pre-receive',
-    'while read old new ref; do\n  case "$ref" in refs/tometo/beds/*) echo "no beds here"; exit 1;; esac\ndone',
+    'while read old new ref; do\n  case "$ref" in refs/heads/tometo/beds/*) echo "no beds here"; exit 1;; esac\ndone',
   );
   git(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
@@ -226,7 +213,7 @@ test('a bed a later sync pushed is not pushed back once origin deletes it', (t) 
   sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -239,7 +226,7 @@ test('a bed that landed unseen is not pushed back once origin deletes it', (t) =
   sync(openClone(place.dir), { attempts: 1 });
   git(place.dir, ['update-ref', 'refs/tometo-local/unpushed/beds/any-type', tip]);
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/tometo/beds/any-type']);
+  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
 
   sync(openClone(place.dir), { attempts: 1 });
 
@@ -317,7 +304,7 @@ test('a bed made from a commit only a local branch holds stays local and is name
     [
       'synced',
       [
-        'any-type: tometo/any-type stays local: it would bring origin a commit this repository holds outside the garden',
+        'any-type: tometo/tend/any-type stays local: it would bring origin a commit this repository holds outside the garden',
       ],
       '',
     ],
@@ -341,7 +328,7 @@ test('a bed made from a commit only a tag holds stays local and is named', (t) =
     [
       'synced',
       [
-        'any-type: tometo/any-type stays local: it would bring origin a commit this repository holds outside the garden',
+        'any-type: tometo/tend/any-type stays local: it would bring origin a commit this repository holds outside the garden',
       ],
       '',
     ],
@@ -364,7 +351,7 @@ test("a bed stays local, and says why, while a worktree's branch with no commit 
     [
       'synced',
       [
-        'any-type: tometo/any-type stays local: a HEAD here is on a branch with no commit yet, and git cannot read ' +
+        'any-type: tometo/tend/any-type stays local: a HEAD here is on a branch with no commit yet, and git cannot read ' +
           'the reflog it keeps, so the commits it holds are unknown',
       ],
       '',
@@ -379,7 +366,7 @@ function signTipByHand(bed: string): void {
     encoding: 'utf8',
     input: `${text.replace(/^(committer .*)$/m, '$1\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n fake\n -----END PGP SIGNATURE-----')}\n`,
   });
-  git(bed, ['update-ref', 'refs/heads/tometo/any-type', signed.stdout.trim()]);
+  git(bed, ['update-ref', 'refs/heads/tometo/tend/any-type', signed.stdout.trim()]);
 }
 
 test("a sync reads a signed bed's commits without starting the program that checks signatures", (t) => {
@@ -410,7 +397,7 @@ test("a bed that adds a line holding the repository's path stays local and is na
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ['any-type: tometo/any-type stays local: it holds a path on this machine'], ''],
+    ['synced', ['any-type: tometo/tend/any-type stays local: it holds a path on this machine'], ''],
   );
 });
 
@@ -427,7 +414,7 @@ function keptLocalForAPath(t: TestContext, make: (place: Tended) => void): reado
 
 const keptForAPath = [
   'synced',
-  ['any-type: tometo/any-type stays local: it holds a path on this machine'],
+  ['any-type: tometo/tend/any-type stays local: it holds a path on this machine'],
   '',
 ] as const;
 
@@ -464,7 +451,7 @@ test("a bed whose merge adds, in its resolution only, a line holding the reposit
     keptLocalForAPath(t, (place) => {
       git(place.bed, ['switch', '-q', '-c', 'side']);
       commit(place.bed, { 'checks/side.txt': 'side\n' });
-      git(place.bed, ['switch', '-q', 'tometo/any-type']);
+      git(place.bed, ['switch', '-q', 'tometo/tend/any-type']);
       commit(place.bed, { 'checks/main.txt': 'main\n' });
       git(place.bed, ['merge', '-q', '--no-commit', 'side']);
       writeFileSync(join(place.bed, 'checks', 'merged.txt'), `built in ${realpathSync.native(place.dir)}\n`);
@@ -493,6 +480,18 @@ test("a bed whose commit message holds the repository's path stays local", (t) =
   );
 });
 
+test('a bed whose commit message holds a line that is the home folder, with more lines after it, stays local', (t) => {
+  assert.deepEqual(
+    keptLocalForAPath(t, (place) => {
+      commit(place.bed, { 'checks/notes.txt': 'notes\n' });
+      git(place.bed, ['commit', '-q', '--amend', '-m', 'notes', '-m', 'gardener-home', '-m', 'built here']);
+      tend(place, { 'checks/any-type.mjs': 'export {};\n' });
+      homeAt(t, 'gardener-home');
+    }),
+    keptForAPath,
+  );
+});
+
 function endTipMessageWithNoLineBreak(bed: string, lastLine: string): void {
   const text = git(bed, ['cat-file', 'commit', 'HEAD']);
   const ended = spawnSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], {
@@ -500,7 +499,7 @@ function endTipMessageWithNoLineBreak(bed: string, lastLine: string): void {
     encoding: 'utf8',
     input: `${text.slice(0, text.indexOf('\n\n'))}\n\nnotes\n\n${lastLine}`,
   });
-  git(bed, ['update-ref', 'refs/heads/tometo/any-type', ended.stdout.trim()]);
+  git(bed, ['update-ref', 'refs/heads/tometo/tend/any-type', ended.stdout.trim()]);
 }
 
 test("a bed whose commit message ends, with no line break, in a line that is the repository's path stays local", (t) => {
@@ -712,6 +711,174 @@ test("a class tended in one clone and claimed in another continues the same bed 
   assert.equal(git(join(second, bedFolder('any-type')), ['rev-parse', 'HEAD']), tip);
 });
 
+// The second clone claims the class the first clone tended and shared.
+function claimedInSecondClone(t: TestContext): { readonly second: string; readonly tip: string } {
+  const { second, tip } = tendedInFirstClone(t);
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  return { second, tip };
+}
+
+test("a bed that took another clone's commits names them again on its next run, and a bed made anew once they landed names nothing", (t) => {
+  const { second, tip } = claimedInSecondClone(t);
+  const bed = (): unknown => {
+    const run = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']);
+    assert.equal(run.status, 0, run.stderr);
+
+    return run.summary.get('taken');
+  };
+  const made = bed();
+  const again = bed();
+  git(second, ['merge', '-q', '--no-edit', tip]);
+  git(second, ['worktree', 'remove', '--force', join(second, bedFolder('any-type'))]);
+  git(second, ['branch', '-q', '-D', bedBranch('any-type')]);
+  const anew = bed();
+  const anewAgain = bed();
+
+  assert.deepEqual([again, anew, anewAgain], [made, undefined, undefined]);
+  assert.match(String(made), new RegExp(`^[0-9a-f]{40}\\.\\.${tip}$`));
+});
+
+test('a bed that took commits from another clone prints the command that clears them, naming its class', (t) => {
+  const { second } = claimedInSecondClone(t);
+
+  const { summary } = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']);
+
+  const checkout = String(summary.get('back')).slice('cd '.length);
+  const refs = 'refs/tometo-local/unreviewed/beds/any-type';
+  assert.equal(
+    summary.get('clear'),
+    `git -C ${checkout} update-ref -d ${refs}/from && git -C ${checkout} update-ref -d ${refs}/to`,
+  );
+});
+
+function guardAnswering(answer: BedGuard): { readonly asked: string[]; readonly guard: BedGuardCheck } {
+  const asked: string[] = [];
+
+  return {
+    asked,
+    guard: (originUrl, bedClass) => {
+      asked.push(`${bedClass} ${originUrl}`);
+
+      return answer;
+    },
+  };
+}
+
+test("a bed whose host guards origin's shared bed takes its commits as trusted, recording none", (t) => {
+  const { second } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('guarded');
+  sync(openClone(second), { attempts: 1, guard });
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  const made = makeBed(gitTop(second), 'any-type', 'main');
+
+  assert.deepEqual(
+    [made.taken, made.trusted, asked, git(second, ['for-each-ref', 'refs/tometo-local/unreviewed'])],
+    [undefined, true, [`any-type ${git(second, ['remote', 'get-url', 'origin'])}`], ''],
+  );
+});
+
+test("a bed whose host leaves origin's shared bed open records the commits it takes", (t) => {
+  const { second } = tendedInFirstClone(t);
+  sync(openClone(second), { attempts: 1, guard: guardAnswering('open').guard });
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  const made = makeBed(gitTop(second), 'any-type', 'main');
+
+  assert.deepEqual([made.trusted, typeof made.taken], [undefined, 'string']);
+});
+
+test('a sync asks the host about a shared bed once for each tip it fetches', (t) => {
+  const { second } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
+
+  sync(openClone(second), { attempts: 1, guard });
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.equal(asked.length, 1);
+});
+
+test('a bed is not trusted when origin returns to a tip its host guarded once the host has left the shared bed open', (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const answers: BedGuard[] = ['guarded', 'open', 'open'];
+  const guard: BedGuardCheck = () => answers.shift() ?? 'open';
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', git(remote, ['rev-parse', 'main'])]);
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
+  sync(openClone(second), { attempts: 1, guard });
+  cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
+  assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
+
+  const made = makeBed(gitTop(second), 'any-type', 'main');
+
+  assert.deepEqual([answers, made.trusted, typeof made.taken], [[], undefined, 'string']);
+});
+
+test("a sync asks the host once about another class's shared bed beside a bed it already asked about", (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/other', tip]);
+
+  sync(openClone(second), { attempts: 1, guard });
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.deepEqual(
+    asked.map((line) => line.split(' ')[0]),
+    ['any-type', 'other'],
+  );
+});
+
+test('a sync asks the host again about a shared bed origin deleted and then shared anew at the same tip', (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
+
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.equal(asked.length, 2);
+});
+
+test('a shared bed origin replaced with a branch that names no class is not asked about, and the sync still syncs', (t) => {
+  const { second, remote, tip } = tendedInFirstClone(t);
+  const { asked, guard } = guardAnswering('open');
+  sync(openClone(second), { attempts: 1, guard });
+  git(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type/x', tip]);
+
+  const result = sync(openClone(second), { attempts: 1, guard });
+
+  assert.deepEqual([result.state, asked.length], ['synced', 1]);
+});
+
+test('a garden that does not share asks no host about a shared bed', (t) => {
+  const { second } = tendedInFirstClone(t);
+  git(second, ['config', 'tometo.share', 'false']);
+  const { asked, guard } = guardAnswering('guarded');
+
+  sync(openClone(second), { attempts: 1, guard });
+
+  assert.deepEqual(asked, []);
+});
+
+test('a bed still names the commits it took before its host guarded origin, and stays untrusted', (t) => {
+  const { second } = claimedInSecondClone(t);
+  const before = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']).summary.get('taken');
+  git(second, ['update-ref', guardedBedRef('any-type'), fetchedBedRef('any-type')]);
+
+  const made = makeBed(gitTop(second), 'any-type', 'main');
+
+  assert.deepEqual([made.taken, made.trusted], [before, undefined]);
+});
+
 test("a regrown weed in a second clone reads not on the base from the first clone's shared bed", (t) => {
   const { second, tip } = tendedInFirstClone(t);
   assert.equal(runGarden(second, ['open']).status, 0);
@@ -739,6 +906,6 @@ test("a bed that does not descend from the origin's bed is left out and named, a
 
   assert.deepEqual(
     [result.state, result.notes, bedRef(place.remote)],
-    ['synced', ["any-type: tometo/any-type does not descend from origin's bed"], shared],
+    ['synced', ["any-type: tometo/tend/any-type does not descend from origin's bed"], shared],
   );
 });

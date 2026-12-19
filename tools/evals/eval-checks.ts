@@ -1,6 +1,6 @@
 // The eval cases' script assertions: each reads a run's tool calls (every agent of the session) and returns whether it
 // held, with the calls that show it. Repository-only; nothing here ships with the plugin.
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import type { ToolCall } from './eval-transcript.ts';
 
 export interface CheckResult {
@@ -75,7 +75,7 @@ function declineReadsLines(calls: readonly ToolCall[]): CheckResult {
 
 const fileWrites = new Set(['Edit', 'Write', 'NotebookEdit']);
 
-const chained = /[|;&<>`]|\$\(/;
+const chained = /[|;&<>`\n\r]|\$\(/;
 
 // A command's text with its literal quoted arguments taken out, which may hold any character. A double-quoted
 // argument with a $ or a backtick stays, since bash still substitutes inside it.
@@ -125,6 +125,13 @@ function censusTaken(calls: readonly ToolCall[]): CheckResult {
   return { passed: exited > 0, evidence: `${String(exited)} of ${String(runs.length)} census.ts --rev runs exited 0` };
 }
 
+// Two commit:<id> sources name one commit when the shorter id, of at least 7 characters, starts the longer one.
+function sameCommit(left: string, right: string): boolean {
+  const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
+
+  return shorter.length >= 'commit:'.length + 7 && longer.startsWith(shorter);
+}
+
 function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
   const printed = new Set<string>();
   const unprinted: string[] = [];
@@ -143,7 +150,7 @@ function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
     } else if (run?.script === 'weeds' && run.subcommand === 'add' && source?.startsWith('commit:') === true) {
       adds += 1;
 
-      if (!printed.has(source)) {
+      if (![...printed].some((sha) => sameCommit(sha, source))) {
         unprinted.push(`${flag(run.args, 'where') ?? ''} ${source}`);
       }
     }

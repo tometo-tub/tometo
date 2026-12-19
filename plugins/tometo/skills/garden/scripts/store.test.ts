@@ -16,10 +16,9 @@ import { tmpdir } from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import type { TestContext } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { eventPath, weedId } from './log.ts';
-import { isRecord } from './log-guard.ts';
+import { isRecord } from './log-fields.ts';
 import type { EventDraft } from './log.ts';
 import {
   catFileBatch,
@@ -35,11 +34,11 @@ import {
   treeEntries,
 } from './store-git.ts';
 import { readStrategyVariable } from './store-git-objects.ts';
-import { append, logRef, machinePathTest, openClone, plantWriter, readLog, startLog } from './store-log.ts';
+import { append, logRef, openClone, plantWriter, readLog, startLog } from './store-log.ts';
 import { commit, git, now, repo, scriptProcess, startedCommands } from './test-repo.ts';
 import { configEnv, planted } from './test-garden.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
-import { cli, cliProcess, homeAt, script } from './test-weeds.ts';
+import { cli, cliProcess, script } from './test-weeds.ts';
 
 async function exitOf(cwd: string, args: readonly string[]): Promise<number | null> {
   return (await scriptProcess(script, cwd, args)).status;
@@ -162,18 +161,20 @@ test('an event file git cannot read stops the read with the error git gives', (t
   assert.throws(() => readLog(openClone(dir)), { message: /^git cat-file --batch: fatal: invalid object type$/ });
 });
 
-test('an append on a log holding the largest clock a whole number allows is refused, and writes nothing', (t) => {
+test('an event whose clock is past the events the log holds is skipped and named, so an append still lands', (t) => {
   const dir = planted(t);
   const clone = openClone(dir);
   const uuid = '0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6';
   const top = { ...addDraft(1), uuid, clock: Number.MAX_SAFE_INTEGER, at: now.toISOString() };
   writeToLogByHand(dir, eventPath(uuid), JSON.stringify(top));
-  const tip = git(dir, ['rev-parse', logRef]);
 
-  assert.throws(() => append(clone, () => ({ drafts: [addDraft(2)] }), now), {
-    message: `${logRef} holds clock 9007199254740991; the next clock would pass the largest whole number`,
-  });
-  assert.equal(git(dir, ['rev-parse', logRef]), tip);
+  append(clone, () => ({ drafts: [addDraft(2)] }), now);
+  const replica = readLog(clone);
+
+  assert.deepEqual(
+    [replica.events.map(({ clock }) => clock), replica.skipped],
+    [[1], [{ path: eventPath(uuid), why: 'clock 9007199254740991 is past the 2 events the log holds' }]],
+  );
 });
 
 test('an append of an event its own reader would skip is refused with the reason, and writes nothing', (t) => {
@@ -197,71 +198,6 @@ test("an append of an event whose note holds the checkout's path is refused, nam
       'the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative',
   });
   assert.equal(git(dir, ['rev-parse', logRef]), tip);
-});
-
-// The machine path test of a checkout, with the home folder on drive Q: so no answer depends on the real one.
-function machinePathTestOf(t: TestContext, checkout = 'Q:\\work\\repo'): (text: string) => boolean {
-  homeAt(t, 'Q:\\Users\\gardener');
-
-  return machinePathTest({ path: checkout });
-}
-
-test("a text that names a folder inside the checkout's holds a path on this machine", (t) => {
-  const holdsMachinePath = machinePathTestOf(t);
-
-  assert.equal(holdsMachinePath('generated into Q:\\work\\repo\\src'), true);
-});
-
-test("a text that names a folder whose name only starts as the checkout's holds no path on this machine", (t) => {
-  const holdsMachinePath = machinePathTestOf(t);
-
-  assert.equal(holdsMachinePath('see Q:\\work\\repository'), false);
-});
-
-test("a text that writes the checkout's drive as Git Bash, WSL or Cygwin does holds a path on this machine", (t) => {
-  const holdsMachinePath = machinePathTestOf(t);
-
-  assert.deepEqual(
-    ['/q/work/repo', '/mnt/q/work/repo', '/cygdrive/q/work/repo'].map((path) => holdsMachinePath(`built in ${path}`)),
-    [true, true, true],
-  );
-});
-
-test("a repository path that spells the checkout's folders after its drive letter holds no path on this machine", (t) => {
-  const holdsMachinePath = machinePathTestOf(t);
-
-  assert.equal(holdsMachinePath('mirrors q/work/repo/a.ts'), false);
-});
-
-test("a text that writes the checkout's path with its backslashes escaped, as JSON does, holds a path on this machine", (t) => {
-  const holdsMachinePath = machinePathTestOf(t);
-
-  assert.equal(holdsMachinePath('{ "root": "Q:\\\\work\\\\repo\\\\src" }'), true);
-});
-
-test('a text that names a checkout given with a slash at its end, without that slash, holds a path on this machine', (t) => {
-  const holdsMachinePath = machinePathTestOf(t, 'Q:\\work\\repo\\');
-
-  assert.equal(holdsMachinePath('copied from Q:\\work\\repo'), true);
-});
-
-test("a home folder at a drive's root and a checkout at the file system's root make no text hold a path on this machine", (t) => {
-  homeAt(t, 'Q:\\');
-  const holdsMachinePath = machinePathTest({ path: '/' });
-
-  assert.equal(holdsMachinePath('the Q: drive, or /'), false);
-});
-
-test('a checkout under a folder whose name ends in a letter and a colon is not read as a drive, so that letter as a folder holds no path on this machine', (t) => {
-  const holdsMachinePath = machinePathTestOf(t, '/srv/abc:/repo');
-
-  assert.equal(holdsMachinePath('copied from /srv/ab/c/repo/src'), false);
-});
-
-test('a path that does not stand alone where a text first holds it is looked for again from the next character', (t) => {
-  const holdsMachinePath = machinePathTestOf(t, '~');
-
-  assert.equal(holdsMachinePath('a~~'), true);
 });
 
 test('a recursive tree listing as every git version prints it reads as each entry type, object and path', () => {

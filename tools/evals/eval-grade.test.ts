@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { gradeRunDir, grading, parseGrading, parseTiming, timing } from './eval-grade.ts';
 import type { ToolCall } from './eval-transcript.ts';
 import { slimOutput } from './slim-output.ts';
@@ -172,6 +172,26 @@ test('gradeRunDir grades a resumed run from both parts and takes the judges majo
       ],
       '## result.json\n\nClosed 2.\n\n## result-resume-1.json\n\nResumed.\n',
     ],
+  );
+});
+
+test('gradeRunDir reports the resume parts in their numeric order, the tenth after the second', () => {
+  const { runDir, projects } = tendRun();
+  [10, 2].forEach((part) => {
+    const result = JSON.stringify({ type: 'result', session_id: 's1', result: `Part ${String(part)}.` });
+    writeFileSync(
+      join(runDir, 'outputs', `result-resume-${String(part)}.json`),
+      JSON.stringify({ cwd: 'D:\\sample', ms: 1, stdout: result }),
+    );
+  });
+
+  gradeRunDir(runDir, projects);
+
+  assert.deepEqual(
+    readFileSync(join(runDir, 'outputs', 'final.md'), 'utf8')
+      .split('\n')
+      .filter((line) => line.startsWith('## ')),
+    ['## result.json', '## result-resume-2.json', '## result-resume-10.json'],
   );
 });
 
