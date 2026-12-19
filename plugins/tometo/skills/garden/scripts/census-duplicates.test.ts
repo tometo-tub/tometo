@@ -5,6 +5,7 @@ import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
 import { diffDuplicates } from './census.ts';
+import { nameOnLine, namesOnLines } from './census-duplicates.ts';
 import { census, censusOf, set, takeAndRecord, takeCensusInRun } from './test-census.ts';
 import { commit, now, repo, summaryOf } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
@@ -19,6 +20,30 @@ test('a function defined in two files is reported as a duplicate with both paths
   const census = await takeCensusInRun(dir, 'HEAD', set, now);
 
   assert.deepEqual(census.duplicates, { isRecord: ['libs/a/util.ts', 'libs/b/guards.ts'] });
+});
+
+test('a function defined on the first line of a file that starts with a byte order mark counts as a definition', async (t) => {
+  const dir = repo(t);
+  commit(dir, {
+    'src/a.ts': '\u{FEFF}export function isRecord(value: unknown) {\n  return true;\n}\n',
+    'src/b.ts': 'function isRecord(value: unknown) {\n  return true;\n}\n',
+  });
+
+  const census = await takeCensusInRun(dir, 'HEAD', set, now);
+
+  assert.deepEqual(census.duplicates, { isRecord: ['src/a.ts', 'src/b.ts'] });
+});
+
+test("duplicate names are listed in code-unit order, as the paths are, whatever the machine's language", async (t) => {
+  const dir = repo(t);
+  commit(dir, {
+    'src/a.ts': 'function a() {}\nfunction B() {}\n',
+    'src/b.ts': 'function a() {}\nfunction B() {}\n',
+  });
+
+  const census = await takeCensusInRun(dir, 'HEAD', set, now);
+
+  assert.deepEqual(Object.keys(census.duplicates), ['B', 'a']);
 });
 
 test('a name defined in one file is not a duplicate', async (t) => {
@@ -283,4 +308,33 @@ test('the CLI names a function that became duplicated since the last census, not
     second.stdout.split('\n').filter((line) => line.startsWith('+ duplicate ')),
     ['+ duplicate isRecord: new src/b.ts; already src/a.ts'],
   );
+});
+
+const laterInA = [
+  ['later', ['src/a.ts', 'src/b.ts']],
+  ['share', ['src/c.ts', 'src/d.ts']],
+] as const;
+const threeLines = ['// a', 'export function later(): void {}', 'export function share(): void {}'];
+
+test('the name on a weed line is the census duplicate name of its file that the numbered line defines', () => {
+  assert.equal(nameOnLine(laterInA, 'src/a.ts:2', threeLines), 'later');
+});
+
+test('a line that defines a duplicate name only of other files names nothing', () => {
+  assert.equal(nameOnLine(laterInA, 'src/a.ts:3', threeLines), undefined);
+});
+
+test('a weed queued by path, or one whose file is missing, names nothing on a line', () => {
+  assert.deepEqual(
+    [nameOnLine(laterInA, 'src/a.ts', threeLines), nameOnLine(laterInA, 'src/a.ts:2', undefined)],
+    [undefined, undefined],
+  );
+});
+
+test("the names on weed lines are read from each weed's file at the revision given", (t) => {
+  const dir = repo(t);
+  const revision = commit(dir, { 'src/a.ts': `${threeLines.join('\n')}\n` });
+  const weed = { where: 'src/a.ts:2' };
+
+  assert.deepEqual(namesOnLines(dir, revision, laterInA, [weed]), [[weed, 'later']]);
 });

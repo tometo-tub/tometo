@@ -472,6 +472,12 @@ function batchObjectOf(answer: ObjectContents): BatchObject {
     : { kind: 'other', type: answer.type };
 }
 
+/** The lines of a file a batch read returned; none for a file the revision does not hold. */
+export function linesOf(object: BatchObject): readonly string[] {
+  // Stryker disable next-line ArrayDeclaration: a file the revision does not hold defines nothing, as no line does
+  return object.kind === 'blob' ? object.text.split('\n') : [];
+}
+
 // cat-file sizes are in bytes, so the output is read as bytes and each object decoded on its own.
 function spawnContents<T>(
   { cwd, overrides }: ReadAt,

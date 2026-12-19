@@ -6,7 +6,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CreateDependencies, CreateNodes, ProjectGraphExternalNode, TargetConfiguration } from '@nx/devkit';
 import { DependencyType } from '@nx/devkit';
 import ts from 'typescript';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
+import { scriptGroup } from '../mutation-groups.ts';
 
 interface InstalledPackage {
   readonly version: string;
@@ -110,11 +111,11 @@ export function lockfileDrift(packageJson: unknown, lockfile: Lockfile): readonl
 }
 
 function scriptNames(pluginRoot: string): readonly string[] {
-  const files = globSync('skills/*/scripts/*.ts', { cwd: pluginRoot })
-    .map((path) => basename(path))
-    .filter((file) => !file.endsWith('.test.ts') && !file.startsWith('test-'));
+  const groups = globSync('skills/*/scripts/*.ts', { cwd: pluginRoot }).flatMap(
+    (path) => scriptGroup(basename(path)) ?? [],
+  );
 
-  return [...new Set(files.map((file) => basename(file, '.ts').split('-')[0] ?? file))].sort();
+  return [...new Set(groups)].sort();
 }
 
 function mutateTarget(script: string): TargetConfiguration {
@@ -143,7 +144,11 @@ function pluginTargets(root: string, scripts: readonly string[]): Record<string,
         '{projectRoot}/package.json',
         '{projectRoot}/package-lock.json',
         '{workspaceRoot}/tools/nx/claude-plugin.ts',
-        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/log-guard.ts',
+        // claude-plugin.ts loads isRecord from the garden scripts; every script but the specs and test utilities, so
+        // an import that module takes on later is an input too.
+        '{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.ts',
+        '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.test.ts',
+        '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/test-*.ts',
         { runtime: 'npm --version' },
       ],
       outputs: [],

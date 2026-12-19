@@ -1,7 +1,15 @@
 // The seed list as data: its lines, the census they come from, and which weeds a line asks about.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offSeedList, onSeedLine, seedLines, seedLinesIn, seedLinesLeft, seedLinesOf, seedPath } from './census.ts';
+import {
+  offSeedList,
+  onSeedLine,
+  seedLines,
+  seedLinesIn,
+  seedLinesLeft,
+  seedLinesOf,
+  splitHit,
+} from './census-seed.ts';
 import { planAdd, stamp } from './log.ts';
 import type { AddInput } from './log.ts';
 import { now } from './test-repo.ts';
@@ -20,6 +28,10 @@ function census(fields: Partial<Census>): Census {
     ...fields,
   };
 }
+
+test('a census hit splits into its path and its whole text, which may hold colons of its own', () => {
+  assert.deepEqual(splitHit('src/a.ts:12: const a: any = 1;'), { path: 'src/a.ts', text: 'const a: any = 1;' });
+});
 
 test('a seed line of a pattern names its class and its one file, and a duplicate line every file of the name', () => {
   const lines = seedLines(
@@ -44,6 +56,24 @@ test('a seed line of a pattern names its class and its one file, and a duplicate
       hits: [],
     },
   ]);
+});
+
+test("files with as many hits are listed in code-unit order, whatever the machine's language", () => {
+  const lines = seedLines(census({ hits: { 'any-type': ['src/a.ts:1: x', 'src/B.ts:1: y'] } }));
+
+  assert.deepEqual(
+    lines.map(({ line }) => line),
+    ['= [any-type] src/B.ts 1', '= [any-type] src/a.ts 1'],
+  );
+});
+
+test("duplicate names with as many files are listed in code-unit order, whatever the machine's language", () => {
+  const lines = seedLines(census({ duplicates: { a: ['src/a.ts', 'src/b.ts'], B: ['src/a.ts', 'src/b.ts'] } }));
+
+  assert.deepEqual(
+    lines.map(({ line }) => line),
+    ['= duplicate B: src/a.ts, src/b.ts', '= duplicate a: src/a.ts, src/b.ts'],
+  );
 });
 
 test('a seed line is left until an add of its class covers each of its paths; a close covers nothing', () => {
@@ -77,15 +107,6 @@ test('a seed line is left until an add of its class covers each of its paths; a 
     seedLinesLeft(seeds, events).map((seed) => seed.line),
     ['= [any-type] src/b.ts 1', '= duplicate parse: src/c.ts, src/d.ts'],
   );
-});
-
-test("a weed's path drops only a line number at its end", () => {
-  assert.deepEqual(['src/a.ts:12', 'src/a.ts', 'src/b:2.ts:7', 'src/c.ts:x'].map(seedPath), [
-    'src/a.ts',
-    'src/a.ts',
-    'src/b:2.ts',
-    'src/c.ts:x',
-  ]);
 });
 
 test('a seed line asks about a weed of its class in one of its files, with or without a line', () => {

@@ -158,6 +158,28 @@ test('a first commit given alone is refused with exit 2, as it has no parent to 
   );
 });
 
+test("a plan line prints its commit's subject with control bytes escaped, as the other scripts print text from git", (t) => {
+  const dir = repo(t);
+  const from = commit(dir, { 'a.ts': 'export const a = 1;\n' });
+  commit(dir, { 'b.ts': 'export const b = 2;\n' });
+  git(dir, ['commit', '-q', '--amend', '-m', 'colour \u001b[31mred']);
+  const to = git(dir, ['rev-parse', 'HEAD']);
+
+  const stdout = printed(dir, [`${from}..${to}`]);
+
+  assert.match(stdout, /^read [0-9a-f]+ \d+ colour \\u\{1b\}\[31mred$/m);
+});
+
+test('an id alone that names no commit is refused with exit 2 as naming no commit, not as having no parent', (t) => {
+  const dir = repo(t);
+  commit(dir, { 'a.ts': 'export const a = 1;\n' });
+  const { io, stdout, stderr } = capturingIo(dir, process.env);
+
+  const status = run(['deadbeef'], io);
+
+  assert.deepEqual([status, stdout(), stderr()], [2, '', 'diffs: deadbeef names no commit\n']);
+});
+
 test('planted prints the --source of the commit that added the line, ready for weeds.ts add', (t) => {
   const dir = repo(t);
   commit(dir, { 'a.ts': 'export const a = 1;\n' });
@@ -320,6 +342,20 @@ test('one commit id alone is read with plain git reads too, its parent looked up
   assert.deepEqual(
     started().map(({ args }) => args[0]),
     ['rev-parse', 'log', 'rev-list'],
+  );
+});
+
+test('a first commit given alone is refused after plain git reads only: its parent, then whether it is a commit', (t) => {
+  const dir = repo(t);
+  const first = commit(dir, { 'a.ts': 'export const a = 1;\n' });
+  const started = startedGits(t);
+  const { io } = capturingIo(dir, process.env);
+
+  run([first], io);
+
+  assert.deepEqual(
+    started().map(({ args }) => args[0]),
+    ['rev-parse', 'rev-parse'],
   );
 });
 

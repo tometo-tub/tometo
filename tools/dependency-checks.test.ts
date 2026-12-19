@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createProjectGraphAsync } from '@nx/devkit';
 import { ESLint } from 'eslint';
-import { isRecord } from '../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../plugins/tometo/skills/garden/scripts/log-fields.ts';
 
 const root = join(import.meta.dirname, '..');
 const pluginPackageJson = join(root, 'plugins/tometo/package.json');

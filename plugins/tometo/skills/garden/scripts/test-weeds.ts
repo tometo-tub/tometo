@@ -3,18 +3,28 @@ import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { bedBranch, bedBy, bedFolder } from './garden-names.ts';
 import { weedId } from './log.ts';
+import type { AddInput } from './log.ts';
 import { openClone } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { capturingIo, commit, git, now, scriptRun } from './test-repo.ts';
 import type { ScriptRun } from './test-repo.ts';
 import { censusText, planted, writeCensus, writeCensusText } from './test-garden.ts';
 import { run } from './weeds.ts';
-import type { SyncSeams } from './weeds.ts';
+import type { SyncSeams } from './store-sync.ts';
 
 export const script = join(import.meta.dirname, 'weeds.ts');
 
 export function cli(cwd: string, args: readonly string[], env = process.env, at?: Date): ScriptRun {
   return cliWith(cwd, args, {}, env, at ?? new Date());
+}
+
+// The place of each weed list prints for the garden in dir, sorted.
+export function wheres(dir: string): readonly string[] {
+  return cli(dir, ['list'])
+    .stdout.trimEnd()
+    .split('\n')
+    .map((line) => line.split(' ')[2] ?? '')
+    .sort();
 }
 
 // The claim tests that pass sync seams plan against the fixed now.
@@ -31,11 +41,60 @@ export function cliWith(
   return { status, stdout: captured.stdout(), stderr: captured.stderr() };
 }
 
+/** A setup run of weeds.ts, which must exit 0. */
+export function cliChecked(cwd: string, args: readonly string[], env = process.env): ScriptRun {
+  const ran = cli(cwd, args, env);
+  assert.equal(ran.status, 0, `${args[0] ?? ''}: ${ran.stderr}`);
+
+  return ran;
+}
+
+/** The weed that comes back after a tended close of any-type: src/b.ts:1, added by commit ccc3333. */
+export function comeBack(cwd: string, extra: readonly string[] = [], env = process.env): ScriptRun {
+  return cliChecked(
+    cwd,
+    ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333', ...extra],
+    env,
+  );
+}
+
+/** What weeds add prints for the weed that came back after the close the bed at `tip` tended, naming `check`. */
+export function regrownLine(tip: string, check: string, label = ''): string {
+  return `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: ${check}${label})\n`;
+}
+
 export function addWeed(dir: string, where: string, weedClass = 'any-type'): string {
   const added = cli(dir, ['add', '--class', weedClass, '--where', where, '--source', 'census:x']);
   assert.equal(added.status, 0, added.stderr);
 
   return weedId(weedClass, where, 'census:x');
+}
+
+/** Adds an any-type weed at src/a.ts:1 and claims the class; both must exit 0. */
+export function claimAnyType(dir: string): void {
+  addWeed(dir, 'src/a.ts:1');
+  const claimed = cli(dir, ['claim', '--class', 'any-type']);
+  assert.equal(claimed.status, 0, claimed.stderr);
+}
+
+/** The values of a hollow-assertion add at src/a.spec.ts:3, with any of them replaced. */
+export function addInput(overrides: Partial<AddInput> = {}): AddInput {
+  return {
+    class: 'hollow-assertion',
+    where: 'src/a.spec.ts:3',
+    source: 'census:hollow-assertion',
+    note: 'assert.ok(true)',
+    layer: 2,
+    ...overrides,
+  };
+}
+
+// close-class acts only under the repository's own claim of the class.
+export function closeUnderClaim(dir: string, args: readonly string[]): ScriptRun {
+  const claimed = cli(dir, ['claim', '--class', args[args.indexOf('--class') + 1] ?? '']);
+  assert.equal(claimed.status, 0, claimed.stdout);
+
+  return cli(dir, args);
 }
 
 export function cliProcess(cwd: string, args: readonly string[], env = process.env): ScriptRun {
@@ -63,7 +122,7 @@ export function readToken(dir: string, weedClass: string, census: readonly strin
   return token;
 }
 
-// A bed made by hand: a worktree of the repository on tometo/<class> at its main.
+// A bed made by hand: a worktree of the repository on tometo/tend/<class> at its main.
 export function bedFromMain(garden: string, weedClass: string): string {
   const bed = join(garden, bedFolder(weedClass));
   git(garden, ['worktree', 'add', '-q', '-b', bedBranch(weedClass), bed, 'main']);
@@ -109,7 +168,16 @@ export function editCheckByHand(garden: string, check: string): void {
 }
 
 export function homeAt(t: TestContext, folder: string): void {
-  ['HOME', 'USERPROFILE'].forEach((name) => {
+  envAt(t, ['HOME', 'USERPROFILE'], folder);
+}
+
+/** Points os.tmpdir() at folder for this test, on Windows (TEMP, TMP) and elsewhere (TMPDIR). */
+export function tempAt(t: TestContext, folder: string): void {
+  envAt(t, ['TEMP', 'TMP', 'TMPDIR'], folder);
+}
+
+function envAt(t: TestContext, names: readonly string[], folder: string): void {
+  names.forEach((name) => {
     const was = process.env[name];
     t.after(() => {
       if (was === undefined) {

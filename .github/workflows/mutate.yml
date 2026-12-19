@@ -2,9 +2,11 @@ name: mutate
 
 # Mutation testing runs here, not on a shared development machine: a Stryker run starts many Node.js processes for
 # minutes on end. A push to main or a pull request mutates the groups its change reaches; a manual run mutates every
-# group of a ref, or the one a project and group name:
-#   gh workflow run mutate.yml -f ref=<branch, tag or a commit on one> [-f project=<tometo|tools>] \
-#     [-f mutate=<group>] [-f full=true]
+# group of a branch or tag, or the one a project and group name:
+#   gh workflow run mutate.yml --ref <branch or tag> [-f project=<tometo|tools>] [-f mutate=<group>] \
+#     [-f full=true]
+# A manual run checks out the ref it runs on and saves its caches in that ref's scope, so it cannot put code from
+# another ref into the caches a run on main restores.
 # tools/mutate-shards.ts splits each group into line ranges small enough for one 15-minute job. Scripts run on their
 # project's stryker.config.mjs, and each spec, a group of its own, on its project's stryker.test-code.config.mjs.
 on:
@@ -13,10 +15,6 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      ref:
-        description: The branch or tag to mutate, or a commit on one of them
-        required: true
-        default: main
       project:
         description: Only this Nx project's groups
         type: choice
@@ -37,11 +35,12 @@ on:
 permissions:
   contents: read
 
-# A newer run for the same pull request, branch or ref cancels the one in progress.
+# A newer run for the same pull request, branch or ref cancels the one in progress. A manual run has a group of its
+# own, so a push to main never cancels a full run on main, nor a manual run a push run.
 concurrency:
   group: >-
     mutate-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number)
-    || inputs.ref || github.ref_name }}
+    || github.event_name == 'workflow_dispatch' && format('dispatch-{0}', github.ref_name) || github.ref_name }}
   cancel-in-progress: true
 
 env:
@@ -57,24 +56,13 @@ jobs:
       # To find the last successful run on main.
       actions: read
     outputs:
-      sha: ${{ steps.plan.outputs.sha }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.ref }}
           fetch-depth: 0
           persist-credentials: false
-      # A manual run writes to the dispatching branch's cache scope (main's by default), so it runs only code a writer
-      # pushed: a commit on a branch or tag of this repository. A fork's pull request head (refs/pull/<n>/head) is
-      # neither; checkout stores it outside refs/remotes/origin.
-      - if: github.event_name == 'workflow_dispatch'
-        run: |
-          if [ -z "$(git for-each-ref --contains HEAD --count 1 refs/remotes/origin refs/tags)" ]; then
-            echo "::error::$(git rev-parse HEAD) is on no branch or tag of this repository; push it to a branch first"
-            exit 1
-          fi
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
       # A push diffs from the last push run that passed, not from the push before it: a newer push cancels a run in
@@ -114,7 +102,6 @@ jobs:
             args+=(--mutate "$MUTATE")
           fi
 
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           node tools/mutate-shards.ts "${args[@]}" >> "$GITHUB_OUTPUT"
 
   shard:
@@ -127,15 +114,14 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
       - id: modules
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             node_modules
@@ -147,10 +133,10 @@ jobs:
       # files they import or name and the files every run depends on.
       - id: incremental
         if: ${{ !inputs.full }}
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: reports/stryker-incremental
-          key: stryker-${{ matrix.name }}-${{ matrix.inputs }}-${{ needs.plan.outputs.sha }}
+          key: stryker-${{ matrix.name }}-${{ matrix.inputs }}-${{ github.sha }}
           restore-keys: stryker-${{ matrix.name }}-${{ matrix.inputs }}-
       - name: Run Stryker
         env:
@@ -170,12 +156,12 @@ jobs:
           node node_modules/@stryker-mutator/core/bin/stryker.js run "${args[@]}"
       # Saved after a failed run too: a survivor fails the job, and the next run still reuses every other result.
       - if: ${{ !cancelled() }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: reports/stryker-incremental
-          key: stryker-${{ matrix.name }}-${{ matrix.inputs }}-${{ needs.plan.outputs.sha }}
+          key: stryker-${{ matrix.name }}-${{ matrix.inputs }}-${{ github.sha }}
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: mutation-${{ matrix.name }}
           path: reports/mutation/

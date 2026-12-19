@@ -2,8 +2,7 @@
 // (refs/tometo-local/pending/<sha>), and which of them, or of origin's, the garden keeps.
 import { z } from 'zod';
 import { localNamespace, sharedNamespace } from './garden-names.ts';
-import { isStampedTime, objectIdPattern } from './log-fields.ts';
-import { isRecord } from './log-guard.ts';
+import { escapeUnprintable, isRecord, isStampedTime, objectIdPattern, unprintablePattern } from './log-fields.ts';
 import {
   catFileBatch,
   git,
@@ -15,7 +14,7 @@ import {
   refsUnder,
 } from './store-git.ts';
 import { commitStream, lostToAnotherWriter } from './store-log.ts';
-import type { Located, LostToAnotherWriter, Clone } from './store-log.ts';
+import type { Located, LostToAnotherWriter } from './store-log.ts';
 
 export const censusRef = `${sharedNamespace}census`;
 
@@ -37,11 +36,18 @@ export interface Census {
 }
 
 // A record parsed as its entries: z.record drops a "__proto__" key, and a duplicated function can have that name.
-function recordOf<TValue>(value: z.ZodType<TValue>): z.ZodType<Readonly<Record<string, TValue>>> {
+function recordOf<TValue>(
+  value: z.ZodType<TValue>,
+  key: z.ZodType<string> = z.string(),
+): z.ZodType<Readonly<Record<string, TValue>>> {
   return z
-    .preprocess((input) => (isRecord(input) ? Object.entries(input) : null), z.array(z.tuple([z.string(), value])))
+    .preprocess((input) => (isRecord(input) ? Object.entries(input) : null), z.array(z.tuple([key, value])))
     .transform((entries) => Object.fromEntries(entries));
 }
+
+// A duplicate's name and paths are printed and become lines of a cat-file batch, so a census from origin holding a line
+// break or control character in one is no census these scripts wrote.
+const printable = z.string().refine((text) => !unprintablePattern.test(text));
 
 const censusSchema = z
   .object({
@@ -50,7 +56,7 @@ const censusSchema = z
     takenAt: z.string().refine(isStampedTime),
     counts: recordOf(z.int().nonnegative()),
     hits: recordOf(z.array(z.string())),
-    duplicates: recordOf(z.array(z.string())),
+    duplicates: recordOf(z.array(printable), printable),
   })
   .refine(({ counts, hits }) => Object.keys(counts).every((id) => Object.hasOwn(hits, id)));
 
@@ -114,7 +120,7 @@ export function holdsCensusCovering(checkout: Located, pendingSha: string): bool
   return pending !== undefined || covers(checkout, censusAt(checkout, local), pendingSha);
 }
 
-function censusAt(checkout: Pick<Clone, 'path'>, local: string | undefined): Census | undefined {
+function censusAt(checkout: Located, local: string | undefined): Census | undefined {
   return local === undefined ? undefined : readableCensus(checkout.path, local);
 }
 
@@ -235,4 +241,30 @@ export function localCensusOf(checkout: Located, ref: string): LocalCensus {
   );
 
   return holders === undefined || holders === '' ? { keptLocal: sha } : 'to push';
+}
+
+function localCensusNotes(localCensus: LocalCensus | undefined): readonly string[] {
+  if (localCensus === undefined || localCensus === 'to push') {
+    return [];
+  }
+
+  if (localCensus === 'unreadable') {
+    return [
+      `the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one`,
+    ];
+  }
+
+  return [
+    `the census of ${escapeUnprintable(localCensus.keptLocal)} stays local: no branch fetched from origin holds that commit`,
+  ];
+}
+
+// What a sync notes of the census: a shared census it left out, then a newer local census it could not push.
+export function censusNotes(ignored: boolean, localCensus: LocalCensus | undefined): readonly string[] {
+  return [
+    ...(ignored
+      ? [`the shared ${censusRef} on origin is not a census; it was left out, and the next census replaces it`]
+      : []),
+    ...localCensusNotes(localCensus),
+  ];
 }

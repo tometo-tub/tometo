@@ -1,11 +1,21 @@
 // Sharing with origin: fetch origin's garden refs, merge its log into the local one, give back claims a sync lost, settle
 // the census, and push the log, the census and the beds.
-import { fetchedNamespace, sharedNamespace } from './garden-names.ts';
+import type { SpawnSyncReturns } from 'node:child_process';
+import { fetchedBedsNamespace, fetchedNamespace, sharedBedRefs, sharedNamespace } from './garden-names.ts';
 import { eventPathPattern, parseEvent, planGiveBack, releasesOfLostClaims } from './log.ts';
 import { escapeUnprintable } from './log-fields.ts';
 import type { LostClaim } from './log.ts';
-import { markUnpushed, planBeds, pushBeds } from './store-beds.ts';
-import { censusRef, finishPendingCensus, leaseOnFetchedCensus, localCensusOf, settleCensus } from './store-census.ts';
+import { bedTips, checkBedGuards, markUnpushed, planBeds, pushBeds } from './store-beds.ts';
+import type { BedGuardCheck } from './store-beds.ts';
+import { sharedBedGuard } from './garden-host.ts';
+import {
+  censusNotes,
+  censusRef,
+  finishPendingCensus,
+  leaseOnFetchedCensus,
+  localCensusOf,
+  settleCensus,
+} from './store-census.ts';
 import type { CensusTips, Recorded } from './store-census.ts';
 import {
   catFileBatch,
@@ -48,6 +58,8 @@ function emptyTreeLike(oid: string): string {
 
 interface Change {
   readonly status: string;
+  /** Whether the shared log holds a file at the path, not a submodule, a symbolic link or nothing. */
+  readonly sharedFile: boolean;
   readonly sharedOid: string;
   readonly localOid: string;
   readonly path: string;
@@ -67,9 +79,9 @@ function diffTree(repository: string, shared: string, local: string): readonly C
       index * 2 + 2,
     );
     // Stryker disable next-line StringLiteral: as above
-    const [, , sharedOid = '', localOid = '', status = ''] = meta.split(' ');
+    const [sharedMode = '', , sharedOid = '', localOid = '', status = ''] = meta.split(' ');
 
-    return { status, sharedOid, localOid, path };
+    return { status, sharedFile: sharedMode.startsWith(':100'), sharedOid, localOid, path };
   });
 }
 
@@ -98,7 +110,12 @@ export interface SyncOptions {
   readonly wait?: ((ms: number) => void) | undefined;
   readonly timeoutMs?: number;
   readonly census?: string | undefined;
+  /** How origin's host guards a shared bed; GitHub's rules by default. */
+  readonly guard?: BedGuardCheck | undefined;
 }
+
+/** The sync options a test may set: how a sync waits between tries, and its time limit. */
+export type SyncSeams = Pick<SyncOptions, 'wait' | 'timeoutMs'>;
 
 const nothingMerged = { pushedEvents: 0, conflicts: [], skipped: [] } as const;
 
@@ -112,6 +129,8 @@ interface Learned {
 }
 
 const nothingLearned = { givenBack: [], unpushedBeds: [] } as const;
+
+const nothingTried = { ...nothingShared, ...nothingLearned } as const;
 
 interface Leaving {
   readonly path: string;
@@ -174,7 +193,9 @@ function mergeOnce(checkout: Located, tips: Tips): Merged | LostToAnotherWriter 
   }
 
   const fromShared = changes.filter(({ status }) => status !== 'A');
-  const copied = fromShared.filter(({ path }) => path === 'garden.json' || eventPathPattern.test(path));
+  const copied = fromShared.filter(
+    ({ path, sharedFile }) => sharedFile && (path === 'garden.json' || eventPathPattern.test(path)),
+  );
   const conflicts = copied.filter(({ status }) => status === 'M').map(({ path }) => path);
   const skipped = fromShared.filter((change) => !copied.includes(change)).map(({ path }) => path);
   const localAddsNothing = !changes.some(({ status }) => status === 'A');
@@ -238,17 +259,55 @@ const lostRace =
   /\[rejected\]|\[remote rejected\] \(.*(?:cannot lock ref|old value|failed to update|atomic transaction failed)/;
 
 export function lostRaceOf(porcelain: string): string | undefined {
-  const lost = [...pushReport(porcelain)].find(([, { summary }]) => lostRace.test(summary));
+  const refs = [...pushReport(porcelain)];
+  // A ref origin refused for its own reason makes the other refs of an atomic push report a failed transaction too.
+  const refused = refs.some(([, { flag, summary }]) => flag === '!' && !lostRace.test(summary));
+  const lost = refs.find(([, { summary }]) => lostRace.test(summary));
 
-  return lost === undefined ? undefined : `${lost[0]}: ${lost[1].summary}`;
+  return refused || lost === undefined ? undefined : `${lost[0]}: ${lost[1].summary}`;
 }
 
 function declined(porcelain: string): boolean {
   return [...pushReport(porcelain).values()].some(({ flag }) => flag === '!');
 }
 
-// A fetch lost to another sync of this repository, which held or moved the shared ref first.
-const lostSharedRefLock = `cannot lock ref '${fetchedNamespace}`;
+// A fetch lost to another sync of this repository, which held or moved a fetched ref first.
+const lostFetchedRefLocks = [fetchedNamespace, fetchedBedsNamespace].map(
+  (namespace) => `cannot lock ref '${namespace}`,
+);
+
+interface Failure {
+  readonly state: 'behind' | 'offline' | 'read-only';
+  readonly reason: string;
+}
+
+// A network git that timed out is offline; one that failed otherwise is sorted by what it was refused for.
+function failureOf(
+  result: SpawnSyncReturns<string>,
+  refusal: (refused: SpawnSyncReturns<string>) => Failure,
+): Failure | undefined {
+  if (timedOut(result)) {
+    return { state: 'offline', reason: 'timed out' };
+  }
+
+  return result.status === 0 ? undefined : refusal(result);
+}
+
+function fetchRefusal({ stderr }: SpawnSyncReturns<string>): Failure {
+  const lost = lostFetchedRefLocks.some((lock) => stderr.includes(lock));
+
+  return { state: lost ? 'behind' : 'offline', reason: gitReason(stderr) };
+}
+
+function pushRefusal({ stdout, stderr }: SpawnSyncReturns<string>): Failure {
+  const lost = lostRaceOf(stdout);
+
+  if (lost !== undefined) {
+    return { state: 'behind', reason: lost };
+  }
+
+  return { state: declined(stdout) ? 'read-only' : 'offline', reason: gitReason(stderr) };
+}
 
 // How many tries a command's sync spends: one for a quick look at origin, before planning or after a share already
 // failed, and more, each after a longer wait, to share what the command wrote.
@@ -325,7 +384,7 @@ type Tried = SyncResult & Learned & { readonly recorded?: Recorded | undefined }
 
 function syncWithOrigin(
   clone: Clone,
-  { attempts, wait = sleep, timeoutMs = networkTimeoutMs, census: pendingSha }: SyncOptions,
+  { attempts, wait = sleep, timeoutMs = networkTimeoutMs, census: pendingSha, guard = sharedBedGuard }: SyncOptions,
   now: Date,
 ): Learned & { readonly result: SyncResult; readonly recorded: Recorded | undefined } {
   const urls = originUrls(clone.path);
@@ -345,8 +404,10 @@ function syncWithOrigin(
       givenBack: givenBackThisTry,
       unpushedBeds,
       ...result
-    } = syncOnce(clone, { fetchUrl, pushUrl, timeoutMs, pendingSha, now });
+    } = syncOnce(clone, { fetchUrl, pushUrl, timeoutMs, pendingSha, now, guard });
     givenBack = [...givenBack, ...givenBackThisTry];
+    // A try keeps the shared content of each conflict, so a later try lists the path again only after origin changed it
+    // again; a skipped file stays skipped on every try, so the tries list it once.
     conflicts = [...conflicts, ...result.conflicts];
     skipped = [...new Set([...skipped, ...result.skipped])];
 
@@ -364,6 +425,7 @@ interface Attempt {
   readonly timeoutMs: number;
   readonly pendingSha: string | undefined;
   readonly now: Date;
+  readonly guard: BedGuardCheck;
 }
 
 interface GivenBack {
@@ -419,23 +481,19 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
       '--end-of-options',
       fetchUrl,
       `+${sharedNamespace}*:${fetchedNamespace}*`,
+      `+${sharedBedRefs}*:${fetchedBedsNamespace}*`,
     ],
     timeoutMs,
   );
 
-  if (timedOut(fetched)) {
-    return { state: 'offline', reason: 'timed out', ...nothingShared, ...nothingLearned };
+  const fetchFailure = failureOf(fetched, fetchRefusal);
+
+  if (fetchFailure !== undefined) {
+    return { ...fetchFailure, ...nothingTried };
   }
 
-  if (fetched.status !== 0) {
-    return {
-      state: fetched.stderr.includes(lostSharedRefLock) ? 'behind' : 'offline',
-      reason: gitReason(fetched.stderr),
-      ...nothingShared,
-      ...nothingLearned,
-    };
-  }
-
+  const tips = bedTips(clone);
+  checkBedGuards(clone, tips, fetchUrl, attempt.guard);
   const { upToDate, census: censusTips, sharedTip, leaving, ...mergedLog } = mergeShared(clone);
   const given = giveBackLosingClaims(clone, sharedTip, leaving, attempt.now);
   const found = {
@@ -449,8 +507,7 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     return {
       state: 'behind',
       reason: 'another sync in this repository moved the census first',
-      ...nothingShared,
-      ...nothingLearned,
+      ...nothingTried,
       ...found,
     };
   }
@@ -464,26 +521,31 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     ...mergedLog,
     ...found,
     pushedEvents,
-    notes: [
-      ...(settled.ignored
-        ? [`the shared ${censusRef} on origin is not a census; it was left out, and the next census replaces it`]
-        : []),
-      ...(typeof localCensus === 'object'
-        ? [
-            `the census of ${escapeUnprintable(localCensus.keptLocal)} stays local: no branch fetched from origin holds that commit`,
-          ]
-        : []),
-      ...(localCensus === 'unreadable'
-        ? [
-            `the garden's ${censusRef} is not a census, so it stays local; delete it (git update-ref -d ${censusRef}), and the next tick records a new one`,
-          ]
-        : []),
-    ],
+    notes: censusNotes(settled.ignored, localCensus),
   };
 
-  const beds = markUnpushed(clone, planBeds(clone, leaving));
+  const beds = markUnpushed(clone, planBeds(clone, tips, leaving));
 
-  if (upToDate && !censusAhead) {
+  const pushed =
+    upToDate && !censusAhead
+      ? undefined
+      : networkGit(
+          clone,
+          [
+            'push',
+            '--porcelain',
+            '--atomic',
+            ...(censusAhead ? [leaseOnFetchedCensus(censusTips.shared)] : []),
+            '--end-of-options',
+            pushUrl,
+            ...(upToDate ? [] : [`${logRef}:${logRef}`]),
+            ...(censusAhead ? [`${censusRef}:${censusRef}`] : []),
+          ],
+          timeoutMs,
+        );
+  const pushFailure = pushed === undefined ? undefined : failureOf(pushed, pushRefusal);
+
+  if (pushFailure === undefined) {
     return {
       state: 'synced',
       ...merged,
@@ -492,43 +554,12 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
     };
   }
 
-  const pushed = networkGit(
-    clone,
-    [
-      'push',
-      '--porcelain',
-      '--atomic',
-      ...(censusAhead ? [leaseOnFetchedCensus(censusTips.shared)] : []),
-      '--end-of-options',
-      pushUrl,
-      ...(upToDate ? [] : [`${logRef}:${logRef}`]),
-      ...(censusAhead ? [`${censusRef}:${censusRef}`] : []),
-    ],
-    timeoutMs,
-  );
-
-  const unshared = { ...nothingShared, ...nothingLearned, ...found, recorded };
-
-  if (timedOut(pushed)) {
-    return { state: 'offline', reason: 'timed out', ...unshared };
-  }
-
-  if (pushed.status === 0) {
-    return {
-      state: 'synced',
-      ...merged,
-      unpushedBeds: pushBeds(clone, beds, attempt).map(escapeUnprintable),
-      recorded,
-    };
-  }
-
-  const lost = lostRaceOf(pushed.stdout);
-
-  if (lost !== undefined) {
-    return { state: 'behind', reason: lost, ...unshared };
-  }
-
-  return declined(pushed.stdout)
-    ? { state: 'read-only', reason: gitReason(pushed.stderr), ...merged, pushedEvents: 0, unpushedBeds: [], recorded }
-    : { state: 'offline', reason: gitReason(pushed.stderr), ...unshared };
+  // A read-only origin still reports the census notes; a push that did not reach origin reports none.
+  return {
+    ...pushFailure,
+    ...nothingTried,
+    ...found,
+    notes: pushFailure.state === 'read-only' ? merged.notes : [],
+    recorded,
+  };
 }

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { commit, git } from './test-repo.ts';
 import { writeCensus, writeCensusText } from './test-garden.ts';
-import { cli, editCheckByHand, tendedBed } from './test-weeds.ts';
+import { cli, comeBack, editCheckByHand, regrownLine, tendedBed } from './test-weeds.ts';
 import { weedId } from './log.ts';
 
 test('a census the label cannot read leaves a regrown weed queued and listed, its base unknown', (t) => {
   const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   writeCensusText(dir, '{ not json');
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
   const listed = cli(dir, ['list', '--class', 'any-type']);
 
   const id = weedId('any-type', 'src/b.ts:1', 'commit:ccc3333');
@@ -28,23 +28,20 @@ test('a census the label cannot read leaves a regrown weed queued and listed, it
 test('a bed commit the repository no longer holds reads base unknown, not as a check on the base', (t) => {
   const { dir, bed, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   git(dir, ['worktree', 'remove', '--force', bed]);
-  git(dir, ['branch', '-D', 'tometo/any-type']);
+  git(dir, ['branch', '-D', 'tometo/tend/any-type']);
   git(dir, ['reflog', 'expire', '--expire=now', '--all']);
   git(dir, ['gc', '-q', '--prune=now']);
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs', ', base unknown'));
 });
 
 test('a tend close whose check was emptied by hand is skipped and named, so the weed comes back added', (t) => {
   const { dir } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   editCheckByHand(dir, '');
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
   assert.match(back.stderr, /^weeds: skipped events\/.+\.json: check is blank\n$/);
   assert.deepEqual([back.status, back.stdout], [0, `added ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')}\n`]);
@@ -54,7 +51,7 @@ test('a tend close whose check was given a control character by hand is skipped 
   const { dir } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   editCheckByHand(dir, 'checks/any\u0000type.test.mjs');
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
   assert.match(back.stderr, /^weeds: skipped events\/.+\.json: check holds a line break or control character\n$/);
   assert.deepEqual([back.status, back.stdout], [0, `added ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')}\n`]);
@@ -64,12 +61,9 @@ test('a check that names no file at the bed commit gets no label, since nothing 
   const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   editCheckByHand(dir, 'checks/any-type.test.mjs:1');
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs:1)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs:1'));
 });
 
 test('a census whose commit is not a commit id reads base unknown, rather than reaching git as an option', (t) => {
@@ -78,12 +72,9 @@ test('a census whose commit is not a commit id reads base unknown, rather than r
   commit(dir, check);
   writeCensus(dir, '--octopus');
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs', ', base unknown'));
 });
 
 test('a census commit that is a branch name, even one shaped like a commit id, reads base unknown', (t) => {
@@ -111,10 +102,7 @@ test('a census commit the checkout does not hold reads base unknown, since nothi
   const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   writeCensus(dir, 'f'.repeat(40));
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs, base unknown)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs', ', base unknown'));
 });

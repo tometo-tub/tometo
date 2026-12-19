@@ -173,6 +173,19 @@ The summary lines of the repository's lint, type-check and test commands, run in
 failure that predates a tend pass is not blamed on it.
 _Avoid_: baseline (a baseline is what a check tolerates)
 
+**Taken commits**:
+The commits a bed took from another clone's shared bed that no human in this clone has reviewed yet. The tend pass
+reads what they change before anything runs in the bed; only a human clears them. `garden.ts bed` names them as one
+range, `taken`, which can also show this clone's own commits that another clone tended on top of, and base changes that
+clone merged in. Not the claim refusal's "taken by", which says another writer holds a class.
+_Avoid_: shared commits, foreign commits
+
+**Trusted**:
+Said of a shared bed whose tip the last sync found guarded: GitHub's active rules let only the actors who may bypass
+them create and update its branch. A bed takes a trusted bed's commits without making them taken commits. It says
+which rules applied when the sync asked, not who pushed the tip.
+_Avoid_: verified, safe, reviewed
+
 ## Places
 
 **Base branch**:

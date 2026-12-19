@@ -44,7 +44,8 @@
 //   node weeds.ts close-class --class <kebab> <kind of close>
 //     The kind of close is exactly one of: --tended tometo/<class>@<commit> --check <where the check lives>
 //     [--baselined <id>,<id>] (a tend pass added a check; close-class only), --one-off <reason> (no check written),
-//     --keep <reason> (the weed is deliberate). Values are one line of text without control characters.
+//     --keep <reason> (the weed is deliberate). Values are one line of text without control characters, and a
+//     --one-off or --keep reason is refused past 600 characters or holding a key, as add's --note is.
 //     --check goes once per check file, a path spelled two ways (`./a`, `a`) counting once; each must be a file the
 //     tended commit holds (else exit 2 with `--check <path> is no file at <bed>`) and must not hold `, `,
 //     which joins them in the close's check field (else exit 2).
@@ -101,10 +102,8 @@ import {
   groupWeeds,
   planAdd,
   planDecline,
-  planClaim,
   planClose,
   planRelease,
-  releasesOfClaim,
   replay,
   weedIdPattern,
 } from './log.ts';
@@ -118,43 +117,24 @@ import {
   sourcePattern,
   unprintablePattern,
 } from './log-fields.ts';
-import type {
-  AddInput,
-  AddOutcome,
-  ClaimEvent,
-  ClaimPlan,
-  CloseOutcome,
-  CloseRequest,
-  GardenEvent,
-  Group,
-  OpenWeed,
-  TendedClose,
-} from './log.ts';
+import type { AddInput, AddOutcome, CloseOutcome, CloseRequest, Group, OpenWeed, TendedClose } from './log.ts';
 import { isMainModule, processIo, reasonOf, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
-import { claimedByLine, claimRefusalLine } from './weeds-claim.ts';
+import { claim, claimedByLine, claimRefusalLine } from './weeds-claim.ts';
+import { eventsReportingSkipped, refuse, reportShared } from './weeds-report.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
-import { catFileBatch, configValue } from './store-git.ts';
 import { append, openClone, readLog } from './store-log.ts';
 import { baselineRefusal, checksAtBed } from './weeds-baselined.ts';
 import type { BaselineRefusal } from './weeds-baselined.ts';
-import {
-  censusIn,
-  linesOf,
-  nameOnLine,
-  offSeedList,
-  seedLinesIn,
-  seedLinesLeft,
-  seedLinesOf,
-  seedPath,
-} from './census.ts';
-import type { SeedLine } from './census.ts';
+import { namesOnLines } from './census-duplicates.ts';
+import { censusIn, offSeedList, seedLinesIn, seedLinesLeft, seedLinesOf } from './census-seed.ts';
+import type { SeedLine } from './census-seed.ts';
 import { declineRefusal, declineUsageProblem, noSeedLine, seedLinesRead } from './weeds-decline.ts';
 import type { Decline } from './weeds-decline.ts';
-import type { Replica, Clone } from './store-log.ts';
+import type { Clone } from './store-log.ts';
 import { isShared, sync, syncTries } from './store-sync.ts';
-import type { SyncOptions, SyncResult } from './store-sync.ts';
+import type { SyncSeams } from './store-sync.ts';
 
 function firstUnprintable(values: Readonly<Record<string, string | readonly string[] | undefined>>): string | null {
   const flag = Object.entries(values).find(([, value]) =>
@@ -174,27 +154,68 @@ function notRepositoryRelative(path: string): boolean {
   );
 }
 
-/** The paths in their plain form (`./a` and `a//b` as `a` and `a/b`), each once, in the order given. */
+/** The paths in their plain form (`./a`, `a//b` and `a\b` as `a`, `a/b` and `a/b`), each once, in the order given. */
 function plainPaths(paths: readonly string[]): readonly string[] {
-  return [...new Set(paths.map((path) => posix.normalize(path)))];
+  return [...new Set(paths.map((path) => posix.normalize(path.replaceAll('\\', '/'))))];
 }
 
-export function validateAdd(input: AddInput): string | null {
-  if (!classPattern.test(input.class)) {
-    return '--class must be kebab-case';
+// A note is one sentence; text copied in from what a run read would leave for origin with it. The longest of 21,798
+// notes and reasons the eval runs wrote was 437 characters.
+const noteLimit = 600;
+// The shapes of the keys and tokens most often pasted by mistake: GitHub, AWS, OpenAI-style, Slack, a JWT and a PEM
+// private key. A commit id or other plain hex is no key. Nothing anchors a shape's end, so each stops at the least
+// text that tells it apart: a Slack token one character past its dash, a JWT at its second dot.
+const credentialShaped =
+  /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abprs]-[\w-]|eyJ[\w-]+\.eyJ[\w-]+\.)|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+
+/** What is wrong with text bound for origin's log as a note or reason; flag names the flag it came in. */
+function noteProblem(note: string, flag: string): string | null {
+  if (note.length > noteLimit) {
+    return `--${flag} must be one sentence of at most ${String(noteLimit)} characters: the queue is shared with the repository`;
   }
 
-  if (!hasText(input.where)) {
+  return credentialShaped.test(note)
+    ? `--${flag} holds what looks like a key or token; the queue is shared with the repository, so name it in words`
+    : null;
+}
+
+/** An add's values, or a decline's; `where` is undefined when no --where was given. */
+type AddValues = Omit<AddInput, 'where'> & { readonly where: string | undefined };
+
+function classProblem(weedClass: string): string | null {
+  return classPattern.test(weedClass) ? null : '--class must be kebab-case';
+}
+
+/** What is wrong with an add's values; an add needs a --where. */
+export function validateAdd(input: AddValues): string | null {
+  return input.where === undefined ? (classProblem(input.class) ?? '--where must not be empty') : valuesProblem(input);
+}
+
+/** What is wrong with the values, checking a --where only when one is given; noteFlag names the flag the note came in. */
+function valuesProblem(input: AddValues, noteFlag: 'note' | 'reason' = 'note'): string | null {
+  const wrongClass = classProblem(input.class);
+
+  if (wrongClass !== null) {
+    return wrongClass;
+  }
+
+  if (input.where !== undefined && !hasText(input.where)) {
     return '--where must not be empty';
   }
 
-  const unprintable = firstUnprintable({ where: input.where, source: input.source, note: input.note });
+  const unprintable = firstUnprintable({ where: input.where, source: input.source, [noteFlag]: input.note });
 
   if (unprintable !== null) {
     return unprintable;
   }
 
-  if (notRepositoryRelative(input.where)) {
+  const wrongNote = noteProblem(input.note, noteFlag);
+
+  if (wrongNote !== null) {
+    return wrongNote;
+  }
+
+  if (input.where !== undefined && notRepositoryRelative(input.where)) {
     return '--where must be a repository-relative path';
   }
 
@@ -250,8 +271,10 @@ export function parseCloseFlags(command: 'close' | 'close-class', flags: CloseFl
       : '--id goes with close; close-class takes --class alone';
   }
 
-  if (!byId && !classPattern.test(target)) {
-    return '--class must be kebab-case';
+  const wrongClass = byId ? null : classProblem(target);
+
+  if (wrongClass !== null) {
+    return wrongClass;
   }
 
   const unprintable = firstUnprintable({
@@ -268,6 +291,12 @@ export function parseCloseFlags(command: 'close' | 'close-class', flags: CloseFl
 
   const { kind, by } = chosen;
   const { check, baselined } = flags;
+
+  const wrongReason = kind === 'tended' ? null : noteProblem(by, kind === 'kept' ? 'keep' : kind);
+
+  if (wrongReason !== null) {
+    return wrongReason;
+  }
 
   if (baselined !== undefined && (byId || kind !== 'tended')) {
     return '--baselined goes with close-class --tended only';
@@ -334,86 +363,6 @@ export function addStatus(outcome: AddOutcome, offBase: (tended: TendedClose) =>
   }
 }
 
-function eventsReportingSkipped(io: Io, replica: Replica): readonly GardenEvent[] {
-  replica.skipped.forEach(({ path, why }) => {
-    io.err(`weeds: skipped ${escapeUnprintable(path)}: ${escapeUnprintable(why)}\n`);
-  });
-
-  return replica.events;
-}
-
-function holderOf(clone: Clone): string {
-  return escapeUnprintable(configValue(clone.path, 'tometo.name') ?? `writer ${clone.writer.slice(0, 8)}`);
-}
-
-export type SyncSeams = Pick<SyncOptions, 'wait' | 'timeoutMs'>;
-
-function takenLine(owner: ClaimEvent): string {
-  return `taken ${owner.class} by ${owner.holder} until ${owner.until}\n`;
-}
-
-function claimRefusalOut(planned: Exclude<ClaimPlan, { readonly said: 'claimed' }>): string {
-  switch (planned.said) {
-    case 'taken': {
-      return takenLine(planned.claim);
-    }
-    case 'nothing open': {
-      return `nothing open for ${planned.class}\n`;
-    }
-    case 'nothing ready': {
-      return 'nothing ready to tend\n';
-    }
-  }
-}
-
-const claimRounds = 3;
-
-function claim(io: Io, clone: Clone, wanted: string | null, now: Date, seams: SyncSeams): number {
-  const holder = holderOf(clone);
-  reportSyncNotes(io, 'claim', sync(clone, { ...seams, attempts: syncTries.quick }, now));
-  let owner: ClaimEvent | undefined;
-  const rounds = wanted === null ? claimRounds : 1;
-
-  for (let round = 1; round <= rounds; round += 1) {
-    const planned = append(
-      clone,
-      (replica) => planClaim(eventsReportingSkipped(io, replica), wanted, clone.writer, holder, now),
-      now,
-    );
-
-    if (planned.said !== 'claimed') {
-      io.out(claimRefusalOut(planned));
-
-      return 1;
-    }
-
-    const shared = sync(clone, { ...seams, attempts: syncTries.sharing }, now);
-
-    if (!isShared(shared)) {
-      append(clone, (replica) => ({ drafts: releasesOfClaim(replica.events, planned.drafts[0]) }), now);
-      const pending = isShared(sync(clone, { ...seams, attempts: syncTries.quick }, now)) ? '' : '; release pending';
-      io.out(`cannot claim ${planned.class}: ${shared.state}${reasonOf(shared)}${pending}\n`);
-
-      return 1;
-    }
-
-    owner = replay(readLog(clone).events, now).claims.get(planned.class);
-
-    if (owner?.writer === clone.writer) {
-      io.out(`claimed ${owner.class} until ${owner.until}\n`);
-
-      return 0;
-    }
-  }
-
-  // Stryker disable next-line ConditionalExpression: a claim that synced always has an owner, its own or another's
-  if (owner !== undefined) {
-    io.out(takenLine(owner));
-  }
-
-  return 1;
-}
-
 function parseFlags(argv: readonly string[]) {
   return parseArgs({
     args: [...argv],
@@ -460,33 +409,34 @@ function writeLine(io: Io, line: string): void {
 }
 
 function add(io: Io, flags: Flags, now: Date): number {
-  const wheres = flags.where ?? [''];
-  const inputOf = (where: string): AddInput => ({
+  const values = {
     // Stryker disable next-line StringLiteral: an add without --class fails validation, and so does the mutant's text
     class: flags.class ?? '',
-    where,
     source: flags.source,
     note: flags.note,
     layer: flags.layer === undefined ? null : wholeNumber(flags.layer),
-  });
-  const problem = censusProblem(flags.census) ?? firstOf(wheres.map(inputOf), validateAdd);
+  };
+  const problem =
+    censusProblem(flags.census) ??
+    firstOf(
+      (flags.where ?? [undefined]).map((where) => ({ ...values, where })),
+      validateAdd,
+    );
 
   if (problem !== null) {
-    io.err(`weeds add: ${problem}\n`);
-
-    return 2;
+    return refuse(io, 'add', problem, 2);
   }
 
-  const inputs = plainPaths(wheres).map(inputOf);
+  // Stryker disable ArrayDeclaration: an add without --where failed validation, so every input has its path and the default is never read
+  const inputs: readonly AddInput[] = plainPaths(flags.where ?? []).map((where) => ({ ...values, where }));
+  // Stryker restore ArrayDeclaration
 
   const clone = openClone(io.cwd);
   const seeds = flags.source === 'census:seed' ? seedLinesIn(clone.path, flags.census) : undefined;
   const offList = seeds === undefined ? null : firstOf(inputs, (input) => offSeedList(seeds, input.class, input.where));
 
   if (offList !== null) {
-    io.err(`weeds add: ${offList}\n`);
-
-    return 2;
+    return refuse(io, 'add', offList, 2);
   }
 
   const named =
@@ -517,14 +467,12 @@ function add(io: Io, flags: Flags, now: Date): number {
  * Each input, with the census duplicate name of its file that its line defines at the --census commit, which numbers
  * the lines of a seed or tick add. An add with no --census (the tend pass, numbering on the base) records no name.
  */
-function withDefinedNames(clone: Clone, census: string, inputs: readonly AddInput[]): AddInput[] {
+function withDefinedNames(clone: Clone, census: string, inputs: readonly AddInput[]): readonly AddInput[] {
   const duplicates = Object.entries(censusIn(clone.path, census)?.duplicates ?? {});
 
-  return catFileBatch(clone.path, inputs, (input) => `${census}:${seedPath(input.where)}`).map(([input, object]) => {
-    const name = nameOnLine(duplicates, input.where, linesOf(object));
-
-    return name === undefined ? input : { ...input, name };
-  });
+  return namesOnLines(clone.path, census, duplicates, inputs).map(([input, name]) =>
+    name === undefined ? input : { ...input, name },
+  );
 }
 
 /** The first problem `check` finds among `items`, or null. */
@@ -540,26 +488,24 @@ function censusProblem(census: string | undefined): string | null {
 
 function decline(io: Io, flags: Flags, now: Date): number {
   const [where] = plainPaths(flags.where ?? []);
-  const input: AddInput = {
+  const input = {
     // Stryker disable next-line StringLiteral: a decline without --class fails validation, and so does the mutant's text
     class: flags.class ?? '',
-    // Validated as given. With no --where the seed lines name the paths, all repository-relative; `.` stands in.
-    where: flags.where?.[0] ?? '.',
     source: 'census:seed',
     note: flags.reason,
     layer: null,
   };
-  const request: Decline = { weedClass: input.class, where, record: flags.in, reason: input.note, read: flags.read };
+  const request: Decline = { class: input.class, where, note: input.note, record: flags.in, read: flags.read };
+  // The --where is checked as given; without one, the seed lines name the paths, all repository-relative.
+  const given = { ...input, where: flags.where?.[0] };
   const problem =
     declineUsageProblem(request) ??
     firstUnprintable({ in: flags.in, read: flags.read }) ??
     censusProblem(flags.census) ??
-    (hasText(flags.reason) ? validateAdd(input) : '--reason must not be empty');
+    (hasText(flags.reason) ? valuesProblem(given, 'reason') : '--reason must not be empty');
 
   if (problem !== null) {
-    io.err(`weeds decline: ${problem}\n`);
-
-    return 2;
+    return refuse(io, 'decline', problem, 2);
   }
 
   const clone = openClone(io.cwd);
@@ -567,9 +513,7 @@ function decline(io: Io, flags: Flags, now: Date): number {
   const refusal = declineRefusal(io.cwd, census, request);
 
   if (refusal !== null) {
-    io.err(`weeds decline: ${refusal}\n`);
-
-    return 2;
+    return refuse(io, 'decline', refusal, 2);
   }
 
   if (where === undefined) {
@@ -595,25 +539,21 @@ function lines(io: Io, flags: Flags): number {
   const weedClass = flags.class ?? '';
 
   const problem =
-    (classPattern.test(weedClass) ? null : '--class must be kebab-case') ??
+    classProblem(weedClass) ??
     censusProblem(flags.census) ??
     (weedClass === 'duplicate-function'
       ? 'duplicate-function takes no token; decline its files one at a time on quoted words'
       : null);
 
   if (problem !== null) {
-    io.err(`weeds lines: ${problem}\n`);
-
-    return 2;
+    return refuse(io, 'lines', problem, 2);
   }
 
   const census = censusIn(openClone(io.cwd).path, flags.census);
   const read = census === undefined ? undefined : seedLinesRead(census, weedClass);
 
   if (read === undefined || read.lines.length === 0) {
-    io.err(`weeds lines: ${noSeedLine(weedClass)}\n`);
-
-    return 2;
+    return refuse(io, 'lines', noSeedLine(weedClass), 2);
   }
 
   [...read.lines, `read ${weedClass} ${read.token}`].forEach((line) => {
@@ -623,7 +563,13 @@ function lines(io: Io, flags: Flags): number {
   return 0;
 }
 
-function declineClass(io: Io, clone: Clone, seeds: readonly SeedLine[], input: AddInput, now: Date): number {
+function declineClass(
+  io: Io,
+  clone: Clone,
+  seeds: readonly SeedLine[],
+  input: Omit<AddInput, 'where'>,
+  now: Date,
+): number {
   const { status } = append(
     clone,
     (replica) => {
@@ -644,45 +590,27 @@ function declineClass(io: Io, clone: Clone, seeds: readonly SeedLine[], input: A
   return 0;
 }
 
-function reportShared(io: Io, command: string, shared: SyncResult): void {
-  if (shared.reason !== undefined) {
-    io.err(`weeds ${command}: ${escapeUnprintable(shared.reason)}\n`);
-  }
-
-  reportSyncNotes(io, command, shared);
-}
-
-function reportSyncNotes(io: Io, command: string, result: SyncResult): void {
-  result.notes.forEach((note) => {
-    io.err(`weeds ${command}: ${note}\n`);
-  });
-}
-
 function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date, seams: SyncSeams): number {
   const request = parseCloseFlags(command, flags);
 
   if (typeof request === 'string') {
-    io.err(`weeds ${command}: ${request}\n`);
-
-    return 2;
+    return refuse(io, command, request, 2);
   }
 
   const clone = openClone(io.cwd);
-  const checks = request.kind === 'tended' ? checksAtBed(clone, request.by, request.check) : undefined;
+  // Stryker disable ArrayDeclaration: only a tended close reads the check texts, so the other kinds' list is never read
+  const checks = request.kind === 'tended' ? checksAtBed(clone, request.by, request.check) : [];
+  // Stryker restore ArrayDeclaration
 
   if (typeof checks === 'string') {
-    io.err(`weeds ${command}: --check ${checks} is no file at ${request.by}\n`);
-
-    return 2;
+    return refuse(io, command, `--check ${checks} is no file at ${request.by}`, 2);
   }
 
   const before = sync(clone, { ...seams, attempts: syncTries.quick }, now);
   const refusal = 'class' in request.target ? claimRefusalLine(clone, request.target.class, before, now) : undefined;
 
   if (refusal !== undefined) {
-    io.err(`weeds ${command}: ${refusal}\n`);
-
-    return 1;
+    return refuse(io, command, refusal, 1);
   }
 
   if (!isShared(before)) {
@@ -694,7 +622,7 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
     (replica): CloseOutcome | BaselineRefusal => {
       const events = eventsReportingSkipped(io, replica);
       const refusal =
-        'class' in request.target && checks !== undefined
+        request.kind === 'tended'
           ? baselineRefusal(clone, request.by, replay(events, now), request.target, checks)
           : undefined;
 
@@ -705,30 +633,14 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
 
   switch (outcome.said) {
     case 'refused': {
-      io.err(`weeds ${command}: ${outcome.line}\n`);
-
-      return 1;
+      return refuse(io, command, outcome.line, 1);
     }
     case 'claimed by another': {
-      io.err(`weeds ${command}: ${claimedByLine(outcome.claim)}\n`);
-
-      return 1;
-    }
-    case 'baselined not open': {
-      io.err(`weeds ${command}: ${outcome.id} is no open weed of ${outcome.class}\n`);
-
-      return 1;
-    }
-    case 'all baselined': {
-      io.err(`weeds ${command}: every open weed of ${outcome.class} is baselined; the check holds none of them\n`);
-
-      return 1;
+      return refuse(io, command, claimedByLine(outcome.claim), 1);
     }
     case 'nothing open': {
       const target = 'id' in request.target ? request.target.id : request.target.class;
-      io.err(`weeds ${command}: nothing open for ${target}\n`);
-
-      return 1;
+      return refuse(io, command, `nothing open for ${target}`, 1);
     }
     case 'closed':
     case 'kept': {
@@ -742,10 +654,10 @@ function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date
 }
 
 function claimCommand(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
-  if (flags.class !== undefined && !classPattern.test(flags.class)) {
-    io.err('weeds claim: --class must be kebab-case\n');
+  const wrongClass = flags.class === undefined ? null : classProblem(flags.class);
 
-    return 2;
+  if (wrongClass !== null) {
+    return refuse(io, 'claim', wrongClass, 2);
   }
 
   return claim(io, openClone(io.cwd), flags.class ?? null, now, seams);
@@ -755,10 +667,10 @@ function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
   // Stryker disable next-line StringLiteral: a release without --class fails validation, and so does the mutant's text
   const weedClass = flags.class ?? '';
 
-  if (!classPattern.test(weedClass)) {
-    io.err('weeds release: --class must be kebab-case\n');
+  const wrongClass = classProblem(weedClass);
 
-    return 2;
+  if (wrongClass !== null) {
+    return refuse(io, 'release', wrongClass, 2);
   }
 
   const clone = openClone(io.cwd);
@@ -783,18 +695,14 @@ function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
 
 function groups(io: Io, flags: Flags, now: Date): number {
   if (flags.ready && flags.min !== undefined) {
-    io.err('weeds groups: --ready and --min go apart; give one or the other\n');
-
-    return 2;
+    return refuse(io, 'groups', '--ready and --min go apart; give one or the other', 2);
   }
 
   const minText = flags.min ?? '1';
   const min = wholeNumber(minText);
 
   if (!Number.isInteger(min) || min < 1) {
-    io.err(`weeds groups: --min must be a whole number of at least 1, got ${minText}\n`);
-
-    return 2;
+    return refuse(io, 'groups', `--min must be a whole number of at least 1, got ${minText}`, 2);
   }
 
   const clone = openClone(io.cwd);
@@ -884,9 +792,7 @@ function main(argv: readonly string[], io: Io, now: Date, seams: SyncSeams): num
   const stray = named.find((flag) => !command.flags.some((name) => name === flag));
 
   if (stray !== undefined) {
-    io.err(`weeds ${command.name}: --${stray} is not an option of ${command.name}\n`);
-
-    return 2;
+    return refuse(io, command.name, `--${stray} is not an option of ${command.name}`, 2);
   }
 
   const repeated = named.find(
@@ -894,9 +800,7 @@ function main(argv: readonly string[], io: Io, now: Date, seams: SyncSeams): num
   );
 
   if (repeated !== undefined) {
-    io.err(`weeds ${command.name}: --${repeated} goes once with ${command.name}\n`);
-
-    return 2;
+    return refuse(io, command.name, `--${repeated} goes once with ${command.name}`, 2);
   }
 
   return command.run(io, values, now, seams);

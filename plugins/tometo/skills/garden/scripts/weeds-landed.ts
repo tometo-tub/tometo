@@ -80,12 +80,18 @@ export function offBaseIn(
   census: string | undefined,
 ): (tended: TendedClose) => BaseLabel {
   const labelByBedAndCheck = new Map<string, BaseLabel>();
-  let base: { readonly value: string | undefined } | undefined;
+  // The base is read once, at the first label, and may be missing.
+  let baseRead = false;
+  let base: string | undefined;
 
   return (tended) => {
-    base ??= { value: census ?? readableCensus(repository, censusRef)?.sha };
+    if (!baseRead) {
+      base = census ?? readableCensus(repository, censusRef)?.sha;
+      baseRead = true;
+    }
+
     const key = `${tended.by}\0${tended.check}`;
-    const offBase = labelByBedAndCheck.get(key) ?? checkOffBase(cwd, base.value, tended);
+    const offBase = labelByBedAndCheck.get(key) ?? checkOffBase(cwd, base, tended);
     labelByBedAndCheck.set(key, offBase);
 
     return offBase;

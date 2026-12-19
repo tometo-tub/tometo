@@ -18,7 +18,7 @@ export interface LoopDeps {
   readonly improve: (prompt: string) => Promise<string>;
 }
 
-export interface Iteration {
+export interface LoopIteration {
   readonly iteration: number;
   readonly description: string;
   readonly train: Results;
@@ -42,7 +42,7 @@ export interface LoopResult {
   readonly iterations_run: number;
   readonly train_size: number;
   readonly test_size: number;
-  readonly history: readonly Iteration[];
+  readonly history: readonly LoopIteration[];
 }
 
 function subset(all: Results, queries: readonly EvalQuery[]): Results {
@@ -64,7 +64,7 @@ export async function optimize(
   deps: LoopDeps,
   recorded: readonly Recorded[] = [],
 ): Promise<LoopResult> {
-  const history: Iteration[] = [];
+  const history: LoopIteration[] = [];
   let description = input.original;
   let exit = '';
 
@@ -103,7 +103,7 @@ export async function optimize(
     }
   }
 
-  const passedOf = (entry: Iteration): number => (entry.test ?? entry.train).summary.passed;
+  const passedOf = (entry: LoopIteration): number => (entry.test ?? entry.train).summary.passed;
   const best = history.reduce((top, entry) => (passedOf(entry) > passedOf(top) ? entry : top));
 
   return {

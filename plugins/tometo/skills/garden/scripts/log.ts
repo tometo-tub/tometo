@@ -6,12 +6,14 @@ import { z } from 'zod';
 import { bedBy } from './garden-names.ts';
 import {
   bedPattern,
+  byCodeUnit,
   classPattern,
   firstReason,
   hasText,
   isLayer,
   isStampedTime,
   objectIdPattern,
+  placeOf,
   sourcePattern,
   unprintablePattern,
 } from './log-fields.ts';
@@ -213,22 +215,25 @@ export function latestTendedClose(events: readonly GardenEvent[], weedClass: str
     );
 }
 
-/** The kind and its data travel together, as in a close event. */
-export type CloseRequest = {
-  readonly target:
-    | { readonly id: string }
-    /** `baselined`: weeds whose copies stay in the check's baseline, which the close leaves open. */
-    | { readonly class: string; readonly baselined?: readonly string[] };
-} & (
-  | { readonly kind: 'tended'; readonly by: string; readonly check: readonly string[] }
-  | { readonly kind: 'one-off' | 'kept'; readonly by: string; readonly check: null }
-);
+/** A tended close's class; `baselined`: weeds whose copies stay in the check's baseline, which the close leaves open. */
+export interface TendedTarget {
+  readonly class: string;
+  readonly baselined: readonly string[];
+}
+
+/** The kind and its data travel together, as in a close event; a tended close takes a whole class. */
+export type CloseRequest =
+  | { readonly target: TendedTarget; readonly kind: 'tended'; readonly by: string; readonly check: readonly string[] }
+  | {
+      readonly target: { readonly id: string } | { readonly class: string };
+      readonly kind: 'one-off' | 'kept';
+      readonly by: string;
+      readonly check: null;
+    };
 
 export type CloseOutcome =
   | { readonly said: 'nothing open'; readonly drafts: readonly [] }
   | { readonly said: 'claimed by another'; readonly claim: ClaimEvent; readonly drafts: readonly [] }
-  | { readonly said: 'baselined not open'; readonly id: string; readonly class: string; readonly drafts: readonly [] }
-  | { readonly said: 'all baselined'; readonly class: string; readonly drafts: readonly [] }
   | {
       readonly said: 'closed' | 'kept';
       readonly closed: readonly string[];
@@ -243,28 +248,18 @@ export function planClose(
 ): CloseOutcome {
   const { target, ...close } = request;
   const garden = replay(events, now);
-
-  if ('class' in target) {
-    const notOpen = target.baselined?.find(
-      (id) => !garden.open.some((weed) => weed.id === id && weed.class === target.class),
-    );
-
-    if (notOpen !== undefined) {
-      return { said: 'baselined not open', id: notOpen, class: target.class, drafts: [] };
-    }
-  }
-
+  // Stryker disable ArrayDeclaration: equivalent, the list is read only for weed ids, ten hex digits, which the text a mutant puts in it never is
+  const leftOpen = request.kind === 'tended' ? request.target.baselined : [];
+  // Stryker restore ArrayDeclaration
+  // A close of a class also ends this writer's claim of it; a close by id leaves the claim as it is.
+  const endsClaim = 'class' in target;
   const closing = garden.open.filter((weed) =>
-    'id' in target
-      ? weed.id === target.id
-      : weed.class === target.class && !(target.baselined?.includes(weed.id) ?? false),
+    'id' in target ? weed.id === target.id : weed.class === target.class && !leftOpen.includes(weed.id),
   );
   const first = closing[0];
 
   if (first === undefined) {
-    return 'class' in target && target.baselined?.[0] !== undefined
-      ? { said: 'all baselined', class: target.class, drafts: [] }
-      : { said: 'nothing open', drafts: [] };
+    return { said: 'nothing open', drafts: [] };
   }
 
   const held = heldByAnother(garden, first.class, writer);
@@ -283,7 +278,7 @@ export function planClose(
       close.kind === 'tended'
         ? { ...event, ...close, check: close.check.join(checkSeparator) }
         : { ...event, ...close },
-      ...('class' in target ? releasesOfLiveClaims(events, first.class, writer, now) : []),
+      ...(endsClaim ? releasesOfLiveClaims(events, first.class, writer, now) : []),
     ],
   };
 }
@@ -455,11 +450,6 @@ function heldByAnother(garden: Garden, weedClass: string, writer: string): Claim
   return held?.writer === writer ? undefined : held;
 }
 
-/** The file a weed sits in: its `--where` without the line. */
-function placeOf(where: string): string {
-  return where.replace(/:\d+$/, '');
-}
-
 export interface Group {
   readonly class: string;
   readonly open: number;
@@ -487,7 +477,7 @@ export function groupWeeds(weeds: readonly OpenWeed[]): readonly Group[] {
         layer: layers.length === 0 ? null : Math.min(...layers),
       };
     })
-    .sort((a, b) => b.open - a.open || b.regrown - a.regrown || a.class.localeCompare(b.class));
+    .sort((a, b) => b.open - a.open || b.regrown - a.regrown || byCodeUnit(a.class, b.class));
 }
 
 export function maxClockOf(events: readonly GardenEvent[]): number {

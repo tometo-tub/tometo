@@ -270,6 +270,17 @@ test('folders walk depth first in stored order, as ls-tree -r lists them', () =>
   ]);
 });
 
+test('a folder whose mode an old git wrote zero-padded walks as a folder, as ls-tree -r lists it', () => {
+  const events = '1'.repeat(40);
+  const x = '2'.repeat(40);
+  const { contents } = storedObjects({
+    'main^{tree}': ['tree', treeOf([['040000', 'events', events]]), oid],
+    [events]: ['tree', treeOf([['100644', 'x.json', x]]), events],
+  });
+
+  assert.deepEqual(walkTree(contents, 'main'), [{ type: 'blob', oid: x, path: 'events/x.json' }]);
+});
+
 test('the walk asks for every tree of one level in one call', () => {
   const a = '1'.repeat(40);
   const b = '2'.repeat(40);

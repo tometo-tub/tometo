@@ -175,7 +175,8 @@ export interface TreeEntry {
   readonly path: string;
 }
 
-const treeMode = '40000';
+// Git writes a folder's mode as 40000; some old writers padded it to 040000, which git still reads as a folder.
+const isFolder = (mode: string): boolean => Number.parseInt(mode, 8) === 0o40000;
 
 export function walkTree(
   contents: (names: readonly string[]) => readonly (readonly [string, ObjectContents])[],
@@ -195,7 +196,7 @@ export function walkTree(
 
       const entries = parseTree(answer.bytes, answer.oid.length / 2);
       listings.set(tree, entries);
-      next.push(...entries.filter(({ mode }) => mode === treeMode).map(({ oid }) => oid));
+      next.push(...entries.filter(({ mode }) => isFolder(mode)).map(({ oid }) => oid));
     }
 
     level = next;
@@ -203,7 +204,7 @@ export function walkTree(
 
   const entriesUnder = (tree: string, folder: string): readonly TreeEntry[] =>
     (listings.get(tree) ?? []).flatMap(({ mode, name, oid }) =>
-      mode === treeMode
+      isFolder(mode)
         ? entriesUnder(oid, `${folder}${name}/`)
         : [{ type: mode === '160000' ? 'commit' : 'blob', oid, path: `${folder}${name}` }],
     );

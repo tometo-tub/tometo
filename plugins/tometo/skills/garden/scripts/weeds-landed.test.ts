@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { commit, repo } from './test-repo.ts';
 import { runGarden, writeCensus } from './test-garden.ts';
-import { cli, eslintConfig, tendedBed } from './test-weeds.ts';
+import { cli, cliChecked, comeBack, eslintConfig, regrownLine, tendedBed } from './test-weeds.ts';
 import { parseEvent, weedId } from './log.ts';
 import type { TendedClose } from './log.ts';
 import { logFiles } from './test-log.ts';
@@ -15,27 +15,18 @@ import { offBaseIn } from './weeds-landed.ts';
 test('a weed that comes back before its bed lands names the check as not on the base', (t) => {
   const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs', ' not on the base'));
 });
 
 test('a weed that comes back in a run with GIT_DIR naming another repository still names the check as not on the base', (t) => {
   const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
   const other = repo(t);
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333'], {
-    ...process.env,
-    GIT_DIR: join(other, '.git'),
-  });
+  const back = comeBack(dir, [], { ...process.env, GIT_DIR: join(other, '.git') });
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs', ' not on the base'));
 });
 
 test('a check added to a file the base already has is not on the base until the bed lands', (t) => {
@@ -43,12 +34,9 @@ test('a check added to a file the base already has is not on the base until the 
     'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n",
   });
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs', ' not on the base'));
 });
 
 test('a new check file on the base is on the base, though its bed landed by squash and is no ancestor', (t) => {
@@ -57,12 +45,9 @@ test('a new check file on the base is on the base, though its bed landed by squa
   const landed = commit(dir, check);
   writeCensus(dir, landed);
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs'));
 });
 
 test('a close with two checks is not on the base while one of its check files has not landed', (t) => {
@@ -73,12 +58,9 @@ test('a close with two checks is not on the base while one of its check files ha
   ]);
   writeCensus(dir, commit(dir, landedCheck));
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/a.test.mjs, checks/b.test.mjs not on the base)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/a.test.mjs, checks/b.test.mjs', ' not on the base'));
 });
 
 test("add --census judges the check at this tick's census, so a bed that landed since the garden's census is on the base", (t) => {
@@ -86,22 +68,9 @@ test("add --census judges the check at this tick's census, so a bed that landed 
   const { dir, tip } = tendedBed(t, check);
   const landed = commit(dir, check);
 
-  const back = cli(dir, [
-    'add',
-    '--class',
-    'any-type',
-    '--where',
-    'src/b.ts:1',
-    '--source',
-    'commit:ccc3333',
-    '--census',
-    landed,
-  ]);
+  const back = comeBack(dir, ['--census', landed]);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: checks/any-type.test.mjs)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'checks/any-type.test.mjs'));
 });
 
 test('a regrown weed whose check git cannot judge exits 2 and is not added', (t) => {
@@ -131,35 +100,29 @@ test('a check added to a file the base already has is on the base once its bed l
   const landed = commit(dir, check);
   writeCensus(dir, landed);
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs'));
 });
 
 test('a check the base already held when the bed was made is on the base, whatever the bed changed', (t) => {
   const { dir, tip } = tendedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' }, ['eslint.config.mjs']);
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs'));
 });
 
 test('a bed tended a second time, with the base merged in, is on the base once it lands by squash', (t) => {
   const check = { 'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n" };
   const { dir, bed } = tendedBed(t, check);
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   const fix = { 'src/b.ts': 'export const b: number = 1;\n' };
   const tip = commit(bed, fix);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',
@@ -181,7 +144,7 @@ test('a bed tended a second time, with the base merged in, is on the base once i
 
 test('list names the check of a regrown weed as not on the base while its bed has not landed', (t) => {
   const { dir, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333', '--note', 'cast']);
+  comeBack(dir, ['--note', 'cast']);
 
   assert.equal(
     cli(dir, ['list', '--class', 'any-type']).stdout,
@@ -195,12 +158,9 @@ test('a bed that lands by squash after the base edited a line beside its check i
   commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**/*.ts']", '{}') });
   writeCensus(dir, commit(dir, { 'eslint.config.mjs': eslintConfig("['src/**/*.ts']", rule) }));
 
-  const back = cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
+  const back = comeBack(dir);
 
-  assert.equal(
-    back.stdout,
-    `regrown ${weedId('any-type', 'src/b.ts:1', 'commit:ccc3333')} after tometo/any-type@${tip} (check: eslint.config.mjs)\n`,
-  );
+  assert.equal(back.stdout, regrownLine(tip, 'eslint.config.mjs'));
 });
 
 test('a bed that changed its check in two commits is on the base once both land by rebase', (t) => {
@@ -210,9 +170,9 @@ test('a bed that changed its check in two commits is on the base once both land 
   };
   const { dir, bed } = tendedBed(t, first);
   const tip = commit(bed, second);
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',
@@ -239,9 +199,9 @@ test('a bed that changed its check in two commits is not on the base while only 
   };
   const { dir, bed } = tendedBed(t, first);
   const tip = commit(bed, second);
-  cli(dir, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'commit:ccc3333']);
-  cli(dir, ['claim', '--class', 'any-type']);
-  cli(dir, [
+  comeBack(dir);
+  cliChecked(dir, ['claim', '--class', 'any-type']);
+  cliChecked(dir, [
     'close-class',
     '--class',
     'any-type',

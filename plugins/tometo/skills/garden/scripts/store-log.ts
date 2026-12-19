@@ -1,9 +1,10 @@
 // The garden and its log: which repository holds it, and how events are read from and appended to refs/tometo/log.
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { sharedNamespace } from './garden-names.ts';
+import { holdsWhole } from './log-fields.ts';
 import { eventPath, maxClockOf, parseEvent, stamp } from './log.ts';
 import type { EventDraft, GardenEvent } from './log.ts';
 import { catFileBatch, configValue, forgetConfig, git, mainCheckout, refTip, runGit, treeAt } from './store-git.ts';
@@ -69,11 +70,11 @@ export type LostToAnotherWriter = typeof lostToAnotherWriter;
 // plus the files given.
 export function writeLogIfStill(
   checkout: Located,
-  tip: string | null,
+  tip: string | undefined,
   files: readonly CommitFile[],
   merge?: string,
 ): boolean {
-  const parents = [...(tip === null ? [] : [tip]), ...(merge === undefined ? [] : [merge])];
+  const parents = [...(tip === undefined ? [] : [tip]), ...(merge === undefined ? [] : [merge])];
   const imported = runGit(checkout.path, ['fast-import', '--quiet', '--done', '--date-format=rfc2822'], {
     input: commitStream(checkout, logRef, 'garden: log\n', files, parents),
   });
@@ -82,7 +83,7 @@ export function writeLogIfStill(
     return true;
   }
 
-  if ((refTip(checkout.path, logRef) ?? null) === tip) {
+  if (refTip(checkout.path, logRef) === tip) {
     throw new Error(`git fast-import ${logRef}: ${imported.stderr.trim()}`);
   }
 
@@ -92,7 +93,7 @@ export function writeLogIfStill(
 export const writerKey = 'tometo.writer';
 
 export function startLog(checkout: Located): void {
-  writeLogIfStill(checkout, null, [{ path: 'garden.json', text: JSON.stringify({ format: logFormat }) }]);
+  writeLogIfStill(checkout, undefined, [{ path: 'garden.json', text: JSON.stringify({ format: logFormat }) }]);
 }
 
 export function plantWriter(repository: string): void {
@@ -211,9 +212,18 @@ export function readReplica(repository: string, tip: string): Replica {
     throw new Error(`${logRef} is in format ${JSON.stringify(format)}, which this version cannot read; update tometo`);
   }
 
+  // A writer's clock is one past the highest it read, and events are never removed, so no event a writer stamped has a
+  // clock past the count of the log's entries. One that does would push every later clock out of range.
+  const entries = blobs.size - 1 + skipped.length;
   const parsed = [...blobs]
     .filter(([path]) => path !== 'garden.json')
-    .map(([path, text]) => ({ path, event: parseEvent(path, text) }));
+    .map(([path, text]) => {
+      const event = parseEvent(path, text);
+
+      return typeof event !== 'string' && event.clock > entries
+        ? { path, event: `clock ${String(event.clock)} is past the ${String(entries)} events the log holds` }
+        : { path, event };
+    });
 
   return {
     tip,
@@ -229,7 +239,7 @@ export function noLogAt(repository: string): Error {
   return new Error(`no garden in ${repository}; run garden.ts open first`);
 }
 
-export function readLog(checkout: Pick<Clone, 'path'>): Replica {
+export function readLog(checkout: Located): Replica {
   const tip = refTip(checkout.path, logRef);
 
   if (tip === undefined) {
@@ -244,7 +254,13 @@ const appendTries = 50;
 
 export function machinePathTest(checkout: Located): (text: string) => boolean {
   const fold = (text: string): string => text.replaceAll(/[\\/]+/g, '/').toLowerCase();
-  const paths = [homedir(), checkout.path]
+  // Windows gives the temp folder as <home>\AppData\Local\Temp, in the home folder's 8.3 short form when its name is
+  // long; that home covers every path in the temp folder too. A temp folder every user shares names no one; any other
+  // (macOS's /var/folders/<id>/T, a per-user /run/user/<uid>) is this machine's.
+  const temp = fold(tmpdir()).replace(/\/appdata\/local\/temp\/?$/, '');
+  const sharedTemp = /^(?:\/private)?\/(?:var\/)?tmp\/?$/.test(temp);
+  const paths = [homedir(), sharedTemp ? undefined : temp, checkout.path]
+    .filter((path) => path !== undefined)
     .map((path) => fold(path).replace(/\/$/, ''))
     .filter((path) => !/^(?:[a-z]:)?$/.test(path))
     // Git Bash writes d:/x as /d/x, WSL as /mnt/d/x and Cygwin as /cygdrive/d/x.
@@ -252,17 +268,7 @@ export function machinePathTest(checkout: Located): (text: string) => boolean {
       path,
       ...['/', '/mnt/', '/cygdrive/'].map((prefix) => path.replace(/^([a-z]):\//, `${prefix}$1/`)),
     ]);
-  const holds = (text: string, path: string): boolean => {
-    for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
-      if (!/[\w.-]/.test(text.charAt(at - 1)) && !/[\w.-]/.test(text.charAt(at + path.length))) {
-        return true;
-      }
-    }
-
-    return false;
-  };
-
-  return (text) => paths.some((path) => holds(fold(text), path));
+  return (text) => paths.some((path) => holdsWhole(fold(text), path, /[\w.-]/));
 }
 
 function refuseMachinePaths(clone: Clone, drafts: readonly EventDraft[]): void {
@@ -297,13 +303,7 @@ export function append<T extends { readonly drafts: readonly EventDraft[] }>(
 
     refuseMachinePaths(clone, drafts);
 
-    const maxClock = maxClockOf(replica.events);
-
-    if (!Number.isSafeInteger(maxClock + drafts.length)) {
-      throw new Error(`${logRef} holds clock ${String(maxClock)}; the next clock would pass the largest whole number`);
-    }
-
-    const files = stamp(drafts, maxClock, now).map((event) => ({
+    const files = stamp(drafts, maxClockOf(replica.events), now).map((event) => ({
       path: eventPath(event.uuid),
       text: JSON.stringify(event),
     }));

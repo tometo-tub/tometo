@@ -5,11 +5,10 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   censusAt,
+  definitionsIn,
   diffCensus,
   diffDuplicates,
-  linesOf,
   mergePatternSets,
-  nameOnLine,
   parseGrep,
   parsePatternSet,
   revisionNamed,
@@ -312,7 +311,24 @@ test('a census taken from a subdirectory counts the whole repository', async (t)
 });
 
 test('git grep output counts only lines of the revision asked for that carry a line number', () => {
-  assert.deepEqual(parseGrep('abc:a.ts:1:x\nxyz:b.ts:2:y\nabc:no line number\n', 'abc'), ['a.ts:1: x']);
+  assert.deepEqual(parseGrep('abc:a.ts\x001\x00x\nxyz:b.ts\x002\x00y\nabc:no line number\n', 'abc'), ['a.ts:1: x']);
+});
+
+test('git grep output files a hit under its whole path when the path holds a colon and digits', () => {
+  assert.deepEqual(parseGrep('abc:src/a:5:b.ts\x003\x00x\n', 'abc'), ['src/a:5:b.ts:3: x']);
+});
+
+test('git grep output leaves out a hit whose path holds a tab, line separator or bidirectional control', () => {
+  const stdout = ['a\tb.ts', 'a b.ts', 'a‮b.ts', 'c.ts'].map((path) => `abc:${path}\x001\x00x\n`).join('');
+
+  assert.deepEqual(parseGrep(stdout, 'abc'), ['c.ts:1: x']);
+});
+
+// NTFS forbids a colon in a file name, so these feed the parsed hit in rather than commit such a file.
+test('a definition is filed under the path git gave, though that path holds a colon, digits and a space', () => {
+  assert.deepEqual(definitionsIn([{ path: 'src/a:5: b.ts', line: '3', text: 'function retry() {' }]), [
+    { name: 'retry', path: 'src/a:5: b.ts' },
+  ]);
 });
 
 test('the delta matches hits by path and text, wherever the line moved', () => {
@@ -360,32 +376,7 @@ test('a census in a folder that does not exist fails with the reason git could n
 });
 
 test('git grep output keeps colons inside the matched text', () => {
-  assert.deepEqual(parseGrep('abc:src/a.ts:3:  const x = { a: 1 } as any;\nother line\n', 'abc'), [
+  assert.deepEqual(parseGrep('abc:src/a.ts\x003\x00  const x = { a: 1 } as any;\nother line\n', 'abc'), [
     'src/a.ts:3: const x = { a: 1 } as any;',
   ]);
-});
-
-const laterInA = [
-  ['later', ['src/a.ts', 'src/b.ts']],
-  ['share', ['src/c.ts', 'src/d.ts']],
-] as const;
-const threeLines = ['// a', 'export function later(): void {}', 'export function share(): void {}'];
-
-test('the name on a weed line is the census duplicate name of its file that the numbered line defines', () => {
-  assert.equal(nameOnLine(laterInA, 'src/a.ts:2', threeLines), 'later');
-});
-
-test('a line that defines a duplicate name only of other files names nothing', () => {
-  assert.equal(nameOnLine(laterInA, 'src/a.ts:3', threeLines), undefined);
-});
-
-test('a weed queued by path, or one whose file is missing, names nothing on a line', () => {
-  assert.deepEqual(
-    [nameOnLine(laterInA, 'src/a.ts', threeLines), nameOnLine(laterInA, 'src/a.ts:2', undefined)],
-    [undefined, undefined],
-  );
-});
-
-test('a file a batch read returned is split into its lines, and a missing one has none', () => {
-  assert.deepEqual([linesOf({ kind: 'blob', text: 'a\nb' }), linesOf({ kind: 'missing' })], [['a', 'b'], []]);
 });

@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { checks } from './eval-checks.ts';
 import { evalFolderOf, isAssertion, readJson, type Assertion } from './eval-layout.ts';
 import { sessionTranscripts, toolCalls, type ToolCall } from './eval-transcript.ts';
@@ -109,11 +109,10 @@ export function grading(
   const graded = assertions.map((assertion) => scripted(calls, assertion) ?? judgedVerdict(assertion.text, judges));
   const expectations = graded.filter((expectation) => expectation !== undefined && expectation !== 'split');
   const passed = expectations.filter((expectation) => expectation.passed).length;
-  const toolCalls: Record<string, number> = {};
-
-  for (const { name } of calls) {
-    toolCalls[name] = (toolCalls[name] ?? 0) + 1;
-  }
+  const toolCalls = calls.reduce<Readonly<Record<string, number>>>(
+    (tally, { name }) => ({ ...tally, [name]: (tally[name] ?? 0) + 1 }),
+    {},
+  );
 
   return {
     expectations,
@@ -138,6 +137,18 @@ export function grading(
       }),
       workarounds: [],
     },
+  };
+}
+
+// A run with no session to read fails every assertion for one reason, with no calls behind it.
+function failedGrading(assertions: readonly Assertion[], evidence: string): Grading {
+  const expectations = assertions.map(({ text }) => ({ text, passed: false, evidence }));
+
+  return {
+    expectations,
+    summary: { passed: 0, failed: expectations.length, total: expectations.length, pass_rate: 0 },
+    execution_metrics: { tool_calls: {}, total_tool_calls: 0, errors_encountered: 0, permission_denials: 0 },
+    user_notes_summary: { uncertainties: [], needs_review: [], workarounds: [] },
   };
 }
 
@@ -227,7 +238,9 @@ export const judgeFiles = ['llm-grades.json', 'llm-grades-2.json', 'llm-grades-3
 export function gradeRunDir(runDir: string, projects: string): void {
   const names = readdirSync(join(runDir, 'outputs'))
     .filter((name) => name.endsWith('.json'))
-    .sort((left, right) => (left === 'result.json' ? -1 : right === 'result.json' ? 1 : left.localeCompare(right)));
+    .sort((left, right) =>
+      left === 'result.json' ? -1 : right === 'result.json' ? 1 : left.localeCompare(right, 'en', { numeric: true }),
+    );
   const outputs = names.map((name) => slimOutput(readJson(join(runDir, 'outputs', name))));
   const finals = outputs.map(({ result: { result } }, index) => {
     return `## ${names[index] ?? ''}\n\n${typeof result === 'string' ? result : '(no result: the session printed none)'}\n`;
@@ -267,12 +280,10 @@ export function gradeRunDir(runDir: string, projects: string): void {
   writeFileSync(join(runDir, 'outputs', 'final.md'), finals.join('\n'));
   writeFileSync(join(runDir, 'outputs', 'calls.jsonl'), callLines.map((line) => `${line}\n`).join(''));
   writeFileSync(join(runDir, 'timing.json'), `${JSON.stringify(timing(outputs), null, 2)}\n`);
-  const unfinished = assertions.map(({ text }) => ({
-    text,
-    passed: false,
-    evidence: 'The session printed no result: it timed out or crashed.',
-  }));
-  const graded = sessions.size === 0 ? grading([], unfinished, [unfinished]) : grading(calls, assertions, judges);
+  const graded =
+    sessions.size === 0
+      ? failedGrading(assertions, 'The session printed no result: it timed out or crashed.')
+      : grading(calls, assertions, judges);
   writeFileSync(join(runDir, 'grading.json'), `${JSON.stringify(graded, null, 2)}\n`);
 }
 

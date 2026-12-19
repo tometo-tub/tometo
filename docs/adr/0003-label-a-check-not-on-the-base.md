@@ -66,3 +66,11 @@ object store and the label no longer lends a second one through `GIT_ALTERNATE_O
 off: in a partial clone, a commit the clone lacks still reads as missing, and the check ends with `, base unknown`,
 rather than being fetched from `origin`. "Run git in the garden site" above no longer names an option, as there is no
 site.
+
+## Update, 2026-12-14: which reads stay fetch-free
+
+Lazy fetch is off for the label and for the bookkeeping reads of a bed's commits, which ask only what the clone holds.
+The reads of file contents at the census commit, the base or a bed's tip (the duplicate-function names an add records,
+the lines a tended close compares, the check files `--baselined` reads, the census's own `git grep`) fetch what a
+partial clone lacks, as git does: turned off, a blobless clone would record no names and compare nothing, where a
+fetch costs one request per missing blob.

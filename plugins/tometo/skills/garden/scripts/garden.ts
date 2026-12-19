@@ -1,7 +1,7 @@
 // The garden, kept in the repository itself: refs/tometo/log holds the queue and refs/tometo/census the census (see
-// store-log.ts and store-census.ts), both shared with origin under the same refs, as are the beds of tended closes
-// under refs/tometo/beds/<class>. A bed is a worktree of the repository at .claude/worktrees/tometo-<class> on
-// tometo/<class>. The checkout the summaries name is the repository's main checkout.
+// store-log.ts and store-census.ts), both shared with origin under the same refs; the beds of tended closes are shared
+// as the branches tometo/beds/<class>. A bed is a worktree of the repository at .claude/worktrees/tometo-<class> on
+// tometo/tend/<class>. The checkout the summaries name is the repository's main checkout.
 // Usage, from the repository or any of its worktrees:
 //   node garden.ts open [--base <branch>]     plant the garden log and the writer id if missing, hide the beds' folder
 //                                           from git status, sync once, and resolve the base: --base, else the base of the
@@ -21,20 +21,24 @@
 //                                           on stderr
 //   node garden.ts bed --class <kebab> --base <base>
 //                                           sync once, then, while this clone holds the claim of the class, make the
-//                                           bed .claude/worktrees/tometo-<class> on tometo/<class>
+//                                           bed .claude/worktrees/tometo-<class> on tometo/tend/<class>
 //                                           from origin's bed of the class when there is one, else from the base,
 //                                           or merge origin's bed and the base into the bed that exists; start is
 //                                           the base's commit; prints {bed, branch, start, created, run, tool,
-//                                           back, deps}: run and tool the forms that run a package script and a
-//                                           tool in the bed from the checkout (for this bed's package manager,
-//                                           with <script>, <tool> and <args> to fill in), back the call that
+//                                           back, deps, taken?, clear?, trusted?}: taken the range of origin's bed
+//                                           commits no human has reviewed yet, clear the command that forgets them,
+//                                           trusted instead when GitHub guarded the tip a sync fetched; run and
+//                                           tool the forms that run a package script and a tool in the bed from
+//                                           the checkout (for this bed's package manager, with <script>, <tool>
+//                                           and <args> to fill in), back the call that
 //                                           returns to the checkout after a tool form that starts with cd, deps
 //                                           being none, linked (to the checkout's node_modules), installed or
 //                                           install, and with install the command that installs the bed's
 //                                           dependencies
 // Exit 0 on success, 1 when bed finds user.name or user.email unset, cannot check the claim or this clone does not hold
 // it, or when sync --census has no census of <sha> to record and the garden's census is not of <sha> or a later commit
-// (nothing is synced or seeded then), 2 on a usage error, no garden, a git error or a census it cannot use.
+// (nothing is synced or seeded then), 2 on a usage error, no garden, a git error, a census it cannot use, or a bed
+// whose origin's bed no longer holds the taken commits no human has reviewed.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -45,7 +49,7 @@ import { git, gitSucceeds, optionalGit, refTip, runGit } from './store-git.ts';
 import { append, logRef, plantWriter, readLog, requireGarden, checkoutOf, startLog, withWriter } from './store-log.ts';
 import type { Located, Clone } from './store-log.ts';
 import { censusRef, holdsCensusCovering, readableCensus } from './store-census.ts';
-import { seedLinesIn, seedLinesLeft } from './census.ts';
+import { seedLinesIn, seedLinesLeft } from './census-seed.ts';
 import { makeBed } from './garden-bed.ts';
 import { bedFolder, bedsFolder } from './garden-names.ts';
 import type { BedSummary } from './garden-bed.ts';
@@ -152,7 +156,7 @@ function baseFacts(top: string, base: string | undefined): BaseFacts {
   return {
     originIsLocal: originUrl !== undefined && (originUrl.startsWith('file:') || existsSync(resolve(top, originUrl))),
     base,
-    // Stryker disable ConditionalExpression: with --base the census goes unread; reading it costs one git process, which only git-processes.test.ts counts, in a child process mutation testing cannot see
+    // Stryker disable ConditionalExpression: with --base the census goes unread; reading it costs one git process, which only store-git-processes.test.ts counts, in a child process mutation testing cannot see
     censusRev: base === undefined ? readableCensus(top, censusRef)?.rev : undefined,
     // Stryker restore ConditionalExpression
     originHead: originHeadTarget?.startsWith(originPrefix) ? originHeadTarget.slice(originPrefix.length) : undefined,
@@ -163,13 +167,14 @@ function baseFacts(top: string, base: string | undefined): BaseFacts {
 
 const shellSafeRef = /^[\w.+@][\w./+@-]*$/;
 
-interface Opened {
+interface Planted {
   readonly checkout: string;
   readonly created: boolean;
-  readonly base: string;
+  readonly base: string | undefined;
 }
 
-interface OpenSummary extends Opened {
+interface OpenSummary extends Planted {
+  readonly base: string;
   readonly seeded: boolean;
   readonly shared: ShareState;
   readonly reason: string | undefined;
@@ -196,8 +201,10 @@ function checkedBase(top: string, requested: string | undefined): string {
   return base;
 }
 
-function openGarden(repository: string, requested: string | undefined): Opened {
-  const base = checkedBase(repository, requested);
+// An explicit --base is checked before the garden is planted; without one, the base waits for the census the sync
+// fetches.
+function openGarden(repository: string, requested: string | undefined): Planted {
+  const base = requested === undefined ? undefined : checkedBase(repository, requested);
   const created = refTip(repository, logRef) === undefined;
 
   if (created) {
@@ -322,26 +329,7 @@ function main(argv: readonly string[], io: Io): number {
       return printSummary(io, openCommand(io, located, parsed.base, now));
     }
     case 'sync': {
-      requireGarden(located.path);
-
-      if (parsed.census !== undefined && !holdsCensusCovering(located, parsed.census)) {
-        io.err(`garden: no census of ${parsed.census} to record: run census.ts --rev ${parsed.census} first\n`);
-
-        return 1;
-      }
-
-      const left =
-        parsed.seeded && parsed.census !== undefined ? recordSeed(withWriter(located), parsed.census, now) : [];
-
-      if (left.length > 0) {
-        left.forEach((line) => {
-          io.err(`garden: seed line neither queued nor declined: ${escapeUnprintable(line)}\n`);
-        });
-
-        return 1;
-      }
-
-      return printSummary(io, syncCommand(io, located, parsed.census, now));
+      return syncCommand(io, located, parsed.census, parsed.seeded, now);
     }
     case 'bed': {
       return bedCommand(io, located, parsed.bedClass, parsed.base, now);
@@ -367,12 +355,34 @@ function openCommand(io: Io, located: Located, requested: string | undefined, no
   reportSync(io, shared);
   const seeded = replay(readLog(located).events, now).seeded;
   // Without --base, the base can come from the census this sync just fetched.
-  const base = requested === undefined ? checkedBase(located.path, undefined) : opened.base;
+  const base = opened.base ?? checkedBase(located.path, undefined);
 
   return { ...opened, base, seeded, shared: shared.state, reason: printableReason(shared) };
 }
 
-function syncCommand(io: Io, located: Located, census: string | undefined, now: Date): SyncSummary {
+function syncCommand(io: Io, located: Located, census: string | undefined, seeded: boolean, now: Date): number {
+  requireGarden(located.path);
+
+  if (census !== undefined && !holdsCensusCovering(located, census)) {
+    io.err(`garden: no census of ${census} to record: run census.ts --rev ${census} first\n`);
+
+    return 1;
+  }
+
+  const left = seeded && census !== undefined ? recordSeed(withWriter(located), census, now) : [];
+
+  if (left.length > 0) {
+    left.forEach((line) => {
+      io.err(`garden: seed line neither queued nor declined: ${escapeUnprintable(line)}\n`);
+    });
+
+    return 1;
+  }
+
+  return printSummary(io, syncAndReport(io, located, census, now));
+}
+
+function syncAndReport(io: Io, located: Located, census: string | undefined, now: Date): SyncSummary {
   const clone = withWriter(located);
   const shared = sync(clone, { attempts: syncTries.sharing, census }, now);
   reportSync(io, shared);

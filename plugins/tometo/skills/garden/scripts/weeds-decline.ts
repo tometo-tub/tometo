@@ -2,17 +2,19 @@
 // class and path, after `weeds lines` printed its class; a duplicate-function copy is declined one file at a time, on
 // words the repository wrote down.
 import { createHash } from 'node:crypto';
-import { offSeedList, seedLinesOf, seedPath } from './census.ts';
+import { offSeedList, seedLinesOf } from './census-seed.ts';
+import { holdsWhole, placeOf } from './log-fields.ts';
 import { noLazyFetch, optionalGit } from './store-git.ts';
 import type { Census } from './store-census.ts';
 
+/** A decline's values, under the names of the decline event it records; `note` is its --reason. */
 export interface Decline {
-  readonly weedClass: string;
+  readonly class: string;
   /** The one file declined; without it, every seed line of the class not yet queued or declined. */
   readonly where: string | undefined;
+  readonly note: string;
   /** The record `--in` names, which holds the words that keep a duplicate-function copy. */
   readonly record: string | undefined;
-  readonly reason: string;
   /** The token `weeds lines` printed for a census pattern's class. */
   readonly read: string | undefined;
 }
@@ -20,7 +22,7 @@ export interface Decline {
 const strayIn = '--in goes with --class duplicate-function --where <path> only';
 
 /** Why the decline's flags cannot go together, which needs no repository, or null. */
-export function declineUsageProblem({ weedClass, where, record, read }: Decline): string | null {
+export function declineUsageProblem({ class: weedClass, where, record, read }: Decline): string | null {
   if (weedClass !== 'duplicate-function') {
     return record === undefined ? null : strayIn;
   }
@@ -54,7 +56,7 @@ export function noSeedLine(weedClass: string): string {
 
 /** Why `census` keeps the decline from being recorded, or null. */
 export function declineRefusal(checkout: string, census: Census | undefined, decline: Decline): string | null {
-  const { weedClass, where, record, reason, read } = decline;
+  const { class: weedClass, where, record, note: reason, read } = decline;
 
   if (census === undefined) {
     return where === undefined ? noSeedLine(weedClass) : offSeedList([], weedClass, where);
@@ -73,7 +75,7 @@ export function declineRefusal(checkout: string, census: Census | undefined, dec
   }
 
   return weedClass === 'duplicate-function'
-    ? unquotedReason(checkout, census.sha, reason, record ?? seedPath(where))
+    ? unquotedReason(checkout, census.sha, reason, record ?? placeOf(where))
     : unreadRefusal(census, weedClass, read);
 }
 
@@ -104,23 +106,9 @@ function unquotedReason(checkout: string, sha: string, reason: string, path: str
   const text = optionalGit(checkout, ['show', `${sha}:${path}`], noLazyFetch);
   const quote = asProse(reason);
 
-  return text !== undefined && quote.split(' ').length >= 2 && holdsWholeWords(asProse(text), quote)
+  return text !== undefined && quote.split(' ').length >= 2 && holdsWhole(asProse(text), quote, wordCharacter)
     ? null
     : `--reason must quote the words that keep this copy, as ${path} holds them at the census's commit`;
 }
 
 const wordCharacter = /[\p{L}\p{N}_]/u;
-
-function holdsWholeWords(prose: string, quote: string): boolean {
-  // Stryker disable next-line MuirProteusJsNumericLiteral: a quote found again one character on is one character repeated, and a quote of two words holds a space, so +2 finds the same matches
-  for (let at = prose.indexOf(quote); at !== -1; at = prose.indexOf(quote, at + 1)) {
-    const before = prose.charAt(at - 1);
-    const after = prose.charAt(at + quote.length);
-
-    if (!wordCharacter.test(before) && !wordCharacter.test(after)) {
-      return true;
-    }
-  }
-
-  return false;
-}

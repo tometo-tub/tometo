@@ -3,7 +3,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { judgeFiles, parseGrading, parseTiming, type Grading, type Timing } from './eval-grade.ts';
 import { evalFolderOf, gradedRuns, readIteration, readJson } from './eval-layout.ts';
 import { summaryTable } from './eval-summary.ts';
@@ -43,7 +43,47 @@ function signed(value: number, digits: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`;
 }
 
-function runEntry({ evalId, config, runNumber, grading, timing }: GradedRun) {
+export interface RunEntry {
+  readonly eval_id: number;
+  readonly configuration: string;
+  readonly run_number: number;
+  readonly result: {
+    readonly pass_rate: number;
+    readonly passed: number;
+    readonly failed: number;
+    readonly total: number;
+    readonly time_seconds: number;
+    readonly tokens: number;
+    readonly tool_calls: number;
+    readonly errors: number;
+  };
+  readonly expectations: Grading['expectations'];
+  readonly notes: readonly string[];
+}
+
+interface Delta {
+  readonly pass_rate: string;
+  readonly time_seconds: string;
+  readonly tokens: string;
+}
+
+export interface Benchmark {
+  readonly metadata: {
+    readonly skill_name: string;
+    readonly skill_path: string;
+    readonly executor_model: string;
+    readonly analyzer_model: string;
+    readonly timestamp: string;
+    readonly evals_run: readonly number[];
+    readonly runs_per_configuration: number;
+  };
+  readonly runs: readonly RunEntry[];
+  // Each configuration's summary under its name, in the order `configs` names them, then the delta.
+  readonly run_summary: { readonly [config: string]: ConfigSummary | Delta; readonly delta: Delta };
+  readonly notes: readonly string[];
+}
+
+function runEntry({ evalId, config, runNumber, grading, timing }: GradedRun): RunEntry {
   const { summary, execution_metrics: metrics, user_notes_summary: notes } = grading;
 
   return {
@@ -65,7 +105,7 @@ function runEntry({ evalId, config, runNumber, grading, timing }: GradedRun) {
   };
 }
 
-function configSummary(entries: readonly ReturnType<typeof runEntry>[], config: string): ConfigSummary {
+function configSummary(entries: readonly RunEntry[], config: string): ConfigSummary {
   const own = entries.filter((entry) => entry.configuration === config).map((entry) => entry.result);
 
   return {
@@ -76,18 +116,16 @@ function configSummary(entries: readonly ReturnType<typeof runEntry>[], config: 
 }
 
 // The delta is the first configuration's means minus the second's, in the order `configs` names them.
-export function benchmark(runs: readonly GradedRun[], options: BenchmarkOptions) {
+export function benchmark(runs: readonly GradedRun[], options: BenchmarkOptions): Benchmark {
   const entries = runs.map(runEntry);
-  const perConfig = Object.fromEntries(
-    options.configs.map((config) => [config, configSummary(entries, config)] as const),
-  );
-  const [primary, baseline] = options.configs.map((config) => configSummary(entries, config));
-  const counts = new Map<string, number>();
-
-  for (const { evalName, config } of runs) {
+  const summaries = options.configs.map((config) => configSummary(entries, config));
+  const [primary, baseline] = summaries;
+  const perConfig = Object.fromEntries(options.configs.map((config, index) => [config, summaries[index]] as const));
+  const counts = runs.reduce((tally, { evalName, config }) => {
     const key = `${evalName}\0${config}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+
+    return tally.set(key, (tally.get(key) ?? 0) + 1);
+  }, new Map<string, number>());
 
   return {
     metadata: {
@@ -142,15 +180,22 @@ export function writeBenchmark(iteration: string, skillName: string, timestamp: 
 
   const folders = gradedRuns(iteration);
 
-  // Judge 2 reads every run of a model and case or none of them (the skill's step 3).
+  // Judges 1 and 2 each read every run of a model and case or none of them (the skill's step 3), so the pass rates of
+  // one case all count the same assertions; judge 3 reads only the splits.
   for (const evalName of new Set(folders.map((folder) => folder.evalName))) {
     const inEval = folders.filter((folder) => folder.evalName === evalName);
-    const unread = inEval.filter(({ runDir }) => !existsSync(join(runDir, judgeFiles[1])));
 
-    if (unread.length > 0 && unread.length < inEval.length) {
-      const names = unread.map(({ config, run }) => `${evalName}/${config}/run-${String(run)}`).join(', ');
+    for (const [index, file] of judgeFiles.slice(0, 2).entries()) {
+      const judge = String(index + 1);
+      const unread = inEval.filter(({ runDir }) => !existsSync(join(runDir, file)));
 
-      throw new Error(`judge 2 read some runs of ${evalName} but not ${names}; blind those for judge 2`);
+      if (unread.length > 0 && unread.length < inEval.length) {
+        const names = unread.map(({ config, run }) => `${evalName}/${config}/run-${String(run)}`).join(', ');
+
+        throw new Error(
+          `judge ${judge} read some runs of ${evalName} but not ${names}; blind those for judge ${judge}`,
+        );
+      }
     }
   }
 
@@ -166,7 +211,7 @@ export function writeBenchmark(iteration: string, skillName: string, timestamp: 
     configs: [first, second],
     skillName,
     skillPath: configs[first] ?? '',
-    executorModel: models.join(', '),
+    executorModel: models.filter((model) => folders.some(({ evalName }) => evalName.endsWith(`-${model}`))).join(', '),
     timestamp,
   });
 
@@ -185,7 +230,11 @@ function titled(config: string): string {
     .join(' ');
 }
 
-export function benchmarkMarkdown(result: ReturnType<typeof benchmark>): string {
+function isConfigSummary(value: ConfigSummary | Delta | undefined): value is ConfigSummary {
+  return typeof value?.pass_rate === 'object';
+}
+
+export function benchmarkMarkdown(result: Benchmark): string {
   const { metadata, run_summary: summary } = result;
   const [first = '', second = ''] = Object.keys(summary).filter((key) => key !== 'delta');
   const measure = (
@@ -193,7 +242,13 @@ export function benchmarkMarkdown(result: ReturnType<typeof benchmark>): string 
     metric: 'pass_rate' | 'time_seconds' | 'tokens',
     format: (value: number) => string,
   ): string => {
-    const { mean, stddev } = configSummary(result.runs, config)[metric];
+    const own = summary[config];
+
+    if (!isConfigSummary(own)) {
+      throw new Error(`run_summary holds no summary of configuration "${config}"`);
+    }
+
+    const { mean, stddev } = own[metric];
 
     return `${format(mean)} ± ${format(stddev)}`;
   };

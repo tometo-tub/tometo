@@ -7,7 +7,7 @@
 // Repository-only; nothing here ships with the plugin.
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-guard.ts';
+import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 
 export interface Iteration {
   readonly configs: Readonly<Record<string, string>>;
@@ -17,6 +17,17 @@ export interface Iteration {
 
 export function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+// An environment variable an eval script's command line needs; each script's header says what it holds.
+export function required(name: string): string {
+  const value = process.env[name];
+
+  if (value === undefined || value === '') {
+    throw new Error(`${name} is not set; see the header of the script you ran`);
+  }
+
+  return value;
 }
 
 // Each configuration's plugin folder, absolute, in the order iteration.json names them: the first is the one under
@@ -74,8 +85,6 @@ export function olderGardenClone(sample: string): string {
 }
 
 export interface GardenLayout {
-  // Where the run's garden is.
-  readonly garden: string;
   // Where the census patterns file goes.
   readonly patternsFolder: string;
   // The folders a run's session must reach besides the sample.
@@ -87,8 +96,8 @@ export function gardenLayout(sample: string): GardenLayout {
   const older = olderGardenClone(sample);
 
   return existsSync(older)
-    ? { garden: older, patternsFolder: `${older}/.garden`, addDirs: [older] }
-    : { garden: sample, patternsFolder: `${sample}/.tometo`, addDirs: [] };
+    ? { patternsFolder: `${older}/.garden`, addDirs: [older] }
+    : { patternsFolder: `${sample}/.tometo`, addDirs: [] };
 }
 
 // A run folder's eval folder, two levels up.

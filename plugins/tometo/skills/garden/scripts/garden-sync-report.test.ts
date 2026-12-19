@@ -12,7 +12,7 @@ import {
   runGarden,
   writeCensusText,
 } from './test-garden.ts';
-import { addWeed, cli, tendedBed } from './test-weeds.ts';
+import { claimAnyType, tendedBed } from './test-weeds.ts';
 
 test('sync --census says the census stays local when no branch fetched from origin holds its commit', (t) => {
   const dir = planted(t);
@@ -60,12 +60,6 @@ test('sync --census says the census stays pending when another sync in this repo
   );
 });
 
-function claimAnyType(dir: string): void {
-  addWeed(dir, 'src/a.ts:1');
-  const claimed = cli(dir, ['claim', '--class', 'any-type']);
-  assert.equal(claimed.status, 0, claimed.stderr);
-}
-
 test('open says which claim its sync gave back, and who holds the class', (t) => {
   const { first, second } = sharedPair(t);
   git(second, ['config', 'tometo.share', 'false']);
@@ -86,12 +80,12 @@ test("sync names a bed it left out because the bed does not descend from origin'
   const { dir } = tendedBed(t, { 'checks/any-type.mjs': 'export {};\n' });
   const remote = bareRemote(dir);
   // The base moved on after the bed was made, so the bed does not descend from it.
-  git(dir, ['push', '-q', remote, 'main:refs/tometo/beds/any-type']);
+  git(dir, ['push', '-q', remote, 'main:refs/heads/tometo/beds/any-type']);
 
   const synced = runGarden(dir, ['sync']);
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, "garden: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, "garden: any-type: tometo/tend/any-type does not descend from origin's bed\n"],
   );
 });

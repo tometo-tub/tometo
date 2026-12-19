@@ -1,7 +1,10 @@
-// The shared beds: which bed branches a sync pushes to origin as refs/tometo/beds/<class>, which stay local and why.
+// The shared beds: which bed branches a sync pushes to origin as the branch tometo/beds/<class>, which stay local and
+// why.
 import { ownCommits } from './store-bed-commits.ts';
-import { bedBranch, bedBranchRefs, fetchedNamespace, localNamespace, sharedNamespace } from './garden-names.ts';
+import type { BedGuard } from './garden-host.ts';
+import { bedBranch, bedBranchRefs, fetchedBedsNamespace, localNamespace, sharedBedRef } from './garden-names.ts';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
+import { classPattern } from './log-fields.ts';
 import {
   git,
   gitReason,
@@ -17,14 +20,93 @@ import {
 import { logRef, machinePathTest, readReplica } from './store-log.ts';
 import type { Clone } from './store-log.ts';
 
-const fetchedBeds = `${fetchedNamespace}beds/`;
-
 export function fetchedBedRef(weedClass: string): string {
-  return `${fetchedBeds}${weedClass}`;
+  return `${fetchedBedsNamespace}${weedClass}`;
 }
 
-function sharedBedRef(weedClass: string): string {
-  return `${sharedNamespace}beds/${weedClass}`;
+// The tip of origin's bed a sync fetched while origin's host guarded it, and the tip a sync last asked the host about,
+// so a sync asks once for each tip.
+const guardedBeds = `${localNamespace}guarded/beds/`;
+const checkedBeds = `${localNamespace}checked/beds/`;
+
+export function guardedBedRef(weedClass: string): string {
+  return `${guardedBeds}${weedClass}`;
+}
+
+function checkedBedRef(weedClass: string): string {
+  return `${checkedBeds}${weedClass}`;
+}
+
+export type BedGuardCheck = (originUrl: string, weedClass: string) => BedGuard;
+
+/**
+ * Asks origin's host about each fetched shared bed of a class whose tip it has not answered for yet, and drops the
+ * answers for beds origin no longer has. A branch under tometo/beds/ that names no class is never asked about. The
+ * answers only save asking again, so a write another sync wins is left to it.
+ */
+export function checkBedGuards(clone: Clone, tips: BedTips, originUrl: string, guard: BedGuardCheck): void {
+  const updates = [...tips].flatMap(([name, oid]) => {
+    const answered = [guardedBeds, checkedBeds].find((prefix) => name.startsWith(prefix));
+
+    if (answered !== undefined) {
+      return tips.has(fetchedBedRef(name.slice(answered.length))) ? [] : [`delete ${name}\n`];
+    }
+
+    const weedClass = name.slice(fetchedBedsNamespace.length);
+
+    if (!name.startsWith(fetchedBedsNamespace) || !classPattern.test(weedClass)) {
+      return [];
+    }
+
+    if (tips.get(checkedBedRef(weedClass)) === oid) {
+      return [];
+    }
+
+    const guarded = guardedBedRef(weedClass);
+
+    return [
+      `update ${checkedBedRef(weedClass)} ${oid}\n`,
+      guard(originUrl, weedClass) === 'guarded' ? `update ${guarded} ${oid}\n` : `delete ${guarded}\n`,
+    ];
+  });
+
+  if (updates.length > 0) {
+    gitSucceeds(clone.path, ['update-ref', '--stdin'], { input: updates.join('') });
+  }
+}
+
+// The taken commits of a bed: where another clone's commits it took, and no human has reviewed, start and end. Kept in
+// two local refs that a sync never pushes; a record counts only while both exist.
+export type TakenCommits = { readonly from: string; readonly to: string };
+
+function takenCommitRefs(weedClass: string): { readonly fromRef: string; readonly toRef: string } {
+  const prefix = `${localNamespace}unreviewed/beds/${weedClass}/`;
+
+  return { fromRef: `${prefix}from`, toRef: `${prefix}to` };
+}
+
+export function takenCommits(top: string, weedClass: string): TakenCommits | undefined {
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
+  const [from, to] = objectIds(top, [fromRef, toRef]);
+
+  return from !== undefined && to !== undefined ? { from, to } : undefined;
+}
+
+export function recordTakenCommits(top: string, weedClass: string, taken: TakenCommits): void {
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
+  git(top, ['update-ref', '--stdin'], { input: `update ${fromRef} ${taken.from}\nupdate ${toRef} ${taken.to}\n` });
+}
+
+export function dropTakenCommits(top: string, weedClass: string): void {
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
+  git(top, ['update-ref', '--stdin'], { input: `delete ${fromRef}\ndelete ${toRef}\n` });
+}
+
+/** The shell command a human runs to clear the taken commits, given the checkout's path quoted for the shell. */
+export function clearTakenCommand(quotedTop: string, weedClass: string): string {
+  const { fromRef, toRef } = takenCommitRefs(weedClass);
+
+  return `git -C ${quotedTop} update-ref -d ${fromRef} && git -C ${quotedTop} update-ref -d ${toRef}`;
 }
 
 const unpushedBeds = `${localNamespace}unpushed/beds/`;
@@ -127,12 +209,6 @@ function bedStaysLocal(clone: Clone, tip: string, shared: string | undefined): s
   return added.some(machinePathTest(clone)) ? 'stays local: it holds a path on this machine' : undefined;
 }
 
-function divergedFrom(clone: Clone, weedClass: string, shared: string): string {
-  return objectIds(clone.path, [`${shared}^{commit}`])[0] === undefined
-    ? `stays local: origin's ${sharedBedRef(weedClass)} is not a commit`
-    : `does not descend from origin's bed`;
-}
-
 interface Bed {
   readonly weedClass: string;
   readonly tip: string;
@@ -150,9 +226,15 @@ export interface MarkedBeds {
   readonly [marked]: BedPlan;
 }
 
-export function planBeds(clone: Clone, leaving: readonly { readonly path: string }[]): BedPlan {
-  // Stryker disable next-line ArrayDeclaration: equivalent, with no prefix git lists every ref, and only the refs under these three are read from the list
-  const tips = refsUnder(clone.path, [bedBranchRefs, fetchedBeds, unpushedBeds]);
+/** The tips of every bed ref a sync reads, by ref name: bed branches, origin's fetched beds, and this clone's marks on them. */
+export type BedTips = ReadonlyMap<string, string>;
+
+export function bedTips(clone: Clone): BedTips {
+  // Stryker disable next-line ArrayDeclaration: equivalent, with no prefix git lists every ref, and only the refs under these are read from the list
+  return refsUnder(clone.path, [bedBranchRefs, fetchedBedsNamespace, unpushedBeds, guardedBeds, checkedBeds]);
+}
+
+export function planBeds(clone: Clone, tips: BedTips, leaving: readonly { readonly path: string }[]): BedPlan {
   const candidates = [...tips].flatMap(([name, oid]) => {
     const weedClass = name.slice(bedBranchRefs.length);
 
@@ -188,7 +270,7 @@ export function planBeds(clone: Clone, leaving: readonly { readonly path: string
 
     const why = isKnownAncestor(clone.path, shared, bed.tip)
       ? bedStaysLocal(clone, bed.tip, shared)
-      : divergedFrom(clone, bed.weedClass, shared);
+      : `does not descend from origin's bed`;
 
     return [{ ...bed, why }];
   });

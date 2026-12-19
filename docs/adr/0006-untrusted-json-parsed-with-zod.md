@@ -37,3 +37,12 @@ Three parts look like they could be simpler, and each keeps a behaviour:
   (`patterns[0].regex`, `patterns[0].paths`), because a Zod reason cannot read the entry's id. A differential check
   of the old and new parsers over every one- and two-field corruption of a valid event, census and pattern set found
   no other difference. `garden.json` takes the same rule as before, a positive safe integer `format`.
+
+## Update, 2026-12-14: names and two more rules
+
+Since ADR 0008 the log and the census are `refs/tometo/log` and `refs/tometo/census` in the repository itself, and the
+repository's own patterns are the checkout's `.tometo/patterns.json`; the parsing above is unchanged. Two rules were
+added to the schemas: a census whose duplicate-function name or path holds a line break or control character is not a
+census, since both are printed and sent to git as lines; and an event whose `clock` is past the count of the log's
+entries is skipped, since a writer stamps one past the highest it read (store-log.ts checks this, as it needs the whole
+log).

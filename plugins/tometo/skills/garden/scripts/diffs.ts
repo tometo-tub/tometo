@@ -152,7 +152,9 @@ function main(argv: readonly string[], io: Io): number {
   }
 
   if (alone && !gitSucceeds(io.cwd, ['rev-parse', '--verify', '--quiet', `${given}^`], { readsOnly: true })) {
-    io.err(`diffs: ${given} has no parent, so it cannot be read alone\n`);
+    // Asked only once the parent check fails, so a commit read alone still costs one git call before its diff.
+    const named = gitSucceeds(io.cwd, ['rev-parse', '--verify', '--quiet', `${given}^{commit}`], { readsOnly: true });
+    io.err(named ? `diffs: ${given} has no parent, so it cannot be read alone\n` : `diffs: ${given} names no commit\n`);
 
     return 2;
   }
@@ -168,7 +170,7 @@ function main(argv: readonly string[], io: Io): number {
   const plan = planReading(commits, Number(values.chars));
   const planLines = commits.map(
     (commit) =>
-      `${plan.read.includes(commit) ? 'read' : 'skip'} ${commit.sha} ${String(commit.text.length)} ${commit.subject}`,
+      `${plan.read.includes(commit) ? 'read' : 'skip'} ${commit.sha} ${String(commit.text.length)} ${escapeUnprintable(commit.subject)}`,
   );
   const older = total - commits.length;
   const olderLines = older > 0 ? [`skip ${String(older)} commits past the newest ${String(newestCommits)}`] : [];
