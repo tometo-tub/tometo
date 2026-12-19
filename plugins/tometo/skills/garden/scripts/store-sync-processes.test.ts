@@ -85,7 +85,7 @@ test('every push a sync starts names only the garden log, the census or a bed, a
 
   assert.deepEqual(
     pushes.map((args) => args.slice(args.indexOf('--end-of-options') + 2).map((refspec) => refspec.split(':')[1])),
-    [[logRef], [logRef, censusRef], ['refs/tometo/beds/any-type']],
+    [[logRef], [logRef, censusRef], ['refs/heads/tometo/beds/any-type']],
   );
 });
 

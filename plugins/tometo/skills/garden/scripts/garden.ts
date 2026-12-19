@@ -1,7 +1,7 @@
 // The garden, kept in the repository itself: refs/tometo/log holds the queue and refs/tometo/census the census (see
-// store-log.ts and store-census.ts), both shared with origin under the same refs, as are the beds of tended closes
-// under refs/tometo/beds/<class>. A bed is a worktree of the repository at .claude/worktrees/tometo-<class> on
-// tometo/<class>. The checkout the summaries name is the repository's main checkout.
+// store-log.ts and store-census.ts), both shared with origin under the same refs; the beds of tended closes are shared
+// as the branches tometo/beds/<class>. A bed is a worktree of the repository at .claude/worktrees/tometo-<class> on
+// tometo/tend/<class>. The checkout the summaries name is the repository's main checkout.
 // Usage, from the repository or any of its worktrees:
 //   node garden.ts open [--base <branch>]     plant the garden log and the writer id if missing, hide the beds' folder
 //                                           from git status, sync once, and resolve the base: --base, else the base of the
@@ -21,12 +21,13 @@
 //                                           on stderr
 //   node garden.ts bed --class <kebab> --base <base>
 //                                           sync once, then, while this clone holds the claim of the class, make the
-//                                           bed .claude/worktrees/tometo-<class> on tometo/<class>
+//                                           bed .claude/worktrees/tometo-<class> on tometo/tend/<class>
 //                                           from origin's bed of the class when there is one, else from the base,
 //                                           or merge origin's bed and the base into the bed that exists; start is
 //                                           the base's commit; prints {bed, branch, start, created, run, tool,
-//                                           back, deps, taken?, clear?}: taken the range of origin's bed commits no
-//                                           human has reviewed yet, clear the command that forgets them; run and
+//                                           back, deps, taken?, clear?, trusted?}: taken the range of origin's bed
+//                                           commits no human has reviewed yet, clear the command that forgets them,
+//                                           trusted when GitHub restricts updates to origin's bed instead; run and
 //                                           tool the forms that run a package script and a tool in the bed from
 //                                           the checkout (for this bed's package manager, with <script>, <tool>
 //                                           and <args> to fill in), back the call that

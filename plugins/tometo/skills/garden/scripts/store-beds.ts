@@ -1,6 +1,7 @@
-// The shared beds: which bed branches a sync pushes to origin as refs/tometo/beds/<class>, which stay local and why.
+// The shared beds: which bed branches a sync pushes to origin as the branch tometo/beds/<class>, which stay local and
+// why.
 import { ownCommits } from './store-bed-commits.ts';
-import { bedBranch, bedBranchRefs, fetchedNamespace, localNamespace, sharedNamespace } from './garden-names.ts';
+import { bedBranch, bedBranchRefs, fetchedBedsNamespace, localNamespace, sharedBedRefs } from './garden-names.ts';
 import { bedCommit, eventPath, latestTendedClose } from './log.ts';
 import {
   git,
@@ -17,14 +18,14 @@ import {
 import { logRef, machinePathTest, readReplica } from './store-log.ts';
 import type { Clone } from './store-log.ts';
 
-const fetchedBeds = `${fetchedNamespace}beds/`;
+const fetchedBeds = fetchedBedsNamespace;
 
 export function fetchedBedRef(weedClass: string): string {
   return `${fetchedBeds}${weedClass}`;
 }
 
 function sharedBedRef(weedClass: string): string {
-  return `${sharedNamespace}beds/${weedClass}`;
+  return `${sharedBedRefs}${weedClass}`;
 }
 
 // The taken commits of a bed: where another clone's commits it took, and no human has reviewed, start and end. Kept in
@@ -161,12 +162,6 @@ function bedStaysLocal(clone: Clone, tip: string, shared: string | undefined): s
   return added.some(machinePathTest(clone)) ? 'stays local: it holds a path on this machine' : undefined;
 }
 
-function divergedFrom(clone: Clone, weedClass: string, shared: string): string {
-  return objectIds(clone.path, [`${shared}^{commit}`])[0] === undefined
-    ? `stays local: origin's ${sharedBedRef(weedClass)} is not a commit`
-    : `does not descend from origin's bed`;
-}
-
 interface Bed {
   readonly weedClass: string;
   readonly tip: string;
@@ -222,7 +217,7 @@ export function planBeds(clone: Clone, leaving: readonly { readonly path: string
 
     const why = isKnownAncestor(clone.path, shared, bed.tip)
       ? bedStaysLocal(clone, bed.tip, shared)
-      : divergedFrom(clone, bed.weedClass, shared);
+      : `does not descend from origin's bed`;
 
     return [{ ...bed, why }];
   });

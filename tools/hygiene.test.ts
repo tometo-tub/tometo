@@ -55,7 +55,8 @@ function textFiles(prefix = ''): { readonly path: string; readonly text: string 
 
 // RFC 2606 reserves example.com and its subdomains, so test fixtures may use them.
 function isAllowedEmail(email: string): boolean {
-  return email === publicEmail || /@(?:[\w-]+\.)*example\.com$/i.test(email);
+  // git@github.com is GitHub's SSH login, as in an origin URL, not anyone's address.
+  return email === publicEmail || email === 'git@github.com' || /@(?:[\w-]+\.)*example\.com$/i.test(email);
 }
 
 function emails(text: string): string[] {

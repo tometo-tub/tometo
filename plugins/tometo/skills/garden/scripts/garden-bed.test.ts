@@ -41,7 +41,7 @@ test('bed names what its sync left out, as open and sync do', (t) => {
   assert.deepEqual([result.status, /refs\/tometo\/census on origin is not a census/.test(result.stderr)], [0, true]);
 });
 
-test('bed makes a worktree on tometo/<class> from the base as the repository has it now', (t) => {
+test('bed makes a worktree on tometo/tend/<class> from the base as the repository has it now', (t) => {
   const dir = claimed(t);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   const main = git(dir, ['rev-parse', 'main']);
@@ -53,10 +53,10 @@ test('bed makes a worktree on tometo/<class> from the base as the repository has
   assert.ok(typeof reported === 'string');
   const expected = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   assert.equal(realpathSync.native(reported), realpathSync.native(expected));
-  assert.equal(result.summary.get('branch'), 'tometo/any-type');
+  assert.equal(result.summary.get('branch'), 'tometo/tend/any-type');
   assert.equal(result.summary.get('start'), main);
   assert.equal(result.summary.get('created'), true);
-  assert.equal(git(expected, ['branch', '--show-current']), 'tometo/any-type');
+  assert.equal(git(expected, ['branch', '--show-current']), 'tometo/tend/any-type');
   assert.equal(git(expected, ['rev-parse', 'HEAD']), main);
 });
 

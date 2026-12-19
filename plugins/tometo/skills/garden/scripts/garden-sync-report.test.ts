@@ -80,12 +80,12 @@ test("sync names a bed it left out because the bed does not descend from origin'
   const { dir } = tendedBed(t, { 'checks/any-type.mjs': 'export {};\n' });
   const remote = bareRemote(dir);
   // The base moved on after the bed was made, so the bed does not descend from it.
-  git(dir, ['push', '-q', remote, 'main:refs/tometo/beds/any-type']);
+  git(dir, ['push', '-q', remote, 'main:refs/heads/tometo/beds/any-type']);
 
   const synced = runGarden(dir, ['sync']);
 
   assert.deepEqual(
     [synced.status, synced.stderr],
-    [0, "garden: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, "garden: any-type: tometo/tend/any-type does not descend from origin's bed\n"],
   );
 });

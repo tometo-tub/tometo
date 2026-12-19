@@ -110,7 +110,8 @@ remote for good.
 
 ADR 0008 keeps the garden in the repository itself, with no clone beside it. Three things above change:
 
-- The shared refs are `refs/tometo/log`, `refs/tometo/census` and `refs/tometo/beds/<class>`; the refs that stay on
+- The shared refs are `refs/tometo/log`, `refs/tometo/census` and `refs/tometo/beds/<class>` (since ADR 0009, shared
+  beds are the branches `tometo/beds/<class>` instead); the refs that stay on
   one machine (pending censuses, what the last sync saw, refs not yet pushed) are under `refs/tometo-local/`. Nothing
   moves the old `refs/garden/*` refs: a garden started before this change starts again.
 - "Every site holds a full copy" now reads "every clone that gardens holds a full copy".

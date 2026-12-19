@@ -21,12 +21,12 @@ function sharedBed(
   git(first, ['switch', '-q', '-c', 'tended']);
   const share = (more: Readonly<Record<string, string>>): string => {
     const shared = commit(first, more);
-    git(first, ['push', '-q', '--force', remote, `${shared}:refs/tometo/beds/any-type`]);
+    git(first, ['push', '-q', '--force', remote, `${shared}:refs/heads/tometo/beds/any-type`]);
 
     return shared;
   };
   const unshare = (): void => {
-    git(first, ['push', '-q', remote, ':refs/tometo/beds/any-type']);
+    git(first, ['push', '-q', remote, ':refs/heads/tometo/beds/any-type']);
   };
   const rewrite = (more: Readonly<Record<string, string>>): string => {
     git(first, ['switch', '-q', '-c', 'rewritten', 'main']);
@@ -145,7 +145,7 @@ test("bed names none of this clone's own commits after it shares its bed back to
   const { dir } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const own = commit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { 'src/own.ts': 'export const own = 1;\n' });
-  git(dir, ['push', '-q', '--force', 'origin', `${own}:refs/tometo/beds/any-type`]);
+  git(dir, ['push', '-q', '--force', 'origin', `${own}:refs/heads/tometo/beds/any-type`]);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -156,7 +156,7 @@ test('bed of a new bed after the shared bed landed names nothing, whatever an ol
   const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   git(dir, ['worktree', 'remove', '--force', join(dir, '.claude', 'worktrees', 'tometo-any-type')]);
-  git(dir, ['branch', '-q', '-D', 'tometo/any-type']);
+  git(dir, ['branch', '-q', '-D', 'tometo/tend/any-type']);
   git(dir, ['merge', '-q', '--no-edit', tip]);
 
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
@@ -240,7 +240,7 @@ test('bed whose shared bed conflicts with the local bed exits 2, names the bed, 
   assert.equal(result.status, 2);
   assert.match(
     result.stderr,
-    /^garden: origin's tometo\/any-type does not merge into .*worktrees[\\/]tometo-any-type cleanly/,
+    /^garden: origin's tometo\/beds\/any-type does not merge into .*worktrees[\\/]tometo-any-type cleanly/,
   );
   assert.deepEqual(
     [git(bed, ['rev-parse', 'HEAD']), git(bed, ['status', '--porcelain', '--untracked-files=no'])],
@@ -258,7 +258,7 @@ test('bed whose shared bed conflicts with the base and no local branch exits 2 a
   assert.match(result.stderr, /^garden: main does not merge into .*worktrees[\\/]tometo-any-type cleanly/);
   assert.deepEqual(
     [
-      git(dir, ['rev-parse', 'tometo/any-type']),
+      git(dir, ['rev-parse', 'tometo/tend/any-type']),
       git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['status', '--porcelain']),
     ],
     [tip, ''],

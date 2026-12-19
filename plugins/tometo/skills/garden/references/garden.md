@@ -4,8 +4,8 @@ Read when opening or syncing the garden, or when making or cleaning up a bed for
 
 The garden lives in the repository it gardens: refs under `refs/tometo/` and `refs/tometo-local/`, the `tometo.writer`
 setting, a `/.claude/worktrees/` line in `info/exclude`, and, for a tend pass, a worktree
-`.claude/worktrees/tometo-<class>` on branch `tometo/<class>`. The scripts never touch the checkout's own branches,
-`HEAD`, index or files. Other agents may be working in the checkout around the clock; the
+`.claude/worktrees/tometo-<class>` on branch `tometo/tend/<class>`. The scripts never touch the checkout's own
+branches, `HEAD`, index or files. Other agents may be working in the checkout around the clock; the
 garden's refs are out of their way, and the `tometo` prefix names everything the garden adds that they can see.
 
 ```text
@@ -14,23 +14,24 @@ garden's refs are out of their way, and the `tometo` prefix names everything the
                                            and one file per event
   refs/tometo/census                       (git ref) the garden's census (scripts/census.ts): one commit holding
                                            census.json, and patterns.json when the census used extra patterns
-  refs/tometo/beds/<class>                 (git ref, on `origin`) a tended close's bed, shared for review
+  refs/heads/tometo/beds/<class>           (branch, on `origin`) a tended close's bed, shared for review
   refs/tometo-local/pending/<sha>          (git ref) a census taken at <sha> and not yet recorded
   refs/tometo-local/shared/                (git refs) what the last sync fetched of origin's refs/tometo/: log, census
-                                           and beds/<class>, the beds other clones closed
+  refs/tometo-local/shared-beds/<class>    (git ref) what the last sync fetched of origin's tometo/beds/<class>, the
+                                           beds other clones closed
   refs/tometo-local/unpushed/beds/<class>  (git ref) a bed a sync set out to push and did not see land, which the next
                                            sync pushes again
-  refs/heads/tometo/<class>                a tend pass's bed branch
-  .claude/worktrees/tometo-<class>/        a tend pass's bed: a worktree on tometo/<class>
+  refs/heads/tometo/tend/<class>           a tend pass's bed branch
+  .claude/worktrees/tometo-<class>/        a tend pass's bed: a worktree on tometo/tend/<class>
   .tometo/patterns.json                    optional: this repository's own census patterns; each census the garden
                                            records holds a copy, pushed to `origin` as it is
 ```
 
 The `refs/tometo/` refs are shared with `origin`; the `refs/tometo-local/` refs stay on this machine. The census is
-its own commit with no parent. Bed branches (`tometo/<class>`) start from the base branch and carry one proposed change
-each. A tended close shares its bed on `origin` as `refs/tometo/beds/<class>`. A human lands a bed by merging
-`tometo/<class>`, or, in another clone, `git fetch origin refs/tometo/beds/<class>` and its `FETCH_HEAD`, the way the
-repository lands work.
+its own commit with no parent. Bed branches (`tometo/tend/<class>`) start from the base branch and carry one proposed
+change each. A tended close shares its bed on `origin` as the branch `tometo/beds/<class>`, so the host's branch rules
+apply to it. A human lands a bed by merging `tometo/tend/<class>`, or, in another clone, `origin/tometo/beds/<class>`,
+the way the repository lands work.
 
 A sync shares two refs, the garden log and the census: `garden.ts open` and `garden.ts sync` fetch `origin`'s
 `refs/tometo/log` and `refs/tometo/census` into `refs/tometo-local/shared/`, merge the log with this clone's own log,
@@ -51,13 +52,13 @@ log back on its next sync.
 
 After the log lands, a sync pushes beds in a push of their own, one ref per bed, so a bed `origin` refuses holds back
 neither the log nor another bed. For each class, the latest tended close in the merged log names the bed: the sync
-pushes `tometo/<class>` as `refs/tometo/beds/<class>` when that branch's commit is the close's, and either `origin`'s
+pushes `tometo/tend/<class>` as `refs/heads/tometo/beds/<class>` when that branch's commit is the close's, and either `origin`'s
 bed is an ancestor of it or `origin` has no bed of the class and either the close is shared by this very sync or an
 earlier sync set out to push that commit and did not see it land. The sync picks the beds before it pushes the log and
 marks each one it will push until it sees that bed land, in its own push's result or in a later sync's fetch of
 `origin`'s beds, so a sync that ends after its log lands (a push that timed out, a process stopped) leaves the bed to
-the next sync. A bed that does not descend from `origin`'s is named on stderr and kept here; so is a bed whose ref on
-`origin` is not a commit, and the log still syncs. So is a bed `origin` refuses or whose push fails, with git's reason
+the next sync. A bed that does not descend from `origin`'s is named on stderr and kept here, and the log still
+syncs. So is a bed `origin` refuses or whose push fails, with git's reason
 (`timed out` for a push that took longer than a minute), and the next sync pushes it again. The only commits a bed may
 bring `origin` are its own, made in the bed: a bed that would bring any commit something outside the garden holds (a
 base on an unpushed branch, a tag, a reflog entry, a stash, another worktree's `HEAD` or another remote's branch) stays
@@ -217,7 +218,8 @@ is `offline`, `read-only` or `behind`
 (`garden: bed: cannot check the claim of <class>: <state> (<reason>)`), when this clone holds no claim of the class or its
 claim expired (`garden: bed: this clone holds no claim of <class>; run weeds claim --class <class>`), and when another
 writer holds it (`garden: bed: <class> is claimed by <holder> until <time>`). It adds the worktree `<bed>` on branch
-`tometo/<class>`: at `origin`'s bed of the class when another clone shared one (`refs/tometo-local/shared/beds/<class>`),
+`tometo/tend/<class>`: at `origin`'s bed of the class when another clone shared one
+(`refs/tometo-local/shared-beds/<class>`),
 with the base merged into it, else at the base's commit. Run again on a bed that exists, it keeps the bed's work, merges
 `origin`'s bed of the class in first when there is one, then the base, so weeds that landed on the base since the bed
 was made are in the bed too; when the bed's folder is gone but its branch is not, it adds the folder again from the
@@ -227,7 +229,9 @@ and `taken` and `clear` while the bed holds taken commits: `taken` is their rang
 from this clone's own to the last of origin's tips the bed took, and `clear` the command a human runs once they have
 reviewed it. `bed` records both ends under `refs/tometo-local/unreviewed/beds/<class>/` before it merges, so a failed
 run, a stopped pass, origin's bed deleted, or this clone's own bed shared back loses none of them, and names the range
-on every run until `clear` runs; a new bed drops an old record. It exits 2, merging nothing, when origin's bed no
+on every run until `clear` runs; a new bed drops an old record. When no range is recorded yet and GitHub's public API
+lists an active `update` rule for origin's `tometo/beds/<class>` (asked with no token; any other host, answer or
+failure counts as no rule), `bed` records nothing and prints `trusted: true` in place of `taken` and `clear`. It exits 2, merging nothing, when origin's bed no
 longer holds commits it took that no human reviewed (rewritten, or a squash-landed bed shared anew). One range cannot
 leave out this clone's commits that another clone tended on top of: when two clones take turns on a class with no
 `clear` between, the range shows this clone's commits too, and the gate may stop for them. The range also shows base
@@ -243,7 +247,7 @@ conflict until it is merged by hand in the bed); when git refuses the merge befo
 a file the bed holds uncommitted or untracked work in (the message names the bed and gives git's reason; the work is
 kept); on a base that is not a plain branch name or commit (one that starts with `-`, or holds characters such as `~`,
 `^` or `:`); on a base that names no commit in the repository; when `garden.ts open` has not planted the garden; when
-something other than the worktree of `tometo/<class>` is at `<bed>`, such as a file or a folder left from an earlier
+something other than the worktree of `tometo/tend/<class>` is at `<bed>`, such as a file or a folder left from an earlier
 bed (the message names it; move it aside and run `bed` again); and when it must read a bed `package.json` that is not
 valid JSON (the message names the file).
 
@@ -278,9 +282,9 @@ install through a link: it rewrites the repository's own `node_modules`. Tools t
 A bed stays until its branch is merged into the base or a human drops it. Stop any process a check left running in the
 bed, such as Nx's daemon: on Windows git cannot move or remove a folder a process holds open. Remove the bed with:
 remove a linked `node_modules` first with the command above (never a recursive delete, which empties the checkout's), then
-`git worktree remove "<bed>"`, then `git branch -D tometo/<class>` only once the change has landed:
-`git merge-base --is-ancestor tometo/<class> <base>` exits 0, or the base holds a commit that carries the same change.
-Once it has landed, delete its shared copy on `origin` too: `git push origin --delete refs/tometo/beds/<class>`; no sync
+`git worktree remove "<bed>"`, then `git branch -D tometo/tend/<class>` only once the change has landed:
+`git merge-base --is-ancestor tometo/tend/<class> <base>` exits 0, or the base holds a commit that carries the same
+change. Once it has landed, delete its shared copy on `origin` too: `git push origin --delete tometo/beds/<class>`; no sync
 pushes it back. Deleting the garden's refs loses the queue events this clone never shared (a `local` garden shares none
 of them); the next `garden.ts open` brings back the rest from `origin`.
 

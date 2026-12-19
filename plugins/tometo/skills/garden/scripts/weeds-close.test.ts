@@ -118,7 +118,7 @@ test('close-class --tended by the holder shares the close and the release, then 
   const closed = tendedClose(dir, tip);
 
   assert.deepEqual(
-    [closed.stdout, ownerOn(remote), git(remote, ['rev-parse', 'refs/tometo/beds/any-type'])],
+    [closed.stdout, ownerOn(remote), git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type'])],
     ['closed 1; synced\n', undefined, tip],
   );
 });
@@ -207,7 +207,7 @@ test('a tended close made with sharing off exits 0, and the next open pushes the
       closed.status,
       closed.stdout,
       opened.summary.get('shared'),
-      git(remote, ['rev-parse', 'refs/tometo/beds/any-type']),
+      git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type']),
     ],
     [0, 'closed 1; local\n', 'synced', tip],
   );
@@ -241,7 +241,7 @@ test('close-class --tended whose bed does not descend from the shared bed names 
 
   assert.deepEqual(
     [closed.status, closed.stdout, closed.stderr],
-    [0, 'closed 1; synced\n', "weeds close-class: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, 'closed 1; synced\n', "weeds close-class: any-type: tometo/tend/any-type does not descend from origin's bed\n"],
   );
 });
 
@@ -262,7 +262,7 @@ test('claim names on stderr a bed its first sync could not share', (t) => {
 
   assert.deepEqual(
     [claimed.status, claimed.stderr],
-    [0, "weeds claim: any-type: tometo/any-type does not descend from origin's bed\n"],
+    [0, "weeds claim: any-type: tometo/tend/any-type does not descend from origin's bed\n"],
   );
 });
 

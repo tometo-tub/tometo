@@ -16,11 +16,10 @@ Tend one class of weeds from the garden queue. Arguments: $ARGUMENTS
 
 Every weed pulled becomes a rule, so it cannot grow back. A tend pass writes the rule first, proves it rejects the
 weed, then clears the bed. It works in a bed: a worktree of the repository at `.claude/worktrees/tometo-<class>` on
-branch `tometo/<class>`. It never writes to the repository's checkout outside the bed (tool caches in a linked
+branch `tometo/tend/<class>`. It never writes to the repository's checkout outside the bed (tool caches in a linked
 `node_modules` aside), never pushes with git itself and
-never merges; a human lands the bed. The scripts push to the repository's `origin`, under `refs/tometo/` only: the
-queue's `refs/tometo/log` with the claim, the release and the close, and the closed bed's
-`refs/tometo/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
+never merges; a human lands the bed. The scripts push to the repository's `origin` only the queue's `refs/tometo/log`
+with the claim, the release and the close, its census, and the closed bed as the branch `tometo/beds/<class>`. Each step ends on a done condition; when one is not met, report the command and its
 output and stop. After the conversation is compacted, Read `${CLAUDE_SKILL_DIR}/SKILL.md` again before the next
 step: compaction keeps only the start of this file, and the later steps live past it. The copy you Read shows
 `${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` as written: put in their place the folder of the file you just Read
@@ -192,7 +191,9 @@ those paths and stop without reading them, so a human reviews them before they r
 session: any file the range changes can run in the install or the checks of step 4, or load as instructions. The
 report gives the `clear` command from the JSON, for the human to run once they have reviewed the range, and says to
 start any other work in a new session; you never run `clear` yourself. `bed` exits 2 when origin's bed no longer holds commits it took that no human reviewed: report
-that as any refusal. Only this step and your permission rules hold that gate.
+that as any refusal. Only this step and your permission rules hold that gate. When its JSON has `trusted` instead of
+`taken`, origin's host enforces a rule on who may update the shared bed, so the commits taken from it need no such
+stop; say in the report that the bed took them as trusted.
 When its `deps` is `install`, run the command its `install` field names before anything else in the bed: the bed has
 no dependencies until you do. When it is `linked` and a later step changes the bed's dependencies (a new lint
 plugin, say), remove the link and install first, as `${CLAUDE_PLUGIN_ROOT}/skills/garden/references/garden.md` says
@@ -374,7 +375,7 @@ the bed stays for the next pass. Done when `close-class` prints `closed <n>; <st
 - The lint, type-check and test commands run in the bed, with their summary lines from step 4's starting results
   and from after the change.
 - A layer 3 proposal, if one would help, described but not built.
-- How to land it: in this clone, review and merge the branch `tometo/<class>`; in another clone,
-  `git fetch origin refs/tometo/beds/<class>` when the bed was shared (the close ended `synced` and no line on stderr
-  named the bed), then review and merge the fetched commit. Say which applies. Land it the way the repository lands
-  work, and delete `refs/tometo/beds/<class>` on `origin` once it has landed.
+- How to land it: in this clone, review and merge the branch `tometo/tend/<class>`; in another clone, the branch
+  `tometo/beds/<class>` on `origin` when the bed was shared (the close ended `synced` and no line on stderr named the
+  bed). Say which applies. Land it the way the repository lands work, and delete `tometo/beds/<class>` on `origin`
+  once it has landed.

@@ -13,12 +13,12 @@ interface Bed {
   readonly tip: string;
 }
 
-// A repository whose bed of class x, a worktree on tometo/x, holds one commit of its own on top of main.
+// A repository whose bed of class x, a worktree on tometo/tend/x, holds one commit of its own on top of main.
 function bedRepo(t: TestContext): Bed {
   const dir = repo(t);
   commit(dir, { 'a.txt': 'a\n' });
   const bed = join(dir, '.claude', 'worktrees', 'tometo-x');
-  git(dir, ['worktree', 'add', '-q', '-b', 'tometo/x', bed, 'main']);
+  git(dir, ['worktree', 'add', '-q', '-b', 'tometo/tend/x', bed, 'main']);
   const tip = commit(bed, { 'b.txt': 'b\n' });
 
   return { dir, bed, tip };
@@ -45,7 +45,7 @@ test("a branch, tag, remote ref or stash holding a commit takes it from the bed;
     'refs/stash',
     'refs/tometo/beds/x',
     'refs/tometo-local/unpushed/beds/x',
-    'refs/heads/tometo/y',
+    'refs/heads/tometo/tend/y',
   ];
 
   assert.deepEqual(
@@ -119,7 +119,7 @@ test("a bed's own commits are told from one reflog or holder name a line, never 
 test('a repository with no linked worktree tells the bed its own commits from its reflogs and refs alone', (t) => {
   const dir = repo(t);
   commit(dir, { 'a.txt': 'a\n' });
-  git(dir, ['checkout', '-q', '-b', 'tometo/x']);
+  git(dir, ['checkout', '-q', '-b', 'tometo/tend/x']);
   const tip = commit(dir, { 'b.txt': 'b\n' });
   git(dir, ['checkout', '-q', 'main']);
   git(dir, ['reflog', 'expire', '--expire=all', '--all']);

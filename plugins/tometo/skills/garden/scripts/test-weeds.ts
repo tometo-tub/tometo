@@ -122,7 +122,7 @@ export function readToken(dir: string, weedClass: string, census: readonly strin
   return token;
 }
 
-// A bed made by hand: a worktree of the repository on tometo/<class> at its main.
+// A bed made by hand: a worktree of the repository on tometo/tend/<class> at its main.
 export function bedFromMain(garden: string, weedClass: string): string {
   const bed = join(garden, bedFolder(weedClass));
   git(garden, ['worktree', 'add', '-q', '-b', bedBranch(weedClass), bed, 'main']);

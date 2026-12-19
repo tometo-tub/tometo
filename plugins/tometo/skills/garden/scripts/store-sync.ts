@@ -1,7 +1,13 @@
 // Sharing with origin: fetch origin's garden refs, merge its log into the local one, give back claims a sync lost, settle
 // the census, and push the log, the census and the beds.
 import type { SpawnSyncReturns } from 'node:child_process';
-import { fetchedNamespace, sharedNamespace } from './garden-names.ts';
+import {
+  fetchedBedsNamespace,
+  fetchedNamespace,
+  localNamespace,
+  sharedBedRefs,
+  sharedNamespace,
+} from './garden-names.ts';
 import { eventPathPattern, parseEvent, planGiveBack, releasesOfLostClaims } from './log.ts';
 import { escapeUnprintable } from './log-fields.ts';
 import type { LostClaim } from './log.ts';
@@ -268,7 +274,7 @@ function declined(porcelain: string): boolean {
 }
 
 // A fetch lost to another sync of this repository, which held or moved the shared ref first.
-const lostSharedRefLock = `cannot lock ref '${fetchedNamespace}`;
+const lostSharedRefLock = `cannot lock ref '${localNamespace}shared`;
 
 interface Failure {
   readonly state: 'behind' | 'offline' | 'read-only';
@@ -472,6 +478,7 @@ function syncOnce(clone: Clone, attempt: Attempt): Tried {
       '--end-of-options',
       fetchUrl,
       `+${sharedNamespace}*:${fetchedNamespace}*`,
+      `+${sharedBedRefs}*:${fetchedBedsNamespace}*`,
     ],
     timeoutMs,
   );
