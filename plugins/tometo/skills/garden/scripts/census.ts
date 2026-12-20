@@ -27,7 +27,7 @@ import type { Io } from './cli.ts';
 import { definedName, definitionPrefilter } from './census-duplicates.ts';
 import { seedList, splitHit } from './census-seed.ts';
 import { byCodeUnit, classPattern, escapeUnprintable, firstReason, unprintablePattern } from './log-fields.ts';
-import { gitAsync, gitEnv, inRun, runGitAsync } from './store-git.ts';
+import { gitAsync, gitEnv, inRun, noLazyFetch, runGit, runGitAsync } from './store-git.ts';
 import { openClone } from './store-log.ts';
 import type { Clone } from './store-log.ts';
 import { censusRef, readCensusAt, writePendingCensus } from './store-census.ts';
@@ -247,36 +247,40 @@ function revisionAt(cwd: string, env: Env, sha: string): Revision {
     commitsSince: async (earlier) =>
       Number(await gitAsync(cwd, ['rev-list', '--no-merges', '--count', `${earlier.sha}..${sha}`], env)),
     grep: async (regex, specs, what) => {
-      const grep = await runGitAsync(
-        cwd,
-        [
-          '-c',
-          'core.quotePath=false',
-          'grep',
-          '--no-color',
-          '--full-name',
-          '-z',
-          '-n',
-          '-I',
-          '-E',
-          '-e',
-          regex,
-          sha,
-          '--',
-          ...specs,
-        ],
-        env,
-      );
+      const grep = await runGitAsync(cwd, grepArgs(regex, sha, specs), env);
 
-      // git grep exits 1 when nothing matches, and also when it could not read a file, which it reports only on stderr.
-      // Stryker disable next-line MuirProteusJsNumericLiteral: git exits 0, 1 or 128 and above, so > 1 and > 2 split them alike
-      if (grep.code > 1 || /^error: /m.test(grep.stderr)) {
+      if (grepFailed(grep.code, grep.stderr)) {
         throw new Error(`git grep for ${what}: ${grep.stderr.trim()}`);
       }
 
       return grepHits(grep.stdout, sha);
     },
   };
+}
+
+// git grep exits 1 when nothing matches, and also when it could not read a file, which it reports only on stderr.
+function grepFailed(code: number, stderr: string): boolean {
+  // Stryker disable next-line MuirProteusJsNumericLiteral: git exits 0, 1 or 128 and above, so > 1 and > 2 split them alike
+  return code > 1 || /^error: /m.test(stderr);
+}
+
+function grepArgs(regex: string, sha: string, specs: readonly string[]): readonly string[] {
+  return [
+    '-c',
+    'core.quotePath=false',
+    'grep',
+    '--no-color',
+    '--full-name',
+    '-z',
+    '-n',
+    '-I',
+    '-E',
+    '-e',
+    regex,
+    sha,
+    '--',
+    ...specs,
+  ];
 }
 
 /** The revision, or null when the checkout lacks its commit. */
@@ -325,10 +329,51 @@ interface Definition {
   readonly path: string;
 }
 
-async function definitionsAt(revision: Revision, exclude: readonly string[]): Promise<readonly Definition[]> {
-  const specs = pathspecs(sourceGlobs, [...exclude, '**/*.spec.*', '**/*.test.*', '**/*.d.ts', dotDirectories]);
+/** A file at `tip` that defines a name another file there defines too, where it did not define that name at `fork`. */
+export interface PlantedDuplicate {
+  readonly name: string;
+  readonly path: string;
+  readonly other: string;
+}
 
-  return definitionsIn(await revision.grep(definitionPrefilter, specs, 'definitions'));
+/**
+ * The first duplicate the commits from `fork` to `tip` planted, as the census of the checkout at `clone` counts
+ * definitions, leaving out what it excludes.
+ */
+export function plantedDuplicate(clone: Clone, fork: string, tip: string): PlantedDuplicate | undefined {
+  const read = readCensusAt(clone.path, censusRef);
+  const { set } = patternSetOf(extraPatterns(clone.path, read.kind === 'census' ? read : null));
+  const before = new Set(
+    definitionsAtCommit(clone.path, fork, set.exclude).map(({ name, path }) => `${name}\u0000${path}`),
+  );
+
+  return Object.entries(duplicatesIn(definitionsAtCommit(clone.path, tip, set.exclude)))
+    .flatMap(([name, paths]) =>
+      paths.flatMap((path) => {
+        const [other] = paths.filter((candidate) => candidate !== path);
+
+        return before.has(`${name}\u0000${path}`) || other === undefined ? [] : [{ name, path, other }];
+      }),
+    )
+    .at(0);
+}
+
+function definitionsAtCommit(cwd: string, sha: string, exclude: readonly string[]): readonly Definition[] {
+  const grep = runGit(cwd, grepArgs(definitionPrefilter, sha, definitionSpecs(exclude)), noLazyFetch);
+
+  if (grepFailed(grep.status ?? 2, grep.stderr)) {
+    throw new Error(`git grep for definitions: ${grep.stderr.trim()}`);
+  }
+
+  return definitionsIn(grepHits(grep.stdout, sha));
+}
+
+function definitionSpecs(exclude: readonly string[]): readonly string[] {
+  return pathspecs(sourceGlobs, [...exclude, '**/*.spec.*', '**/*.test.*', '**/*.d.ts', dotDirectories]);
+}
+
+async function definitionsAt(revision: Revision, exclude: readonly string[]): Promise<readonly Definition[]> {
+  return definitionsIn(await revision.grep(definitionPrefilter, definitionSpecs(exclude), 'definitions'));
 }
 
 /** The module-scope definitions among the hits of the definition prefilter, each with the path git gave its hit. */
@@ -344,7 +389,12 @@ async function findDuplicates(
   revision: Revision,
   exclude: readonly string[],
 ): Promise<Readonly<Record<string, readonly string[]>>> {
-  const byName = Map.groupBy(await definitionsAt(revision, exclude), (item) => item.name);
+  return duplicatesIn(await definitionsAt(revision, exclude));
+}
+
+/** Each name two or more files define, with those files in code-unit order, the names in the same order. */
+function duplicatesIn(definitions: readonly Definition[]): Readonly<Record<string, readonly string[]>> {
+  const byName = Map.groupBy(definitions, (item) => item.name);
 
   return Object.fromEntries(
     [...byName.entries()]
@@ -456,6 +506,17 @@ function readRepository(cwd: string): {
   return { repository: clone, recorded, extraFile: extraPatterns(clone.path, recorded) };
 }
 
+function patternSetOf(extraFile: PatternsFile | undefined): {
+  readonly extra: PatternSet | null;
+  readonly set: PatternSet;
+} {
+  const extra = extraFile === undefined ? null : parsePatternSet(parseNamed(extraFile), extraFile.source);
+  // Stryker disable next-line StringLiteral: the bundled patterns.json is valid, so its name appears in no message
+  const set = mergePatternSets(parsePatternSet(bundledPatterns, 'patterns.json'), extra);
+
+  return { extra, set };
+}
+
 function repositoryPatternLine({ id, regex, paths }: Pattern): string {
   return `repository pattern ${id}: ${regex}${paths.length === 0 ? '' : ` in ${paths.join(', ')}`}`;
 }
@@ -482,9 +543,7 @@ async function censusCommand(argv: readonly string[], io: Io): Promise<number> {
     env: gitEnv(io.cwd),
   }));
   const before = recorded?.census ?? null;
-  const extra = extraFile === undefined ? null : parsePatternSet(parseNamed(extraFile), extraFile.source);
-  // Stryker disable next-line StringLiteral: the bundled patterns.json is valid, so its name appears in no message
-  const set = mergePatternSets(parsePatternSet(bundledPatterns, 'patterns.json'), extra);
+  const { extra, set } = patternSetOf(extraFile);
   const fromExtra = new Set(extra?.patterns.map(({ id }) => id));
   const nameInErrors = (id: string): string =>
     extraFile !== undefined && fromExtra.has(id) ? `${id} from ${extraFile.source}` : id;

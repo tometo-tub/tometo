@@ -519,6 +519,124 @@ test('a tended close-class holds a duplicate-function weed whose file a check na
   assert.deepEqual(result, [0, '', 'closed 1; local\n']);
 });
 
+const isRecord = 'export function isRecord(): void {}\n';
+const isRecordInCore = { 'src/core.ts': isRecord };
+
+test('a tended close-class refuses a held duplicate-function weed whose file the bed renamed onto a name another file defines', (t) => {
+  const { by, result } = baselinedClose(t, {
+    base: { ...laterTwice, ...isRecordInCore },
+    bed: { 'src/a.ts': isRecord },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: the bed plants a new duplicate at ${by}: src/a.ts defines isRecord, which src/core.ts defines too\n`,
+    '',
+  ]);
+});
+
+test('a tended close-class refuses a --baselined duplicate-function weed whose file the bed gave a name another file defines', (t) => {
+  const { by, result } = baselinedClose(t, {
+    base: { ...laterTwice, ...isRecordInCore },
+    bed: {
+      'src/a.ts': 'export function afterDelay(): void {}\n',
+      'src/b.ts': `export function later(): void {}\n${isRecord}`,
+    },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: the bed plants a new duplicate at ${by}: src/b.ts defines isRecord, which src/core.ts defines too\n`,
+    '',
+  ]);
+});
+
+test('a tended close-class refuses a rename onto a name the census lists as a duplicate of other files', (t) => {
+  const { by, result } = baselinedClose(t, {
+    duplicates: { later: ['src/a.ts', 'src/b.ts'], isRecord: ['src/core.ts', 'src/util.ts'] },
+    base: { ...laterTwice, ...isRecordInCore, 'src/util.ts': isRecord },
+    bed: { 'src/a.ts': isRecord },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: the bed plants a new duplicate at ${by}: src/a.ts defines isRecord, which src/core.ts defines too\n`,
+    '',
+  ]);
+});
+
+test('a tended close-class refuses a file the bed added that defines a name another file defines', (t) => {
+  const { by, result } = baselinedClose(t, {
+    base: { ...laterTwice, ...isRecordInCore },
+    bed: { 'src/a.ts': 'export function afterDelay(): void {}\n', 'src/shared/is-record.ts': isRecord },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [
+    1,
+    `weeds close-class: the bed plants a new duplicate at ${by}: src/shared/is-record.ts defines isRecord, which src/core.ts defines too\n`,
+    '',
+  ]);
+});
+
+test('a tended close-class with no census keeps a baselined copy the bed left in place open', (t) => {
+  const dir = planted(t);
+  commit(dir, laterTwice);
+  cli(dir, ['add', '--class', 'duplicate-function', '--where', 'src/a.ts:1', '--source', 'census:duplicate']);
+  cli(dir, ['add', '--class', 'duplicate-function', '--where', 'src/b.ts:1', '--source', 'census:duplicate']);
+  const by = tendedBy(dir, 'duplicate-function', {
+    'checks/baseline.json': '["src/b.ts"]\n',
+    'src/a.ts': 'export function afterDelay(): void {}\n',
+  });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'duplicate-function',
+    '--tended',
+    by,
+    '--check',
+    'checks/baseline.json',
+    '--baselined',
+    weedId('duplicate-function', 'src/b.ts:1', 'census:duplicate'),
+  ]);
+
+  assert.deepEqual([result.status, result.stderr, result.stdout], [0, '', 'closed 1; local\n']);
+});
+
+test('a name the bed gives a weed file counts no definition in a test file, a declaration file or a dot folder, as the census does', (t) => {
+  const { result } = baselinedClose(t, {
+    base: {
+      ...laterTwice,
+      'src/core.test.ts': isRecord,
+      'src/core.spec.ts': isRecord,
+      'src/core.d.ts': isRecord,
+      '.config/core.ts': isRecord,
+    },
+    bed: { 'src/a.ts': isRecord },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [0, '', 'closed 1; local\n']);
+});
+
+test("a name the bed gives a weed file counts no definition in a path the checkout's patterns exclude, as the census does", (t) => {
+  const { result } = baselinedClose(t, {
+    base: {
+      ...laterTwice,
+      '.tometo/patterns.json': '{ "exclude": ["vendor/**"], "patterns": [] }\n',
+      'vendor/core.ts': isRecord,
+    },
+    bed: { 'src/a.ts': isRecord },
+    baselined: 'src/b.ts:1',
+  });
+
+  assert.deepEqual(result, [0, '', 'closed 1; local\n']);
+});
+
 test('a tended close-class holds the shared definition once the bed made its group import it, though a check names its file', (t) => {
   const { result } = baselinedClose(t, {
     duplicates: { later: ['src/a.ts', 'src/b.ts'], share: ['src/c.ts', 'src/d.ts'] },

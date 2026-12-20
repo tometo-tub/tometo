@@ -337,7 +337,9 @@ weed by weed and give each exactly one of these fates, and say which:
   keeps a copy and stays baselined; one whose file is now the only definition of each name it still defines is held.
   The close refuses a baselined duplicate-function weed whose file at the tended commit defines none of its names,
   and a held one whose file a `--check` file names and still defines one of its names that another file of that
-  name's group defines too; a copy of that name closed as kept (**Kept**, below) does not count. A weed in a file the check cannot reach (one its tool ignores) is first widened to or
+  name's group defines too; a copy of that name closed as kept (**Kept**, below) does not count. It also refuses a
+  bed that gave any file a name another file defines too, where that file did not define it at the fork: a rename or
+  a merge onto a name already taken plants a new duplicate (step 6). A weed in a file the check cannot reach (one its tool ignores) is first widened to or
   fixed (below); a fixture a test pins (step 4) is baselined, its path named in the check's ignore list, and the
   report says no check reaches it. A check that lists names holds no weed whose name it leaves out: add the name to
   the list, with its copies in the baseline, or the weed has no fate (below). The close refuses a baselined weed whose file no `--check` file names, as written from the root or after `./`
