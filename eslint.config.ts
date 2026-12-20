@@ -3,47 +3,38 @@ import * as jsoncParser from 'jsonc-eslint-parser';
 import tseslint from 'typescript-eslint';
 
 const scriptsAndTools = ['plugins/tometo/skills/*/scripts/**/*.ts', 'tools/**/*.ts'];
-const scripts = 'plugins/tometo/skills/garden/scripts';
 
-interface DefinedOnce {
-  readonly name: string;
-  readonly owner?: string;
-  readonly message: string;
+function owned(name: string, owner: string, job?: string): { name: string; owner: string; message: string } {
+  const message =
+    job === undefined
+      ? `${name} is defined once, in ${owner}: import it instead of redefining it.`
+      : `${name} ${job}, in ${owner}: import it, or name a function with another job for that job.`;
+
+  return { name, owner, message };
 }
 
-function shared(name: string, owner: string): DefinedOnce {
-  return {
-    name,
-    owner: `${scripts}/${owner}`,
-    message: `${name} is defined once, in garden/scripts/${owner}: import it instead of redefining it.`,
-  };
-}
-
-function ownedJob(name: string, owner: string, job: string): DefinedOnce {
-  return {
-    name,
-    owner: owner.startsWith('tools/') ? owner : `${scripts}/${owner}`,
-    message: `${name} ${job} in ${owner}: import that one, or name a function that does another job for its job.`,
-  };
-}
-
-function nameTheJob(name: string, examples: string): DefinedOnce {
+function nameTheJob(name: string, examples: string): { name: string; message: string } {
   return { name, message: `${name} says too little: name the function for the job it does (${examples}).` };
 }
 
 // Each name has one definition, in its owner, or none where the name says too little to have one.
-const definedOnce: readonly DefinedOnce[] = [
-  shared('isRecord', 'log-fields.ts'),
-  shared('wholeNumber', 'log-fields.ts'),
-  shared('git', 'store-git.ts'),
-  ownedJob('censusAt', 'census.ts', 'takes a new census of a revision'),
-  ownedJob('configOf', 'store-git.ts', "reads a folder's git config"),
-  ownedJob('planted', 'test-garden.ts', 'copies a planted garden repository for a test'),
-  ownedJob('scriptRun', 'test-repo.ts', 'runs a garden script as a process'),
-  ownedJob('serve', 'test-serve.ts', 'starts a server child and waits for its port'),
-  ownedJob('readJson', 'tools/evals/eval-layout.ts', 'reads a JSON file, naming it when it is not JSON'),
-  ownedJob('rounded', 'tools/evals/eval-summary.ts', 'rounds a number to the digits it is given'),
-  ownedJob('score', 'tools/evals/trigger-improve.ts', 'prints the passed over total of trigger results'),
+const definitions = [
+  owned('isRecord', 'plugins/tometo/skills/garden/scripts/log-fields.ts'),
+  owned('wholeNumber', 'plugins/tometo/skills/garden/scripts/log-fields.ts'),
+  owned('git', 'plugins/tometo/skills/garden/scripts/store-git.ts'),
+  owned('censusAt', 'plugins/tometo/skills/garden/scripts/census.ts', 'takes a new census of a revision'),
+  owned('configOf', 'plugins/tometo/skills/garden/scripts/store-git.ts', "reads a folder's git config"),
+  owned('planted', 'plugins/tometo/skills/garden/scripts/test-garden.ts', 'copies a planted garden for a test'),
+  owned('scriptRun', 'plugins/tometo/skills/garden/scripts/test-repo.ts', 'runs a garden script as a process'),
+  owned('serve', 'plugins/tometo/skills/garden/scripts/test-serve.ts', 'runs an inline script as a server child'),
+  owned(
+    'startServer',
+    'plugins/tometo/skills/garden/scripts/test-serve.ts',
+    'starts a server child and waits for its port',
+  ),
+  owned('readJson', 'tools/evals/eval-layout.ts', 'reads a JSON file, naming it when it is not JSON'),
+  owned('rounded', 'tools/evals/eval-summary.ts', 'rounds a number to the digits it is given'),
+  owned('score', 'tools/evals/trigger-improve.ts', 'prints the passed over total of trigger results'),
   nameTheJob('main', 'censusCommand, weedsCommand'),
   nameTheJob('add', 'addCommand, addEvent'),
   nameTheJob('claim', 'claimClass, claimEvent'),
@@ -54,60 +45,13 @@ const definedOnce: readonly DefinedOnce[] = [
   nameTheJob('field', 'propertyOf, frontmatterValue'),
 ];
 
-// Copies of a defined-once name that a later tend pass merges into its owner, here of git, which
-// plugins/tometo/skills/garden/scripts/store-git.ts owns. The list only shrinks.
-const definedOnceBaseline: readonly { readonly file: string; readonly name: string }[] = [
+const copies = [
+  // The baseline: copies a later tend pass merges into their owner. The list only shrinks.
   { file: 'plugins/tometo/skills/garden/scripts/test-repo.ts', name: 'git' },
   { file: 'tools/hygiene.test.ts', name: 'git' },
-];
-
-// Copies that cannot import their owner, each for the reason its file gives.
-const definedOnceKept: readonly { readonly file: string; readonly name: string }[] = [
-  // tools/mutate-shards.ts: the plan job runs it before npm ci, so it imports only Node.js built-ins.
+  // Kept: the mutate workflow's plan job runs tools/mutate-shards.ts before npm ci, so it imports only Node.js
+  // built-ins.
   { file: 'tools/mutate-shards.ts', name: 'git' },
-];
-
-if (definedOnceBaseline.length > 2) {
-  throw new Error('the defined-once baseline only shrinks: import the owner instead of adding a copy to it');
-}
-
-const noValueImportFiles = [`${scripts}/log-fields.ts`, `${scripts}/garden-names.ts`];
-
-const noValueImport = {
-  selector:
-    'ImportDeclaration[importKind!="type"][source.value!="./garden-names.ts"], ImportExpression, ExportAllDeclaration, ExportNamedDeclaration[source]',
-  message:
-    "log-fields.ts and garden-names.ts import no value but garden-names.ts: the workspace's Nx plugin loads them on every nx command, without the plugin's packages.",
-};
-
-// The selectors of one file, or of every file without a block of its own when file is undefined.
-function restrictedSyntax(file?: string): ['error', ...{ selector: string; message: string }[]] {
-  const definitions = definedOnce
-    .filter(
-      ({ name, owner }) =>
-        (file === undefined || owner !== file) &&
-        ![...definedOnceBaseline, ...definedOnceKept].some((copy) => copy.file === file && copy.name === name),
-    )
-    .map(({ name, message }) => ({
-      // A module's own functions, which other modules import or copy; a closure inside a function is neither.
-      selector: ['Program', 'Program > ExportNamedDeclaration']
-        .flatMap((scope) => [
-          `${scope} > FunctionDeclaration[id.name="${name}"]`,
-          `${scope} > VariableDeclaration > VariableDeclarator[init.type=/FunctionExpression$/][id.name="${name}"]`,
-        ])
-        .join(', '),
-      message,
-    }));
-
-  return ['error', ...definitions, ...(file !== undefined && noValueImportFiles.includes(file) ? [noValueImport] : [])];
-}
-
-const ownFiles = [
-  ...new Set([
-    ...definedOnce.flatMap(({ owner }) => (owner === undefined ? [] : [owner])),
-    ...[...definedOnceBaseline, ...definedOnceKept].map(({ file }) => file),
-    ...noValueImportFiles,
-  ]),
 ];
 
 export default tseslint.config(
@@ -128,29 +72,22 @@ export default tseslint.config(
         },
       ],
       '@nx/workspace-shared-console-spawn': 'error',
+      '@nx/workspace-defined-once': ['error', { definitions, copies }],
     },
   },
   {
-    files: scriptsAndTools,
-    ignores: ownFiles,
-    rules: { 'no-restricted-syntax': restrictedSyntax() },
-  },
-  ...ownFiles.map((file) => ({ files: [file], rules: { 'no-restricted-syntax': restrictedSyntax(file) } })),
-  {
-    files: scriptsAndTools,
-    ignores: [`${scripts}/cli.ts`],
+    files: [
+      'plugins/tometo/skills/garden/scripts/log-fields.ts',
+      'plugins/tometo/skills/garden/scripts/garden-names.ts',
+    ],
     rules: {
-      'no-restricted-imports': [
+      'no-restricted-syntax': [
         'error',
         {
-          patterns: [
-            {
-              regex: '(^|/)cli\\.ts$',
-              importNames: ['commandFailed'],
-              message:
-                'Run a command through runCommand or runAsyncCommand in cli.ts, which catch its error and set its exit code.',
-            },
-          ],
+          selector:
+            'ImportDeclaration[importKind!="type"][source.value!="./garden-names.ts"], ImportExpression, ExportAllDeclaration, ExportNamedDeclaration[source]',
+          message:
+            "log-fields.ts and garden-names.ts import no value but garden-names.ts: the workspace's Nx plugin loads them on every nx command, without the plugin's packages.",
         },
       ],
     },
