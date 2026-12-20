@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 import {
   censusAt,
   definitionsIn,
@@ -11,12 +12,60 @@ import {
   mergePatternSets,
   parseGrep,
   parsePatternSet,
+  plantedDuplicate,
   revisionNamed,
 } from './census.ts';
 import { parseCensus } from './store-census.ts';
 import { gitEnv, inRun } from './store-git.ts';
 import { censusOf, script, set, takeCensusInRun } from './test-census.ts';
 import { commit, fixtureGit, now, repo } from './test-repo.ts';
+
+function plantedAt(t: TestContext, base: Readonly<Record<string, string>>, bed: Readonly<Record<string, string>>) {
+  const dir = repo(t);
+  const fork = commit(dir, base);
+  const tip = commit(dir, bed);
+
+  return plantedDuplicate({ path: dir, writer: 'w' }, fork, tip);
+}
+
+test('a planted duplicate is a file defining at the tip a name another file defines, which it did not at the fork', (t) => {
+  const planted = plantedAt(
+    t,
+    { 'src/a.ts': 'export function later(): void {}\n', 'src/core.ts': 'export function isRecord(): void {}\n' },
+    { 'src/a.ts': 'export function isRecord(): void {}\n' },
+  );
+
+  assert.deepEqual(planted, { name: 'isRecord', path: 'src/a.ts', other: 'src/core.ts' });
+});
+
+test('duplicates the fork already had are not planted', (t) => {
+  const later = 'export function later(): void {}\n';
+
+  assert.equal(
+    plantedAt(t, { 'src/a.ts': later, 'src/b.ts': later }, { 'src/c.ts': 'export const c = 1;\n' }),
+    undefined,
+  );
+});
+
+test('of several planted duplicates, the first in file order is named with another file of its name', (t) => {
+  const shared = 'export function shared(): void {}\n';
+
+  assert.deepEqual(plantedAt(t, { 'README.md': 'x\n' }, { 'src/x.ts': shared, 'src/y.ts': shared }), {
+    name: 'shared',
+    path: 'src/x.ts',
+    other: 'src/y.ts',
+  });
+});
+
+test('a planted duplicate search at a revision git cannot resolve fails with what git said', (t) => {
+  const dir = repo(t);
+  const tip = commit(dir, { 'src/a.ts': 'export function later(): void {}\n' });
+
+  assert.throws(
+    () => plantedDuplicate({ path: dir, writer: 'w' }, 'no-such-revision', tip),
+    /^Error: git grep for definitions: fatal: [^\n]*$/,
+  );
+});
 
 test('counts hits per pattern at a revision, honouring paths and excludes', async (t) => {
   const dir = repo(t);

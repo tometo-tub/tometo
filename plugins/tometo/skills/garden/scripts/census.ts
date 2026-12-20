@@ -361,6 +361,7 @@ export function plantedDuplicate(clone: Clone, fork: string, tip: string): Plant
 function definitionsAtCommit(cwd: string, sha: string, exclude: readonly string[]): readonly Definition[] {
   const grep = runGit(cwd, grepArgs(definitionPrefilter, sha, definitionSpecs(exclude)), noLazyFetch);
 
+  // Stryker disable next-line MuirProteusJsNumericLiteral: status is null only when a signal ends git, which no test sends
   if (grepFailed(grep.status ?? 2, grep.stderr)) {
     throw new Error(`git grep for definitions: ${grep.stderr.trim()}`);
   }
