@@ -393,6 +393,101 @@ test('a tended close-class refuses to close a held duplicate-function weed whose
   ]);
 });
 
+test('a tended close-class holds a duplicate-function weed whose only other copy left is one kept on purpose', (t) => {
+  const dir = planted(t);
+  const base = commit(dir, { 'src/a.ts': laterTwice['src/a.ts'], 'src/k.ts': laterTwice['src/b.ts'] });
+  writeCensusText(dir, censusText(base, { duplicates: { later: ['src/a.ts', 'src/k.ts'] } }));
+  cli(dir, ['add', '--class', 'duplicate-function', '--where', 'src/a.ts:1', '--source', 'census:duplicate']);
+  cli(dir, ['add', '--class', 'duplicate-function', '--where', 'src/k.ts:1', '--source', 'census:duplicate']);
+  cli(dir, [
+    'close',
+    '--id',
+    weedId('duplicate-function', 'src/k.ts:1', 'census:duplicate'),
+    '--keep',
+    'src/k.ts:1 says this copy stays',
+  ]);
+  const by = tendedBy(dir, 'duplicate-function', { 'checks/defined-once.json': '["src/a.ts", "src/k.ts"]\n' });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'duplicate-function',
+    '--tended',
+    by,
+    '--check',
+    'checks/defined-once.json',
+  ]);
+
+  assert.deepEqual([result.status, result.stderr, result.stdout], [0, '', 'closed 1; local\n']);
+});
+
+test('a kept copy does not excuse a held duplicate-function weed whose name another file still defines', (t) => {
+  const dir = planted(t);
+  const later = laterTwice['src/a.ts'];
+  const base = commit(dir, { 'src/a.ts': later, 'src/b.ts': later, 'src/k.ts': later });
+  writeCensusText(dir, censusText(base, { duplicates: { later: ['src/a.ts', 'src/b.ts', 'src/k.ts'] } }));
+  cli(dir, ['add', '--class', 'duplicate-function', '--where', 'src/a.ts:1', '--source', 'census:duplicate']);
+  cli(dir, ['add', '--class', 'duplicate-function', '--where', 'src/k.ts:1', '--source', 'census:duplicate']);
+  cli(dir, [
+    'close',
+    '--id',
+    weedId('duplicate-function', 'src/k.ts:1', 'census:duplicate'),
+    '--keep',
+    'src/k.ts:1 says this copy stays',
+  ]);
+  const by = tendedBy(dir, 'duplicate-function', { 'checks/defined-once.json': '["src/a.ts", "src/k.ts"]\n' });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'duplicate-function',
+    '--tended',
+    by,
+    '--check',
+    'checks/defined-once.json',
+  ]);
+
+  assert.deepEqual(
+    [result.status, result.stderr],
+    [
+      1,
+      `weeds close-class: ${weedId('duplicate-function', 'src/a.ts:1', 'census:duplicate')} keeps a copy at ${by}: src/a.ts still defines later, and a --check file names it\n`,
+    ],
+  );
+});
+
+test('a copy kept of one name does not excuse a held weed of another name its file defines too', (t) => {
+  const { dir, census } = twoNamesCensused(t, laterThenShare);
+  addDuplicate(dir, 'src/a.ts:2', census);
+  addDuplicate(dir, 'src/b.ts:1', census);
+  cli(dir, [
+    'close',
+    '--id',
+    weedId('duplicate-function', 'src/b.ts:1', 'census:duplicate'),
+    '--keep',
+    'src/b.ts:1 says this copy of later stays',
+  ]);
+  const by = tendedBy(dir, 'duplicate-function', { 'checks/defined-once.json': '["src/a.ts"]\n' });
+
+  const result = closeUnderClaim(dir, [
+    'close-class',
+    '--class',
+    'duplicate-function',
+    '--tended',
+    by,
+    '--check',
+    'checks/defined-once.json',
+  ]);
+
+  assert.deepEqual(
+    [result.status, result.stderr],
+    [
+      1,
+      `weeds close-class: ${weedId('duplicate-function', 'src/a.ts:2', 'census:duplicate')} keeps a copy at ${by}: src/a.ts still defines share, and a --check file names it\n`,
+    ],
+  );
+});
+
 test('a held weed that keeps copies of two names has both named in the refusal', (t) => {
   const twoNames = 'export function later(): void {}\nexport function share(): void {}\n';
   const { by, result } = baselinedClose(t, {

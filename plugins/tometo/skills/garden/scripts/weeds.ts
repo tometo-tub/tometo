@@ -56,8 +56,8 @@
 //     that file, or the one its line defines), `<id> keeps a copy at <bed>: <path> still defines <names>, and a --check
 //     file names it` when a duplicate-function weed left out of --baselined (so held) has a file at the tended commit
 //     that a --check file names and that still defines one of its names another file of the name's census group
-//     defines too, `<id> is no open weed of <class>`, or `every open weed of <class> is baselined; the check holds
-//     none of them`, and closes nothing. Both sync with origin before they plan and after they append, then print
+//     defines too (a copy of that name whose weed was closed --keep or declined does not count), `<id> is no open
+//     weed of <class>`, or `every open weed of <class> is baselined; the check holds none of them`, and closes nothing. Both sync with origin before they plan and after they append, then print
 //     `<closed|kept> <n>; <share state>`; the last sync's reason and notes (a bed origin did not take, a census it
 //     left out or kept local, a claim it gave back), as garden.ts words them, go to stderr. close-class acts only when
 //     that first sync leaves the share state synced or local and this writer holds a live claim of the class, as bed
@@ -618,9 +618,7 @@ function closeCommand(io: Io, command: 'close' | 'close-class', flags: Flags, no
     (replica): CloseOutcome | BaselineRefusal => {
       const events = eventsReportingSkipped(io, replica);
       const refusal =
-        request.kind === 'tended'
-          ? baselineRefusal(clone, request.by, replay(events, now), request.target, checks)
-          : undefined;
+        request.kind === 'tended' ? baselineRefusal(clone, request.by, events, now, request.target, checks) : undefined;
 
       return refusal ?? planClose(events, request, clone.writer, now);
     },
