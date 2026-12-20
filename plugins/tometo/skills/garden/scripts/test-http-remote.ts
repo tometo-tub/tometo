@@ -9,24 +9,11 @@ import { buffer } from 'node:stream/consumers';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './cli.ts';
+import { startServer } from './test-serve.ts';
 
 // Serves the bare repositories in root and resolves to the port, once the server listens.
 export function httpRemote(t: TestContext, root: string, credentials: string): Promise<string> {
-  const server = spawn(process.execPath, [fileURLToPath(import.meta.url), root, credentials], {
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-  t.after(() => {
-    server.kill();
-  });
-
-  return new Promise((listening, failed) => {
-    server.stdout.once('data', (port: unknown) => {
-      listening(String(port).trim());
-    });
-    server.once('exit', (code) => {
-      failed(new Error(`the HTTP remote exited with ${String(code)} before it listened`));
-    });
-  });
+  return startServer(t, [fileURLToPath(import.meta.url), root, credentials]);
 }
 
 function serveRepositories(root: string, credentials: string): void {
