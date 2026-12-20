@@ -77,7 +77,23 @@ function sameBytes(checkout: string, bed: string): boolean {
   );
 }
 
-function declaresWorkspaces(dir: string): boolean {
+// The lifecycle scripts a package manager may run for the package itself on an install.
+const installScripts: readonly string[] = [
+  'pnpm:devPreinstall',
+  'preinstall',
+  'install',
+  'postinstall',
+  'prepublish',
+  'preprepare',
+  'prepare',
+  'postprepare',
+  'predependencies',
+  'dependencies',
+  'postdependencies',
+];
+
+// A workspace resolves through a link to the checkout's code, and an install script does work a link skips.
+function needsOwnInstall(dir: string): boolean {
   const file = join(dir, 'package.json');
   const text = readFileSync(file, 'utf8');
   let manifest: unknown;
@@ -88,7 +104,13 @@ function declaresWorkspaces(dir: string): boolean {
     throw new Error(`${file} is not valid JSON`);
   }
 
-  return (isRecord(manifest) && 'workspaces' in manifest) || existsSync(join(dir, 'pnpm-workspace.yaml'));
+  const scripts = isRecord(manifest) ? manifest['scripts'] : undefined;
+
+  return (
+    existsSync(join(dir, 'pnpm-workspace.yaml')) ||
+    (isRecord(manifest) && 'workspaces' in manifest) ||
+    (isRecord(scripts) && installScripts.some((name) => name in scripts))
+  );
 }
 
 function mergeInto(bed: string, commitId: string, name: string): void {
@@ -247,7 +269,7 @@ function linkable(top: string, bed: string): boolean {
     lstatSync(join(bed, 'package.json'), { throwIfNoEntry: false })?.isFile() === true &&
     existsSync(join(top, 'node_modules')) &&
     sharesLockfile(top, bed) &&
-    !declaresWorkspaces(bed)
+    !needsOwnInstall(bed)
   );
 }
 
