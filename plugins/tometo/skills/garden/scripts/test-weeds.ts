@@ -6,7 +6,7 @@ import { weedId } from './log.ts';
 import type { AddInput } from './log.ts';
 import { openClone } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
-import { capturingIo, commit, git, now, scriptRun } from './test-repo.ts';
+import { capturingIo, commit, fixtureGit, now, scriptRun } from './test-repo.ts';
 import type { ScriptRun } from './test-repo.ts';
 import { censusText, planted, writeCensus, writeCensusText } from './test-garden.ts';
 import { run } from './weeds.ts';
@@ -125,7 +125,7 @@ export function readToken(dir: string, weedClass: string, census: readonly strin
 // A bed made by hand: a worktree of the repository on tometo/tend/<class> at its main.
 export function bedFromMain(garden: string, weedClass: string): string {
   const bed = join(garden, bedFolder(weedClass));
-  git(garden, ['worktree', 'add', '-q', '-b', bedBranch(weedClass), bed, 'main']);
+  fixtureGit(garden, ['worktree', 'add', '-q', '-b', bedBranch(weedClass), bed, 'main']);
 
   return bed;
 }

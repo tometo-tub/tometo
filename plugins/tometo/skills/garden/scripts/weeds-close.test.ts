@@ -6,7 +6,7 @@ import { claimLifetimeMs, replay } from './log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { openClone, readLog } from './store-log.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
-import { commit, git, now } from './test-repo.ts';
+import { commit, fixtureGit, now } from './test-repo.ts';
 import { bareRemote, planted, sharedPair, runGarden } from './test-garden.ts';
 import { addWeed, bedFromMain, cli } from './test-weeds.ts';
 
@@ -15,7 +15,7 @@ test("close-class after the repository's claim expired is refused once its first
   addWeed(first, 'src/a.ts:1');
   assert.equal(cli(first, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   const afterUntil = new Date(now.getTime() + claimLifetimeMs);
-  git(second, ['config', 'tometo.name', 'test']);
+  fixtureGit(second, ['config', 'tometo.name', 'test']);
   assert.equal(cli(second, ['claim', '--class', 'any-type'], process.env, afterUntil).status, 0);
 
   const closed = cli(
@@ -60,7 +60,7 @@ test('close --id of a weed whose class another writer holds a claim of exits 1, 
 
 test('close whose origin cannot be reached closes, exits 0, and says it planned offline and why it shared nothing', (t) => {
   const dir = planted(t);
-  git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
   const id = addWeed(dir, 'src/a.ts:1');
 
   const closed = cli(dir, ['close', '--id', id, '--one-off', 'generated code']);
@@ -118,7 +118,7 @@ test('close-class --tended by the holder shares the close and the release, then 
   const closed = tendedClose(dir, tip);
 
   assert.deepEqual(
-    [closed.stdout, ownerOn(remote), git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type'])],
+    [closed.stdout, ownerOn(remote), fixtureGit(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type'])],
     ['closed 1; synced\n', undefined, tip],
   );
 });
@@ -194,11 +194,11 @@ test('a tended close made with sharing off exits 0, and the next open pushes the
   const dir = planted(t);
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
-  git(dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(dir, ['config', 'tometo.share', 'false']);
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   const tip = commit(bedFromMain(dir, 'any-type'), { 'checks/a.mjs': 'export {};\n' });
   const closed = tendedClose(dir, tip);
-  git(dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(dir, ['config', 'tometo.share', 'true']);
 
   const opened = runGarden(dir, ['open', '--base', 'main']);
 
@@ -207,7 +207,7 @@ test('a tended close made with sharing off exits 0, and the next open pushes the
       closed.status,
       closed.stdout,
       opened.summary.get('shared'),
-      git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type']),
+      fixtureGit(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type']),
     ],
     [0, 'closed 1; local\n', 'synced', tip],
   );
@@ -218,7 +218,7 @@ test('close-class whose origin cannot be reached exits 1 and closes nothing, as 
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  git(dir, ['remote', 'set-url', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'set-url', 'origin', join(dirname(dir), 'missing.git')]);
 
   const closed = cli(dir, ['close-class', '--class', 'any-type', '--one-off', 'generated code'], process.env, now);
 
@@ -233,7 +233,7 @@ test('close-class --tended whose bed does not descend from the shared bed names 
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   assert.equal(tendedClose(dir, commit(bed, { 'checks/a.mjs': 'export {};\n' })).status, 0);
-  git(bed, ['reset', '-q', '--hard', 'HEAD~1']);
+  fixtureGit(bed, ['reset', '-q', '--hard', 'HEAD~1']);
   addWeed(dir, 'src/b.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
 
@@ -252,7 +252,7 @@ test('claim names on stderr a bed its first sync could not share', (t) => {
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   assert.equal(tendedClose(dir, commit(bed, { 'checks/a.mjs': 'export {};\n' })).status, 0);
-  git(bed, ['reset', '-q', '--hard', 'HEAD~1']);
+  fixtureGit(bed, ['reset', '-q', '--hard', 'HEAD~1']);
   addWeed(dir, 'src/b.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
   assert.equal(tendedClose(dir, commit(bed, { 'checks/a.mjs': 'export const b = 1;\n' })).status, 0);
@@ -271,8 +271,8 @@ test('close names a shared census on origin that is not a census, as garden.ts d
   const remote = bareRemote(dir);
   const id = addWeed(dir, 'src/a.ts:1');
   writePendingCensus({ path: dir }, 'bad', '{"rev":"main"}\n');
-  git(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
-  git(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
+  fixtureGit(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
+  fixtureGit(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
 
   const closed = cli(dir, ['close', '--id', id, '--one-off', 'generated code']);
 

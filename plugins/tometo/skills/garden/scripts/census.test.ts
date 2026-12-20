@@ -16,7 +16,7 @@ import {
 import { parseCensus } from './store-census.ts';
 import { gitEnv, inRun } from './store-git.ts';
 import { censusOf, script, set, takeCensusInRun } from './test-census.ts';
-import { commit, git, now, repo } from './test-repo.ts';
+import { commit, fixtureGit, now, repo } from './test-repo.ts';
 
 test('counts hits per pattern at a revision, honouring paths and excludes', async (t) => {
   const dir = repo(t);
@@ -98,7 +98,7 @@ test("a hit's text is cut by characters, not UTF-16 units: 118 characters in 218
 
 test('hits in a file with CRLF line ends are counted', async (t) => {
   const dir = repo(t);
-  git(dir, ['config', 'core.autocrlf', 'false']);
+  fixtureGit(dir, ['config', 'core.autocrlf', 'false']);
   commit(dir, {
     'src/crlf.ts': '// eslint-disable one\r\n// eslint-disable two\r\n',
     'src/sep.ts': "const s = 'a b'; // eslint-disable\n",
@@ -243,7 +243,7 @@ test('a pattern with more than 1000 hits counts them all and keeps the first 100
 test('only a leading origin/ is dropped from the recorded rev', async (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'const a = 1;\n' });
-  git(dir, ['branch', 'team/origin/main']);
+  fixtureGit(dir, ['branch', 'team/origin/main']);
 
   const census = await takeCensusInRun(dir, 'team/origin/main', set, now);
 
@@ -262,7 +262,7 @@ test("an unknown revision's error carries git's own reason", async (t) => {
 test("a git grep that fails is an error that names the search and carries git's reason", async (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'function f() {}\n' });
-  const tree = git(dir, ['rev-parse', 'HEAD^{tree}']);
+  const tree = fixtureGit(dir, ['rev-parse', 'HEAD^{tree}']);
   rmSync(join(dir, '.git', 'objects', tree.slice(0, 2), tree.slice(2)));
 
   await assert.rejects(takeCensusInRun(dir, 'HEAD', { exclude: [], patterns: [] }, now), {
@@ -273,7 +273,7 @@ test("a git grep that fails is an error that names the search and carries git's 
 test('a file git grep cannot read fails the census rather than counting nothing', async (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'function f() {}\n' });
-  const blob = git(dir, ['rev-parse', 'HEAD:src/a.ts']);
+  const blob = fixtureGit(dir, ['rev-parse', 'HEAD:src/a.ts']);
   rmSync(join(dir, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
 
   await assert.rejects(takeCensusInRun(dir, 'HEAD', { exclude: [], patterns: [] }, now), {
@@ -284,7 +284,7 @@ test('a file git grep cannot read fails the census rather than counting nothing'
 test('a repository set to color git output always counts its hits all the same', async (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'const a = 1; // eslint-disable-line\n' });
-  git(dir, ['config', 'color.ui', 'always']);
+  fixtureGit(dir, ['config', 'color.ui', 'always']);
 
   const census = await takeCensusInRun(dir, 'main', set, now);
 
@@ -294,7 +294,7 @@ test('a repository set to color git output always counts its hits all the same',
 test('a hit in a file with a non-ASCII name names the file as it is', async (t) => {
   const dir = repo(t);
   commit(dir, { 'src/é.ts': 'const a = 1; // eslint-disable-line\n' });
-  git(dir, ['config', 'core.quotePath', 'true']);
+  fixtureGit(dir, ['config', 'core.quotePath', 'true']);
 
   const census = await takeCensusInRun(dir, 'main', set, now);
 

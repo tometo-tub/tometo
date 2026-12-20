@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { writeToLogByHand } from './test-log.ts';
-import { commit, git, init, repo, startedCommands, startedGits } from './test-repo.ts';
+import { commit, fixtureGit, init, repo, startedCommands, startedGits } from './test-repo.ts';
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { bareRemote, planted, runGarden } from './test-garden.ts';
@@ -33,8 +33,8 @@ test('bed names what its sync left out, as open and sync do', (t) => {
   const remote = bareRemote(dir);
   claimAnyType(dir);
   writePendingCensus({ path: dir }, 'bad', '{"rev":"main"}\n');
-  git(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
-  git(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
+  fixtureGit(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
+  fixtureGit(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -44,7 +44,7 @@ test('bed names what its sync left out, as open and sync do', (t) => {
 test('bed makes a worktree on tometo/tend/<class> from the base as the repository has it now', (t) => {
   const dir = claimed(t);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-  const main = git(dir, ['rev-parse', 'main']);
+  const main = fixtureGit(dir, ['rev-parse', 'main']);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -56,8 +56,8 @@ test('bed makes a worktree on tometo/tend/<class> from the base as the repositor
   assert.equal(result.summary.get('branch'), 'tometo/tend/any-type');
   assert.equal(result.summary.get('start'), main);
   assert.equal(result.summary.get('created'), true);
-  assert.equal(git(expected, ['branch', '--show-current']), 'tometo/tend/any-type');
-  assert.equal(git(expected, ['rev-parse', 'HEAD']), main);
+  assert.equal(fixtureGit(expected, ['branch', '--show-current']), 'tometo/tend/any-type');
+  assert.equal(fixtureGit(expected, ['rev-parse', 'HEAD']), main);
 });
 
 test('bed with no shared bed makes the new bed at the base and starts no merge', (t) => {
@@ -105,7 +105,7 @@ test('bed on an existing bed takes what the base gained since, keeps its work, a
   assert.equal(again.summary.get('bed'), first.summary.get('bed'));
   assert.equal(again.summary.get('start'), gained);
   assert.equal(readFileSync(join(bed, 'src', 'b.ts'), 'utf8'), 'export const b = 2;\n');
-  assert.equal(git(bed, ['merge-base', '--is-ancestor', work, 'HEAD']), '');
+  assert.equal(fixtureGit(bed, ['merge-base', '--is-ancestor', work, 'HEAD']), '');
 });
 
 test('bed refuses a base that conflicts with the bed, names the bed, and leaves the bed as it was', (t) => {
@@ -120,8 +120,8 @@ test('bed refuses a base that conflicts with the bed, names the bed, and leaves 
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type/);
-  assert.equal(git(bed, ['rev-parse', 'HEAD']), work);
-  assert.equal(git(bed, ['status', '--porcelain', '--untracked-files=no']), '');
+  assert.equal(fixtureGit(bed, ['rev-parse', 'HEAD']), work);
+  assert.equal(fixtureGit(bed, ['status', '--porcelain', '--untracked-files=no']), '');
 });
 
 test('bed refuses a base that would overwrite uncommitted work in the bed, names the bed, and keeps the work', (t) => {
@@ -164,13 +164,13 @@ test('bed leaves a merge someone started in the bed alone, and names the bed', (
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
   commit(bed, { 'src/a.ts': 'export const a: number = 1;\n' });
   const gained = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-  git(bed, ['merge', '--no-commit', '--no-ff', gained]);
+  fixtureGit(bed, ['merge', '--no-commit', '--no-ff', gained]);
 
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 2);
   assert.match(again.stderr, /worktrees[\\/]tometo-any-type/);
-  assert.equal(git(bed, ['rev-parse', 'MERGE_HEAD']), gained);
+  assert.equal(fixtureGit(bed, ['rev-parse', 'MERGE_HEAD']), gained);
 });
 
 test('bed on a bed whose folder is gone brings the folder back with the branch work', (t) => {
@@ -193,14 +193,14 @@ test("bed that brings a gone bed back keeps the user's own worktree whose folder
   const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const usb = join(dirname(dir), 'on-a-usb-stick');
-  git(dir, ['worktree', 'add', '-q', '-b', 'mine', usb]);
+  fixtureGit(dir, ['worktree', 'add', '-q', '-b', 'mine', usb]);
   rmSync(usb, { recursive: true, force: true });
   rmSync(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { recursive: true, force: true });
 
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(again.status, 0, again.stderr);
-  assert.match(git(dir, ['worktree', 'list', '--porcelain']), /^branch refs\/heads\/mine$/m);
+  assert.match(fixtureGit(dir, ['worktree', 'list', '--porcelain']), /^branch refs\/heads\/mine$/m);
 });
 
 test('bed refuses a folder at the bed path that is no longer the worktree of its branch, and names it', (t) => {
@@ -208,7 +208,7 @@ test('bed refuses a folder at the bed path that is no longer the worktree of its
   const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
-  git(dir, ['worktree', 'remove', '--force', bed]);
+  fixtureGit(dir, ['worktree', 'remove', '--force', bed]);
   mkdirSync(bed);
 
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -222,7 +222,7 @@ test('bed refuses a file at the path of an existing bed, and names it', (t) => {
   const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
-  git(dir, ['worktree', 'remove', '--force', bed]);
+  fixtureGit(dir, ['worktree', 'remove', '--force', bed]);
   writeFileSync(bed, 'not a folder\n');
 
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -236,7 +236,7 @@ test('bed refuses a link whose target is gone at the path of an existing bed, an
   const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
-  git(dir, ['worktree', 'remove', '--force', bed]);
+  fixtureGit(dir, ['worktree', 'remove', '--force', bed]);
   symlinkSync(join(dir, 'gone'), bed, 'junction');
 
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -255,7 +255,7 @@ test('bed refuses a link at the bed path whose target is gone, before it makes t
 
   assert.equal(made.status, 2);
   assert.match(made.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed refuses a folder at the bed path before it makes the branch, and names the folder', (t) => {
@@ -268,7 +268,7 @@ test('bed refuses a folder at the bed path before it makes the branch, and names
 
   assert.equal(made.status, 2);
   assert.match(made.stderr, /worktrees[\\/]tometo-any-type is not the worktree/);
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed refuses a class that is not a kebab-case class id and makes no bed', (t) => {
@@ -279,31 +279,31 @@ test('bed refuses a class that is not a kebab-case class id and makes no bed', (
   assert.equal(result.status, 2);
   assert.match(result.stderr, /--class/);
   assert.equal(existsSync(join(dir, '.claude', 'worktrees', 'tometo-nested')), false);
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed in a repository with no user.name and user.email exits 1, names both, and makes no branch', (t) => {
   const dir = claimed(t);
-  git(dir, ['config', '--unset', 'user.name']);
-  git(dir, ['config', '--unset', 'user.email']);
+  fixtureGit(dir, ['config', '--unset', 'user.name']);
+  fixtureGit(dir, ['config', '--unset', 'user.email']);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /user\.name and user\.email/);
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed refuses while only the committer would get an identity git makes up, and says why', (t) => {
   const dir = claimed(t);
-  git(dir, ['config', '--unset', 'user.name']);
-  git(dir, ['config', '--unset', 'user.email']);
+  fixtureGit(dir, ['config', '--unset', 'user.name']);
+  fixtureGit(dir, ['config', '--unset', 'user.email']);
   const env = { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com' };
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main'], env);
 
   assert.deepEqual(
-    [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
+    [result.status, result.stderr, fixtureGit(dir, ['branch', '--list', 'tometo/*'])],
     [
       1,
       'garden: bed: set user.name and user.email first (git config user.email <address>): ' +
@@ -342,8 +342,8 @@ test('open and bed ask git about ignore rules, the exclude file and the identity
 test('bed before open says to run open first, before anything about the identity', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  git(dir, ['config', '--unset', 'user.name']);
-  git(dir, ['config', '--unset', 'user.email']);
+  fixtureGit(dir, ['config', '--unset', 'user.name']);
+  fixtureGit(dir, ['config', '--unset', 'user.email']);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -375,7 +375,7 @@ test('bed for a class this clone holds no claim of exits 1, names weeds claim, a
     [
       result.status,
       result.stderr,
-      git(dir, ['branch', '--list', 'tometo/*']),
+      fixtureGit(dir, ['branch', '--list', 'tometo/*']),
       existsSync(join(dir, '.claude', 'worktrees')),
     ],
     [1, 'garden: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', '', false],
@@ -393,7 +393,7 @@ test('bed for a class another writer holds exits 1 and names the holder', (t) =>
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
-    [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
+    [result.status, result.stderr, fixtureGit(dir, ['branch', '--list', 'tometo/*'])],
     [1, `garden: bed: any-type is claimed by Bea until ${until}\n`, ''],
   );
 });
@@ -406,14 +406,14 @@ test("bed after this clone's claim expired exits 1 and makes no branch", (t) => 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.deepEqual(
-    [result.status, result.stderr, git(dir, ['branch', '--list', 'tometo/*'])],
+    [result.status, result.stderr, fixtureGit(dir, ['branch', '--list', 'tometo/*'])],
     [1, 'garden: bed: this clone holds no claim of any-type; run weeds claim --class any-type\n', ''],
   );
 });
 
 test('bed whose pre-sync is offline exits 1, names the state, and makes no branch', (t) => {
   const dir = claimed(t);
-  git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -422,7 +422,7 @@ test('bed whose pre-sync is offline exits 1, names the state, and makes no branc
     result.stderr,
     /^garden: bed: cannot check the claim of any-type: offline \(fatal: '.*missing\.git' does not appear to be a git repository\)\n$/,
   );
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('bed right after a pre-sync that shared a claim made while the garden was local makes the bed', (t) => {
@@ -432,7 +432,7 @@ test('bed right after a pre-sync that shared a claim made while the garden was l
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(remote, ['rev-parse', logRef]), git(dir, ['rev-parse', logRef]));
+  assert.equal(fixtureGit(remote, ['rev-parse', logRef]), fixtureGit(dir, ['rev-parse', logRef]));
 });
 
 test('bed needs no dependencies when the base has no package.json', (t) => {
@@ -599,7 +599,7 @@ test('bed unlinks a linked bed whose lockfile the base changed, asks for an inst
   const first = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
   assert.equal(first.summary.get('deps'), 'linked');
   commit(dir, { 'package-lock.json': 'lockfileVersion: 3\n# a new dependency\n' });
-  git(dir, ['checkout', '-q', 'HEAD~1']);
+  fixtureGit(dir, ['checkout', '-q', 'HEAD~1']);
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
 
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -863,7 +863,7 @@ test('bed before the garden exists says to open it first and makes nothing', (t)
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /garden\.ts open/);
-  assert.equal(git(dir, ['for-each-ref', 'refs/tometo', 'refs/heads/tometo']), '');
+  assert.equal(fixtureGit(dir, ['for-each-ref', 'refs/tometo', 'refs/heads/tometo']), '');
 });
 
 test('bed asks for an install when only the checkout has a lockfile', (t) => {
@@ -903,5 +903,5 @@ test('bed refuses a base that git would read as an option and runs nothing it na
   assert.equal(existsSync(marker), false);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /upload-pack/);
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });

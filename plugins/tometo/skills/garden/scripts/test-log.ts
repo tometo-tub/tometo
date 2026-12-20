@@ -5,15 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isRecord } from './log-fields.ts';
 import { logRef } from './store-log.ts';
-import { git } from './test-repo.ts';
+import { fixtureGit } from './test-repo.ts';
 
 export function logFiles(garden: string): ReadonlyMap<string, Readonly<Record<string, unknown>>> {
   return new Map(
-    git(garden, ['ls-tree', '-r', '--name-only', logRef])
+    fixtureGit(garden, ['ls-tree', '-r', '--name-only', logRef])
       .split('\n')
       .filter((path) => path.startsWith('events/'))
       .flatMap((path) => {
-        const event: unknown = JSON.parse(git(garden, ['show', `${logRef}:${path}`]));
+        const event: unknown = JSON.parse(fixtureGit(garden, ['show', `${logRef}:${path}`]));
 
         return isRecord(event) ? [[path, event] as const] : [];
       }),

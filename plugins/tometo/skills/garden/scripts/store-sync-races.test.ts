@@ -10,7 +10,7 @@ import { logRef, openClone } from './store-log.ts';
 import { censusRef, writePendingCensus } from './store-census.ts';
 import { lostRaceOf, mergeShared, sleep, sync } from './store-sync.ts';
 import { writeToLogByHand } from './test-log.ts';
-import { git, scriptProcess } from './test-repo.ts';
+import { fixtureGit, scriptProcess } from './test-repo.ts';
 import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
 import {
   anotherSyncMovesTheCensusFirst,
@@ -29,9 +29,9 @@ test('a push the origin rejects as not a fast-forward waits, fetches again, and 
   addWeed(first, 'src/a.ts:1');
   sync(openClone(first), { attempts: 1 });
   const staleMirror = join(dirname(second), 'mirror.git');
-  git(dirname(second), ['init', '-q', '--bare', staleMirror]);
-  git(second, ['remote', 'set-url', 'origin', staleMirror]);
-  git(second, ['remote', 'set-url', '--push', 'origin', remote]);
+  fixtureGit(dirname(second), ['init', '-q', '--bare', staleMirror]);
+  fixtureGit(second, ['remote', 'set-url', 'origin', staleMirror]);
+  fixtureGit(second, ['remote', 'set-url', '--push', 'origin', remote]);
   addWeed(second, 'src/b.ts:1');
   const waits: number[] = [];
 
@@ -39,13 +39,13 @@ test('a push the origin rejects as not a fast-forward waits, fetches again, and 
     attempts: 2,
     wait: (ms) => {
       waits.push(ms);
-      git(remote, ['push', '-q', staleMirror, `${logRef}:${logRef}`]);
+      fixtureGit(remote, ['push', '-q', staleMirror, `${logRef}:${logRef}`]);
     },
   });
 
   assert.deepEqual(
-    [result.state, waits.length, wheres(second), git(remote, ['rev-parse', logRef])],
-    ['synced', 1, ['src/a.ts:1', 'src/b.ts:1'], git(second, ['rev-parse', logRef])],
+    [result.state, waits.length, wheres(second), fixtureGit(remote, ['rev-parse', logRef])],
+    ['synced', 1, ['src/a.ts:1', 'src/b.ts:1'], fixtureGit(second, ['rev-parse', logRef])],
   );
 });
 
@@ -77,7 +77,10 @@ test('a push the origin refuses because another push moved the log first is trie
 
   const result = sync(openClone(dir), { attempts: 2, wait: () => undefined });
 
-  assert.deepEqual([result.state, git(remote, ['rev-parse', logRef])], ['synced', git(dir, ['rev-parse', logRef])]);
+  assert.deepEqual(
+    [result.state, fixtureGit(remote, ['rev-parse', logRef])],
+    ['synced', fixtureGit(dir, ['rev-parse', logRef])],
+  );
 });
 
 test("a push lost to another push ends behind with the lost ref and origin's summary for it as the reason", (t) => {
@@ -105,7 +108,7 @@ function conflictedCloneFacingARace(t: TestContext): {
   writeToLogByHand(first, path, '{"from":"first"}');
   writeToLogByHand(first, stray, '{}');
   writeToLogByHand(second, path, '{"from":"second"}');
-  writeCensus(first, git(first, ['rev-parse', 'main']));
+  writeCensus(first, fixtureGit(first, ['rev-parse', 'main']));
   sync(openClone(first), { attempts: 1 });
   addWeed(second, 'src/b.ts:1');
   moveWhileMarked(remote, 'moving', true);
@@ -145,7 +148,7 @@ test('a file skipped on a try that ended behind and again on the try that lands 
 test('a try whose push takes longer than the time allowed still reports what its merge found', async (t) => {
   const { second, path, stray } = conflictedCloneFacingARace(t);
   const port = await serve(t, silentServer);
-  git(second, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
+  fixtureGit(second, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
 
   const result = sync(openClone(second), { attempts: 1, timeoutMs: silentPushAllowedMs });
 
@@ -157,7 +160,7 @@ test('a try whose push takes longer than the time allowed still reports what its
 
 test('a try whose census another sync in this repository moved first still reports what its merge found', (t) => {
   const { second, path, stray } = conflictedCloneFacingARace(t);
-  anotherSyncMovesTheCensusFirst(t, second, git(second, ['rev-parse', `${logRef}^{commit}`]));
+  anotherSyncMovesTheCensusFirst(t, second, fixtureGit(second, ['rev-parse', `${logRef}^{commit}`]));
 
   const result = sync(openClone(second), { attempts: 1 });
 
@@ -166,7 +169,7 @@ test('a try whose census another sync in this repository moved first still repor
 
 test('a try whose push fails before it reaches origin still reports what its merge found', (t) => {
   const { second, path, stray } = conflictedCloneFacingARace(t);
-  git(second, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
+  fixtureGit(second, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
 
   const result = sync(openClone(second), { attempts: 1, timeoutMs: 10_000 });
 
@@ -212,8 +215,8 @@ test('a repository whose origin keeps moving is behind after its attempts, and o
   const after = sync(openClone(first), { attempts: 1 });
 
   assert.deepEqual(
-    [result.state, raced.length, after.state, wheres(first), git(remote, ['rev-parse', logRef])],
-    ['behind', 2, 'synced', ['src/a.ts:1', 'src/b.ts:1', ...raced], git(first, ['rev-parse', logRef])],
+    [result.state, raced.length, after.state, wheres(first), fixtureGit(remote, ['rev-parse', logRef])],
+    ['behind', 2, 'synced', ['src/a.ts:1', 'src/b.ts:1', ...raced], fixtureGit(first, ['rev-parse', logRef])],
   );
 });
 
@@ -222,7 +225,7 @@ test('a merge whose log another writer moves under each of its tries gives up af
   addWeed(first, 'src/a.ts:1');
   sync(openClone(first), { attempts: 1 });
   addWeed(second, 'src/b.ts:1');
-  git(second, ['fetch', '-q', remote, '+refs/tometo/*:refs/tometo-local/shared/*']);
+  fixtureGit(second, ['fetch', '-q', remote, '+refs/tometo/*:refs/tometo-local/shared/*']);
   const { spawnSync } = childProcess;
   let imports = 0;
   const spawned = t.mock.method(childProcess, 'spawnSync', (...args: readonly unknown[]): unknown => {
@@ -230,8 +233,12 @@ test('a merge whose log another writer moves under each of its tries gives up af
 
     if (Array.isArray(gitArgs) && gitArgs.includes('fast-import')) {
       imports += 1;
-      const tip = git(second, ['rev-parse', logRef]);
-      git(second, ['update-ref', logRef, git(second, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'moved'])]);
+      const tip = fixtureGit(second, ['rev-parse', logRef]);
+      fixtureGit(second, [
+        'update-ref',
+        logRef,
+        fixtureGit(second, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'moved']),
+      ]);
     }
 
     return Reflect.apply(spawnSync, childProcess, args);
@@ -341,7 +348,7 @@ test('two syncs of one repository at once both end synced or behind, and no even
         ['synced', 'behind'].some((state) => stdout.includes(`"shared":"${state}"`)),
       ]),
       wheres(first),
-      git(remote, ['rev-parse', logRef]),
+      fixtureGit(remote, ['rev-parse', logRef]),
     ],
     [
       [
@@ -349,7 +356,7 @@ test('two syncs of one repository at once both end synced or behind, and no even
         [0, true],
       ],
       ['src/a.ts:1', 'src/b.ts:1', 'src/c.ts:1'],
-      git(first, ['rev-parse', logRef]),
+      fixtureGit(first, ['rev-parse', logRef]),
     ],
   );
 });
@@ -369,30 +376,30 @@ test('syncs of one repository at once that each move its log to the shared log a
 
 test('syncs of one repository at once that each adopt the shared census all exit 0', async (t) => {
   const { first, second } = sharedPair(t);
-  writeCensus(first, git(first, ['rev-parse', 'main']));
+  writeCensus(first, fixtureGit(first, ['rev-parse', 'main']));
   sync(openClone(first), { attempts: 1 });
 
   const runs = await Promise.all(Array.from({ length: 4 }, () => syncProcess(second)));
 
   assert.deepEqual(
-    [runs.map(({ status }) => status), git(second, ['rev-parse', censusRef])],
-    [[0, 0, 0, 0], git(first, ['rev-parse', censusRef])],
+    [runs.map(({ status }) => status), fixtureGit(second, ['rev-parse', censusRef])],
+    [[0, 0, 0, 0], fixtureGit(first, ['rev-parse', censusRef])],
   );
 });
 
 test('syncs of one repository at once that each record the same pending census all exit 0', async (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: dir }, sha, censusText(sha));
-  const pending = git(dir, ['rev-parse', `refs/tometo-local/pending/${sha}`]);
+  const pending = fixtureGit(dir, ['rev-parse', `refs/tometo-local/pending/${sha}`]);
 
   const runs = await Promise.all(Array.from({ length: 4 }, () => syncProcess(dir, ['--census', sha])));
 
   assert.deepEqual(
     [
       runs.map(({ status }) => status),
-      git(dir, ['rev-parse', censusRef]),
-      git(dir, ['for-each-ref', 'refs/tometo-local/pending']),
+      fixtureGit(dir, ['rev-parse', censusRef]),
+      fixtureGit(dir, ['for-each-ref', 'refs/tometo-local/pending']),
     ],
     [[0, 0, 0, 0], pending, ''],
   );
@@ -419,7 +426,7 @@ test("a sync whose fetch finds a fetched shared bed's lock left behind ends behi
   const remote = bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   sync(openClone(dir), { attempts: 1 });
-  git(dir, ['push', '-q', remote, 'HEAD:refs/heads/tometo/beds/any-type']);
+  fixtureGit(dir, ['push', '-q', remote, 'HEAD:refs/heads/tometo/beds/any-type']);
   mkdirSync(join(dir, '.git', 'refs', 'tometo-local', 'shared-beds'), { recursive: true });
   writeFileSync(join(dir, '.git', 'refs', 'tometo-local', 'shared-beds', 'any-type.lock'), '');
 

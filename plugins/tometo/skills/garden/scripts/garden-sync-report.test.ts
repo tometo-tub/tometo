@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
-import { commit, git } from './test-repo.ts';
+import { commit, fixtureGit } from './test-repo.ts';
 import {
   anotherSyncMovesTheCensusFirst,
   bareRemote,
@@ -46,11 +46,11 @@ test('sync says a repository census that is not a census stays local, and how to
 
 test('sync --census says the census stays pending when another sync in this repository moved the census first', (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: dir }, sha, censusText(sha));
   const other = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   writePendingCensus({ path: dir }, other, censusText(other));
-  anotherSyncMovesTheCensusFirst(t, dir, git(dir, ['rev-parse', pendingCensusRef(other)]));
+  anotherSyncMovesTheCensusFirst(t, dir, fixtureGit(dir, ['rev-parse', pendingCensusRef(other)]));
 
   const synced = runGarden(dir, ['sync', '--census', sha]);
 
@@ -62,11 +62,11 @@ test('sync --census says the census stays pending when another sync in this repo
 
 test('open says which claim its sync gave back, and who holds the class', (t) => {
   const { first, second } = sharedPair(t);
-  git(second, ['config', 'tometo.share', 'false']);
+  fixtureGit(second, ['config', 'tometo.share', 'false']);
   claimAnyType(second);
-  git(second, ['config', 'tometo.share', 'true']);
+  fixtureGit(second, ['config', 'tometo.share', 'true']);
   claimAnyType(first);
-  const holder = `writer ${git(first, ['config', 'tometo.writer']).slice(0, 8)}`;
+  const holder = `writer ${fixtureGit(first, ['config', 'tometo.writer']).slice(0, 8)}`;
 
   const opened = runGarden(second, ['open', '--base', 'main']);
 
@@ -80,7 +80,7 @@ test("sync names a bed it left out because the bed does not descend from origin'
   const { dir } = tendedBed(t, { 'checks/any-type.mjs': 'export {};\n' });
   const remote = bareRemote(dir);
   // The base moved on after the bed was made, so the bed does not descend from it.
-  git(dir, ['push', '-q', remote, 'main:refs/heads/tometo/beds/any-type']);
+  fixtureGit(dir, ['push', '-q', remote, 'main:refs/heads/tometo/beds/any-type']);
 
   const synced = runGarden(dir, ['sync']);
 

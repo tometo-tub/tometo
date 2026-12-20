@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { bedsNotes, run } from './garden.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
-import { capturingIo, commit, git, init, scriptRun, summaryOf } from './test-repo.ts';
+import { capturingIo, commit, fixtureGit, init, scriptRun, summaryOf } from './test-repo.ts';
 
 export const gardenScript = join(import.meta.dirname, 'garden.ts');
 
@@ -101,8 +101,8 @@ function pushedRemote(checkout: string): string {
     rmSync(folder, { recursive: true, force: true });
   });
   const remote = join(folder, 'remote.git');
-  git(folder, ['init', '-q', '--bare', remote]);
-  git(checkout, ['push', '-q', remote, 'main']);
+  fixtureGit(folder, ['init', '-q', '--bare', remote]);
+  fixtureGit(checkout, ['push', '-q', remote, 'main']);
 
   return remote;
 }
@@ -144,9 +144,9 @@ export function bareRemote(dir: string): string {
   if (addedTemplateOrigin(dir, remote)) {
     cpSync(templateRemote, remote, { recursive: true });
   } else {
-    git(dirname(dir), ['init', '-q', '--bare', remote]);
-    git(dir, ['remote', 'add', 'origin', remote]);
-    git(dir, ['push', '-q', 'origin', 'main']);
+    fixtureGit(dirname(dir), ['init', '-q', '--bare', remote]);
+    fixtureGit(dir, ['remote', 'add', 'origin', remote]);
+    fixtureGit(dir, ['push', '-q', 'origin', 'main']);
   }
 
   return remote;
@@ -168,8 +168,8 @@ export function sharedPair(t: TestContext): {
 
   // first's main is the template's, so the remote's main is too, as a fetch would write it.
   if (!addedTemplateOrigin(second, remote)) {
-    git(second, ['remote', 'add', 'origin', remote]);
-    git(second, ['fetch', '-q', 'origin']);
+    fixtureGit(second, ['remote', 'add', 'origin', remote]);
+    fixtureGit(second, ['fetch', '-q', 'origin']);
   }
 
   return { first, second, remote };
@@ -178,8 +178,8 @@ export function sharedPair(t: TestContext): {
 export function writeCensusText(garden: string, text: string): void {
   // A census fixture by hand: its commit's identity is not under test, so it reads the repository's config.
   writePendingCensus({ path: garden }, 'fixture', text);
-  git(garden, ['update-ref', censusRef, pendingCensusRef('fixture')]);
-  git(garden, ['update-ref', '-d', pendingCensusRef('fixture')]);
+  fixtureGit(garden, ['update-ref', censusRef, pendingCensusRef('fixture')]);
+  fixtureGit(garden, ['update-ref', '-d', pendingCensusRef('fixture')]);
 }
 
 export function censusText(sha: string, extra: Readonly<Record<string, unknown>> = {}): string {
@@ -236,10 +236,10 @@ export function pendCensus(
   dir: string,
   found: { readonly hits?: Record<string, string[]>; readonly duplicates?: Record<string, string[]> } = {},
 ): { readonly sha: string; readonly pending: string } {
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
   const hits = found.hits ?? {};
   const counts = Object.fromEntries(Object.entries(hits).map(([id, items]) => [id, items.length]));
   writePendingCensus({ path: dir }, sha, censusText(sha, { counts, hits, duplicates: found.duplicates ?? {} }));
 
-  return { sha, pending: git(dir, ['rev-parse', pendingCensusRef(sha)]) };
+  return { sha, pending: fixtureGit(dir, ['rev-parse', pendingCensusRef(sha)]) };
 }

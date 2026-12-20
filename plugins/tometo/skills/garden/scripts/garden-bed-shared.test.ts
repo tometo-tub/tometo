@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
-import { commit, git } from './test-repo.ts';
+import { commit, fixtureGit } from './test-repo.ts';
 import { sharedPair, runGarden } from './test-garden.ts';
 import { claimAnyType } from './test-weeds.ts';
 import { guardedBedRef } from './store-beds.ts';
@@ -19,18 +19,18 @@ function sharedBed(
   readonly rewrite: (more: Readonly<Record<string, string>>) => string;
 } {
   const { first, second, remote } = sharedPair(t);
-  git(first, ['switch', '-q', '-c', 'tended']);
+  fixtureGit(first, ['switch', '-q', '-c', 'tended']);
   const share = (more: Readonly<Record<string, string>>): string => {
     const shared = commit(first, more);
-    git(first, ['push', '-q', '--force', remote, `${shared}:refs/heads/tometo/beds/any-type`]);
+    fixtureGit(first, ['push', '-q', '--force', remote, `${shared}:refs/heads/tometo/beds/any-type`]);
 
     return shared;
   };
   const unshare = (): void => {
-    git(first, ['push', '-q', remote, ':refs/heads/tometo/beds/any-type']);
+    fixtureGit(first, ['push', '-q', remote, ':refs/heads/tometo/beds/any-type']);
   };
   const rewrite = (more: Readonly<Record<string, string>>): string => {
-    git(first, ['switch', '-q', '-c', 'rewritten', 'main']);
+    fixtureGit(first, ['switch', '-q', '-c', 'rewritten', 'main']);
 
     return share(more);
   };
@@ -42,7 +42,7 @@ function sharedBed(
 
 function clearTaken(dir: string): void {
   for (const end of ['from', 'to']) {
-    git(dir, ['update-ref', '-d', `refs/tometo-local/unreviewed/beds/any-type/${end}`]);
+    fixtureGit(dir, ['update-ref', '-d', `refs/tometo-local/unreviewed/beds/any-type/${end}`]);
   }
 }
 
@@ -62,7 +62,7 @@ test('bed with a shared bed and no local branch starts from the shared bed commi
 
 test("bed takes the shared bed's tip the last sync found guarded by origin's host as trusted, recording nothing", (t) => {
   const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
-  git(dir, ['update-ref', guardedBedRef('any-type'), tip]);
+  fixtureGit(dir, ['update-ref', guardedBedRef('any-type'), tip]);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -71,7 +71,7 @@ test("bed takes the shared bed's tip the last sync found guarded by origin's hos
     [0, undefined, true],
     result.stderr,
   );
-  assert.equal(git(dir, ['for-each-ref', 'refs/tometo-local/unreviewed/']), '');
+  assert.equal(fixtureGit(dir, ['for-each-ref', 'refs/tometo-local/unreviewed/']), '');
 });
 
 test("bed extends the commits it took no human cleared to a later tip origin's host guards, and stays untrusted", (t) => {
@@ -79,7 +79,7 @@ test("bed extends the commits it took no human cleared to a later tip origin's h
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
   assert.equal(runGarden(dir, ['sync']).status, 0);
-  git(dir, ['update-ref', guardedBedRef('any-type'), later]);
+  fixtureGit(dir, ['update-ref', guardedBedRef('any-type'), later]);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -96,7 +96,7 @@ test("bed names another clone's commits on every run until a human clears them, 
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   clearTaken(dir);
   const reviewed = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
-  const before = git(bed, ['rev-parse', 'HEAD']);
+  const before = fixtureGit(bed, ['rev-parse', 'HEAD']);
   const later = share({ 'src/c.ts': 'export const c = 3;\n' });
   const merged = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const first = `${String(made.get('start'))}..${tip}`;
@@ -132,10 +132,18 @@ test("bed names another clone's later commits from where they part from the loca
 
 test("bed run again after a base conflict it left for a hand merge still names the other clone's commits", (t) => {
   const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
-  const parted = git(dir, ['rev-parse', 'HEAD']);
+  const parted = fixtureGit(dir, ['rev-parse', 'HEAD']);
   commit(dir, { 'src/a.ts': 'export const a: string = "1";\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 2);
-  git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['merge', '-q', '-X', 'ours', '-m', 'merge main', 'main']);
+  fixtureGit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), [
+    'merge',
+    '-q',
+    '-X',
+    'ours',
+    '-m',
+    'merge main',
+    'main',
+  ]);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -156,7 +164,7 @@ test('bed whose shared bed was rewritten after it took commits no human reviewed
   const { dir, rewrite } = sharedBed(t, { 'package.json': '{ "scripts": { "postinstall": "node x.js" } }\n' });
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const bed = join(dir, '.claude', 'worktrees', 'tometo-any-type');
-  const before = git(bed, ['rev-parse', 'HEAD']);
+  const before = fixtureGit(bed, ['rev-parse', 'HEAD']);
   rewrite({ 'src/y.ts': 'export const y = 1;\n' });
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
@@ -168,14 +176,14 @@ test('bed whose shared bed was rewritten after it took commits no human reviewed
       `no longer holds the commits bed took, ${String(made.get('taken'))}, which no .* clears it with: git -C `,
     ),
   );
-  assert.equal(git(bed, ['rev-parse', 'HEAD']), before);
+  assert.equal(fixtureGit(bed, ['rev-parse', 'HEAD']), before);
 });
 
 test("bed names none of this clone's own commits after it shares its bed back to origin", (t) => {
   const { dir } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const own = commit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), { 'src/own.ts': 'export const own = 1;\n' });
-  git(dir, ['push', '-q', '--force', 'origin', `${own}:refs/heads/tometo/beds/any-type`]);
+  fixtureGit(dir, ['push', '-q', '--force', 'origin', `${own}:refs/heads/tometo/beds/any-type`]);
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
@@ -185,9 +193,9 @@ test("bed names none of this clone's own commits after it shares its bed back to
 test('bed of a new bed after the shared bed landed names nothing, whatever an old bed recorded', (t) => {
   const { dir, tip } = sharedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' });
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
-  git(dir, ['worktree', 'remove', '--force', join(dir, '.claude', 'worktrees', 'tometo-any-type')]);
-  git(dir, ['branch', '-q', '-D', 'tometo/tend/any-type']);
-  git(dir, ['merge', '-q', '--no-edit', tip]);
+  fixtureGit(dir, ['worktree', 'remove', '--force', join(dir, '.claude', 'worktrees', 'tometo-any-type')]);
+  fixtureGit(dir, ['branch', '-q', '-D', 'tometo/tend/any-type']);
+  fixtureGit(dir, ['merge', '-q', '--no-edit', tip]);
 
   const made = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
   const again = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).summary;
@@ -223,12 +231,12 @@ test("bed refused over a merge in progress records none of another clone's later
   assert.equal(runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']).status, 0);
   clearTaken(dir);
   commit(dir, { 'src/z.ts': 'export const z = 1;\n' });
-  git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['merge', '-q', '--no-commit', '--no-ff', 'main']);
+  fixtureGit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['merge', '-q', '--no-commit', '--no-ff', 'main']);
   share({ 'src/c.ts': 'export const c = 3;\n' });
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
-  assert.deepEqual([result.status, git(dir, ['for-each-ref', 'refs/tometo-local/unreviewed/'])], [2, '']);
+  assert.deepEqual([result.status, fixtureGit(dir, ['for-each-ref', 'refs/tometo-local/unreviewed/'])], [2, '']);
 });
 
 test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
@@ -239,7 +247,7 @@ test('bed with a local bed behind the shared bed fast-forwards it', (t) => {
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['rev-parse', 'HEAD']), later);
+  assert.equal(fixtureGit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['rev-parse', 'HEAD']), later);
 });
 
 test('bed with a local bed and a shared bed that both moved merges the shared bed in', (t) => {
@@ -253,7 +261,7 @@ test('bed with a local bed and a shared bed that both moved merges the shared be
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
-    [work, later].map((commitId) => git(bed, ['merge-base', '--is-ancestor', commitId, 'HEAD'])),
+    [work, later].map((commitId) => fixtureGit(bed, ['merge-base', '--is-ancestor', commitId, 'HEAD'])),
     ['', ''],
   );
 });
@@ -273,7 +281,7 @@ test('bed whose shared bed conflicts with the local bed exits 2, names the bed, 
     /^garden: origin's tometo\/beds\/any-type does not merge into .*worktrees[\\/]tometo-any-type cleanly/,
   );
   assert.deepEqual(
-    [git(bed, ['rev-parse', 'HEAD']), git(bed, ['status', '--porcelain', '--untracked-files=no'])],
+    [fixtureGit(bed, ['rev-parse', 'HEAD']), fixtureGit(bed, ['status', '--porcelain', '--untracked-files=no'])],
     [work, ''],
   );
 });
@@ -288,8 +296,8 @@ test('bed whose shared bed conflicts with the base and no local branch exits 2 a
   assert.match(result.stderr, /^garden: main does not merge into .*worktrees[\\/]tometo-any-type cleanly/);
   assert.deepEqual(
     [
-      git(dir, ['rev-parse', 'tometo/tend/any-type']),
-      git(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['status', '--porcelain']),
+      fixtureGit(dir, ['rev-parse', 'tometo/tend/any-type']),
+      fixtureGit(join(dir, '.claude', 'worktrees', 'tometo-any-type'), ['status', '--porcelain']),
     ],
     [tip, ''],
   );

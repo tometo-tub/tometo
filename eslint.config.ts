@@ -25,6 +25,7 @@ const definitions = [
   owned('censusAt', 'plugins/tometo/skills/garden/scripts/census.ts', 'takes a new census of a revision'),
   owned('configOf', 'plugins/tometo/skills/garden/scripts/store-git.ts', "reads a folder's git config"),
   owned('planted', 'plugins/tometo/skills/garden/scripts/test-garden.ts', 'copies a planted garden for a test'),
+  owned('fixtureGit', 'plugins/tometo/skills/garden/scripts/test-repo.ts', "runs git for a test's fixture"),
   owned('scriptRun', 'plugins/tometo/skills/garden/scripts/test-repo.ts', 'runs a garden script as a process'),
   owned('serve', 'plugins/tometo/skills/garden/scripts/test-serve.ts', 'runs an inline script as a server child'),
   owned(
@@ -46,9 +47,6 @@ const definitions = [
 ];
 
 const copies = [
-  // The baseline: copies a later tend pass merges into their owner. The list only shrinks.
-  { file: 'plugins/tometo/skills/garden/scripts/test-repo.ts', name: 'git' },
-  { file: 'tools/hygiene.test.ts', name: 'git' },
   // Kept: the mutate workflow's plan job runs tools/mutate-shards.ts before npm ci, so it imports only Node.js
   // built-ins.
   { file: 'tools/mutate-shards.ts', name: 'git' },

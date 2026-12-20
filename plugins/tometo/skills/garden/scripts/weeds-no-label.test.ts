@@ -1,7 +1,7 @@
 // Run: node --test weeds-no-label.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commit, git } from './test-repo.ts';
+import { commit, fixtureGit } from './test-repo.ts';
 import { writeCensus, writeCensusText } from './test-garden.ts';
 import { cli, comeBack, editCheckByHand, regrownLine, tendedBed } from './test-weeds.ts';
 import { weedId } from './log.ts';
@@ -27,10 +27,10 @@ test('a census the label cannot read leaves a regrown weed queued and listed, it
 
 test('a bed commit the repository no longer holds reads base unknown, not as a check on the base', (t) => {
   const { dir, bed, tip } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
-  git(dir, ['worktree', 'remove', '--force', bed]);
-  git(dir, ['branch', '-D', 'tometo/tend/any-type']);
-  git(dir, ['reflog', 'expire', '--expire=now', '--all']);
-  git(dir, ['gc', '-q', '--prune=now']);
+  fixtureGit(dir, ['worktree', 'remove', '--force', bed]);
+  fixtureGit(dir, ['branch', '-D', 'tometo/tend/any-type']);
+  fixtureGit(dir, ['reflog', 'expire', '--expire=now', '--all']);
+  fixtureGit(dir, ['gc', '-q', '--prune=now']);
 
   const back = comeBack(dir);
 
@@ -82,7 +82,7 @@ test('a census commit that is a branch name, even one shaped like a commit id, r
   const branches = [`${'a'.repeat(40)}x`, `x${'a'.repeat(40)}`, 'a', 'z'.repeat(64)];
 
   const labels = branches.map((branch, line) => {
-    git(dir, ['branch', branch]);
+    fixtureGit(dir, ['branch', branch]);
     writeCensus(dir, branch);
     const where = `src/b.ts:${String(line + 1)}`;
 

@@ -35,7 +35,7 @@ import {
 } from './store-git.ts';
 import { readStrategyVariable } from './store-git-objects.ts';
 import { append, logRef, openClone, plantWriter, readLog, startLog } from './store-log.ts';
-import { commit, git, now, repo, scriptProcess, startedCommands } from './test-repo.ts';
+import { commit, fixtureGit, now, repo, scriptProcess, startedCommands } from './test-repo.ts';
 import { configEnv, planted } from './test-garden.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
 import { cli, cliProcess, script } from './test-weeds.ts';
@@ -180,24 +180,24 @@ test('an event whose clock is past the events the log holds is skipped and named
 test('an append of an event its own reader would skip is refused with the reason, and writes nothing', (t) => {
   const dir = planted(t);
   const clone = openClone(dir);
-  const tip = git(dir, ['rev-parse', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   assert.throws(() => append(clone, () => ({ drafts: [{ ...addDraft(1), layer: 7 }] }), now), {
     message: 'an event to append would be skipped by every reader: layer is not a whole number from 1 to 6',
   });
-  assert.equal(git(dir, ['rev-parse', logRef]), tip);
+  assert.equal(fixtureGit(dir, ['rev-parse', logRef]), tip);
 });
 
 test("an append of an event whose note holds the checkout's path is refused, naming the note, and writes nothing", (t) => {
   const dir = planted(t);
   const clone = openClone(dir);
-  const tip = git(dir, ['rev-parse', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   assert.throws(() => append(clone, () => ({ drafts: [addDraft(1, `copied from ${clone.path}`)] }), now), {
     message:
       'the note holds a path on this machine; the queue is shared with the repository, so write paths repository-relative',
   });
-  assert.equal(git(dir, ['rev-parse', logRef]), tip);
+  assert.equal(fixtureGit(dir, ['rev-parse', logRef]), tip);
 });
 
 test('a recursive tree listing as every git version prints it reads as each entry type, object and path', () => {
@@ -210,9 +210,9 @@ test('a recursive tree listing as every git version prints it reads as each entr
 });
 
 function moveLog(dir: string): string {
-  const tip = git(dir, ['rev-parse', logRef]);
-  const moved = git(dir, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'moved']);
-  git(dir, ['update-ref', logRef, moved]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
+  const moved = fixtureGit(dir, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'moved']);
+  fixtureGit(dir, ['update-ref', logRef, moved]);
 
   return moved;
 }
@@ -238,7 +238,7 @@ test('an append whose log another writer moves after the read plans again on the
   );
 
   assert.deepEqual(
-    [plannedOn.length, plannedOn[1], git(dir, ['rev-parse', `${logRef}^`]), readLog(clone).events.length],
+    [plannedOn.length, plannedOn[1], fixtureGit(dir, ['rev-parse', `${logRef}^`]), readLog(clone).events.length],
     [2, moved, moved, 1],
   );
 });
@@ -320,10 +320,10 @@ test('an append whose ref stays locked while the log has not moved throws git me
 test('an append whose plan adds no events returns that plan and leaves the log where it was', (t) => {
   const dir = planted(t);
   const clone = openClone(dir);
-  const tip = git(dir, ['rev-parse', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   assert.deepEqual(
-    [append(clone, () => ({ drafts: [], said: 'kept' }), now), git(dir, ['rev-parse', logRef])],
+    [append(clone, () => ({ drafts: [], said: 'kept' }), now), fixtureGit(dir, ['rev-parse', logRef])],
     [{ drafts: [], said: 'kept' }, tip],
   );
 });
@@ -370,7 +370,7 @@ test('an append waits for a ref lock another writer releases within a second, an
 
 test('a repository without a writer id is refused with a message that names what is missing and the fix', (t) => {
   const dir = planted(t);
-  git(dir, ['config', '--unset', 'tometo.writer']);
+  fixtureGit(dir, ['config', '--unset', 'tometo.writer']);
 
   assert.throws(() => openClone(dir), /^Error: no writer id \(tometo\.writer\) at .+repo; run garden\.ts open first$/);
 });
@@ -417,10 +417,10 @@ test('a log whose garden.json names no format from 1 up is refused as damaged, n
 
 test('the hooks turned off are those the config names, by their whole name, and no other key', (t) => {
   const dir = repo(t);
-  git(dir, ['config', 'hook.team.lint.event', 'pre-commit']);
-  git(dir, ['config', 'hook.team.lint.command', 'npm run lint']);
-  git(dir, ['config', 'alias.hook.x.command', 'log']);
-  git(dir, ['config', 'hook.other.commandeer', 'x']);
+  fixtureGit(dir, ['config', 'hook.team.lint.event', 'pre-commit']);
+  fixtureGit(dir, ['config', 'hook.team.lint.command', 'npm run lint']);
+  fixtureGit(dir, ['config', 'alias.hook.x.command', 'log']);
+  fixtureGit(dir, ['config', 'hook.other.commandeer', 'x']);
 
   assert.deepEqual(namedHooksOff(dir), ['--config-env=hook.team.lint.enabled=_TOMETO_INTERNAL_HOOK_OFF']);
 });
@@ -473,10 +473,10 @@ test('an add run with GIT_DIR naming another repository lands in the garden log 
   });
 
   assert.deepEqual(
-    [added.status, readLog(openClone(dir)).events.length, git(other, ['for-each-ref', 'refs/tometo'])],
+    [added.status, readLog(openClone(dir)).events.length, fixtureGit(other, ['for-each-ref', 'refs/tometo'])],
     [0, 1, ''],
   );
-  assert.equal(git(dir, ['rev-parse', '--verify', logRef]).length, 40);
+  assert.equal(fixtureGit(dir, ['rev-parse', '--verify', logRef]).length, 40);
 });
 
 test('tometo.name and tometo.email passed in GIT_CONFIG_COUNT sign the commit that adds an event', (t) => {
@@ -492,7 +492,7 @@ test('tometo.name and tometo.email passed in GIT_CONFIG_COUNT sign the commit th
   );
 
   assert.equal(
-    git(dir, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]),
+    fixtureGit(dir, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]),
     'Probe <probe@example.com>|Probe <probe@example.com>',
   );
 });
@@ -500,7 +500,7 @@ test('tometo.name and tometo.email passed in GIT_CONFIG_COUNT sign the commit th
 test('a repository opened from a linked worktree is the one the main checkout opens', (t) => {
   const dir = planted(t);
   const worktree = join(dirname(dir), 'agent-x');
-  git(dir, ['worktree', 'add', '-q', '-b', 'agent-x', worktree]);
+  fixtureGit(dir, ['worktree', 'add', '-q', '-b', 'agent-x', worktree]);
 
   assert.deepEqual(openClone(worktree), openClone(dir));
 });
@@ -531,16 +531,16 @@ test('a repository opened from a folder that does not exist is refused, saying g
 
 test('planting a writer id on a repository that has one keeps its writer id', (t) => {
   const dir = planted(t);
-  const before = git(dir, ['config', 'tometo.writer']);
+  const before = fixtureGit(dir, ['config', 'tometo.writer']);
 
   plantWriter(dir);
 
-  assert.equal(git(dir, ['config', 'tometo.writer']), before);
+  assert.equal(fixtureGit(dir, ['config', 'tometo.writer']), before);
 });
 
 test('a writer id planted during a command is the one that command reads back', (t) => {
   const dir = planted(t);
-  git(dir, ['config', '--unset', 'tometo.writer']);
+  fixtureGit(dir, ['config', '--unset', 'tometo.writer']);
 
   const read = inRun(process.env, () => {
     plantWriter(dir);
@@ -548,14 +548,14 @@ test('a writer id planted during a command is the one that command reads back', 
     return configValue(dir, 'tometo.writer');
   });
 
-  assert.equal(read, git(dir, ['config', 'tometo.writer']));
+  assert.equal(read, fixtureGit(dir, ['config', 'tometo.writer']));
 });
 
 test('a planted log holds format 1 in garden.json, in a commit named garden: log', (t) => {
   const dir = planted(t);
 
   assert.deepEqual(
-    [git(dir, ['show', `${logRef}:garden.json`]), git(dir, ['log', '-1', '--format=%s', logRef])],
+    [fixtureGit(dir, ['show', `${logRef}:garden.json`]), fixtureGit(dir, ['log', '-1', '--format=%s', logRef])],
     ['{"format":1}', 'garden: log'],
   );
 });
@@ -591,7 +591,7 @@ test('a command run inside another leaves the outer one its own environment when
 
 test('a setting with a subsection is read whatever the case of its section and name, and only by its own subsection', (t) => {
   const dir = repo(t);
-  git(dir, ['config', 'garden.Main.note', 'kept']);
+  fixtureGit(dir, ['config', 'garden.Main.note', 'kept']);
 
   assert.deepEqual([configValue(dir, 'GARDEN.Main.NOTE'), configValue(dir, 'garden.main.note')], ['kept', undefined]);
 });
@@ -604,7 +604,7 @@ test('a command that throws leaves the process environment to the calls after it
   };
 
   assert.throws(() => inRun(configEnv([['user.name', 'Inside']]), failing), /stopped/);
-  assert.equal(configValue(dir, 'user.name'), git(dir, ['config', 'user.name']));
+  assert.equal(configValue(dir, 'user.name'), fixtureGit(dir, ['config', 'user.name']));
 });
 
 test('tometo.name without tometo.email leaves the commit to tometo with no address', (t) => {
@@ -644,7 +644,7 @@ test('tometo.name and tometo.email passed in GIT_CONFIG_PARAMETERS sign the comm
 
 test('a tometo.name holding a line break is refused, naming the setting, and writes nothing', (t) => {
   const dir = planted(t);
-  const tip = git(dir, ['rev-parse', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   assert.throws(
     () => {
@@ -658,7 +658,7 @@ test('a tometo.name holding a line break is refused, naming the setting, and wri
     },
     { message: 'tometo.name holds a line break, < or >, which a commit cannot name; change it' },
   );
-  assert.equal(git(dir, ['rev-parse', logRef]), tip);
+  assert.equal(fixtureGit(dir, ['rev-parse', logRef]), tip);
 });
 
 test('a tometo.email holding > is refused, naming the setting', (t) => {
@@ -696,7 +696,7 @@ test('a tometo.name holding < is refused, naming the setting', (t) => {
 });
 
 function identityOfLog(dir: string): string {
-  return git(dir, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]);
+  return fixtureGit(dir, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', logRef]);
 }
 
 test('an append commits as tometo with no address, whatever user.name and user.email say', (t) => {
@@ -718,7 +718,7 @@ function assertDatedNowInUtc(dir: string, env: NodeJS.ProcessEnv): void {
 
   appendIn(dir, env);
   const after = Math.ceil(Date.now() / 1000);
-  const [authorTime = '', committerTime = '', authorZone, committerZone] = git(dir, [
+  const [authorTime = '', committerTime = '', authorZone, committerZone] = fixtureGit(dir, [
     'log',
     '-1',
     '--format=%at %ct %ad %cd',
@@ -764,16 +764,16 @@ test('an append starts git only to read the log and to write it, as the open rea
 
 test('a start of the log that another writer beat keeps the log that writer started', (t) => {
   const dir = planted(t);
-  const tip = git(dir, ['rev-parse', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   startLog({ path: dir });
 
-  assert.equal(git(dir, ['rev-parse', logRef]), tip);
+  assert.equal(fixtureGit(dir, ['rev-parse', logRef]), tip);
 });
 
 test("a start of the log that fails while there is still no log throws git's message", (t) => {
   const dir = planted(t);
-  git(dir, ['update-ref', '-d', logRef]);
+  fixtureGit(dir, ['update-ref', '-d', logRef]);
   writeFileSync(join(dir, '.git', 'refs', 'tometo', 'log.lock'), '');
 
   assert.throws(
@@ -786,14 +786,14 @@ test("a start of the log that fails while there is still no log throws git's mes
 
 test('openClone refuses a repository whose garden log is gone, before anything reads it', (t) => {
   const dir = planted(t);
-  git(dir, ['update-ref', '-d', logRef]);
+  fixtureGit(dir, ['update-ref', '-d', logRef]);
 
   assert.throws(() => openClone(dir), { message: /^no garden in .*repo; run garden\.ts open first$/ });
 });
 
 test('a repository whose garden log is gone is refused, naming the repository and the fix', (t) => {
   const dir = planted(t);
-  git(dir, ['update-ref', '-d', logRef]);
+  fixtureGit(dir, ['update-ref', '-d', logRef]);
 
   assert.throws(() => readLog(openClone(dir)), {
     message: /^no garden in .*repo; run garden\.ts open first$/,
@@ -836,17 +836,17 @@ test("an ancestry question about a commit git does not know is an error with git
 
 test('a move of the log that another writer deleted first is lost to that writer, not an error', (t) => {
   const dir = planted(t);
-  const tip = git(dir, ['rev-parse', logRef]);
-  git(dir, ['update-ref', '-d', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
+  fixtureGit(dir, ['update-ref', '-d', logRef]);
 
   assert.equal(moveRefIfStill(dir, logRef, tip, tip), false);
 });
 
 test('a move of the log that another writer made to the same commit first counts as moved', (t) => {
   const dir = planted(t);
-  const tip = git(dir, ['rev-parse', logRef]);
-  const next = git(dir, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'next']);
-  git(dir, ['update-ref', logRef, next]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
+  const next = fixtureGit(dir, ['commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'next']);
+  fixtureGit(dir, ['update-ref', logRef, next]);
 
   assert.equal(moveRefIfStill(dir, logRef, next, tip), true);
 });
@@ -883,7 +883,7 @@ test('a batch read of a missing object whose name holds a space reads it as miss
 
 test('an event file whose object is not a file is refused, naming the type git read for it', (t) => {
   const dir = planted(t);
-  const tree = git(dir, ['rev-parse', `${logRef}^{tree}`]);
+  const tree = fixtureGit(dir, ['rev-parse', `${logRef}^{tree}`]);
   writeEntriesToLogByHand(dir, [`100644 ${tree}\tevents/50/tree.json`]);
 
   assert.throws(() => readLog(openClone(dir)), {

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { commit, git, repo } from './test-repo.ts';
+import { commit, fixtureGit, repo } from './test-repo.ts';
 import { configEnv, runGarden, writeCensus } from './test-garden.ts';
 import { cli, cliChecked, comeBack, eslintConfig, regrownLine, tendedBed } from './test-weeds.ts';
 import { weedId } from './log.ts';
@@ -13,9 +13,9 @@ test('a check whose file the base deleted after the bed landed is not on the bas
   const check = { 'eslint.config.mjs': "export default [{ rules: { 'no-explicit-any': 'error' } }];\n" };
   const { dir, tip } = tendedBed(t, check);
   commit(dir, check);
-  git(dir, ['rm', '-q', 'eslint.config.mjs']);
-  git(dir, ['commit', '-q', '-m', 'x']);
-  writeCensus(dir, git(dir, ['rev-parse', 'HEAD']));
+  fixtureGit(dir, ['rm', '-q', 'eslint.config.mjs']);
+  fixtureGit(dir, ['commit', '-q', '-m', 'x']);
+  writeCensus(dir, fixtureGit(dir, ['rev-parse', 'HEAD']));
 
   const back = comeBack(dir);
 
@@ -80,9 +80,9 @@ test('a check the bed took from an unrelated history it merged is not on the bas
   const { dir, bed } = tendedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' }, ['eslint.config.mjs']);
   const other = repo(t);
   commit(other, { 'eslint.config.mjs': eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }") });
-  git(bed, ['fetch', '-q', other, 'main']);
-  git(bed, ['merge', '-q', '--allow-unrelated-histories', '-X', 'theirs', '-m', 'x', 'FETCH_HEAD']);
-  const tip = git(bed, ['rev-parse', 'HEAD']);
+  fixtureGit(bed, ['fetch', '-q', other, 'main']);
+  fixtureGit(bed, ['merge', '-q', '--allow-unrelated-histories', '-X', 'theirs', '-m', 'x', 'FETCH_HEAD']);
+  const tip = fixtureGit(bed, ['rev-parse', 'HEAD']);
   comeBack(dir);
   cliChecked(dir, ['claim', '--class', 'any-type']);
   cliChecked(dir, [
@@ -107,7 +107,7 @@ test('a check the bed and the base both took from the same older unrelated histo
   const { dir, bed } = tendedBed(t, { 'src/a.ts': 'export const a: number = 1;\n' }, ['eslint.config.mjs']);
   const other = repo(t);
   writeFileSync(join(other, 'eslint.config.mjs'), eslintConfig("['src/**']", "{ 'no-explicit-any': 'error' }"));
-  git(other, ['add', '-A']);
+  fixtureGit(other, ['add', '-A']);
   const olderThanTheFork = {
     ...process.env,
     GIT_AUTHOR_DATE: '2001-01-01T00:00:00Z',
@@ -115,11 +115,11 @@ test('a check the bed and the base both took from the same older unrelated histo
   };
   assert.equal(spawnSync('git', ['commit', '-q', '-m', 'x'], { cwd: other, env: olderThanTheFork }).status, 0);
   for (const checkout of [bed, dir]) {
-    git(checkout, ['fetch', '-q', other, 'main']);
-    git(checkout, ['merge', '-q', '--allow-unrelated-histories', '-X', 'theirs', '-m', 'x', 'FETCH_HEAD']);
+    fixtureGit(checkout, ['fetch', '-q', other, 'main']);
+    fixtureGit(checkout, ['merge', '-q', '--allow-unrelated-histories', '-X', 'theirs', '-m', 'x', 'FETCH_HEAD']);
   }
-  const tip = git(bed, ['rev-parse', 'HEAD']);
-  writeCensus(dir, git(dir, ['rev-parse', 'HEAD']));
+  const tip = fixtureGit(bed, ['rev-parse', 'HEAD']);
+  writeCensus(dir, fixtureGit(dir, ['rev-parse', 'HEAD']));
   comeBack(dir);
   cliChecked(dir, ['claim', '--class', 'any-type']);
   cliChecked(dir, [
@@ -225,9 +225,9 @@ test('a check path holding glob characters names that one file, not the files th
 
 test('a checkout cloned without every object never fetches for the label', (t) => {
   const { dir, bed } = tendedBed(t, { 'checks/any-type.test.mjs': 'export {};\n' });
-  git(dir, ['config', 'uploadpack.allowFilter', 'true']);
+  fixtureGit(dir, ['config', 'uploadpack.allowFilter', 'true']);
   const partial = join(dirname(dir), 'partial');
-  git(dirname(dir), [
+  fixtureGit(dirname(dir), [
     'clone',
     '-q',
     '--filter=blob:none',
@@ -236,7 +236,7 @@ test('a checkout cloned without every object never fetches for the label', (t) =
     `file://${dir.replaceAll('\\', '/')}`,
     partial,
   ]);
-  const census = git(partial, ['rev-parse', 'HEAD']);
+  const census = fixtureGit(partial, ['rev-parse', 'HEAD']);
   const elsewhere = commit(bed, { 'src/c.ts': 'export const c = 1;\n' });
   comeBack(dir);
   cliChecked(dir, ['claim', '--class', 'any-type']);

@@ -16,7 +16,7 @@ import { readStrategyVariable } from './store-git-objects.ts';
 import { logRef } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import type { BaseFacts } from './garden.ts';
-import { commit, git, repo, startedCommands, startedGits } from './test-repo.ts';
+import { commit, fixtureGit, repo, startedCommands, startedGits } from './test-repo.ts';
 import {
   bareRemote,
   configEnv,
@@ -107,7 +107,7 @@ test('a branch only origin has is read as origin/<name>', () => {
 test('open without a base reports main while a feature branch is checked out', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  git(dir, ['switch', '-q', '-c', 'feature/x']);
+  fixtureGit(dir, ['switch', '-q', '-c', 'feature/x']);
 
   const result = runGarden(dir, ['open']);
 
@@ -118,13 +118,13 @@ test('open without a base reports main while a feature branch is checked out', (
 test('open in a clone of a hosted repository reports its default branch while a feature branch is checked out', (t) => {
   const source = repo(t);
   commit(source, { 'src/a.ts': 'export const a = 1;\n' });
-  git(source, ['switch', '-q', '-c', 'trunk']);
+  fixtureGit(source, ['switch', '-q', '-c', 'trunk']);
   const clone = join(dirname(source), 'clone');
-  git(dirname(source), ['clone', '-q', source, clone]);
-  git(clone, ['remote', 'set-url', 'origin', 'https://example.invalid/repo.git']);
-  git(clone, ['config', 'user.name', 'test']);
-  git(clone, ['config', 'user.email', 'test@example.com']);
-  git(clone, ['switch', '-q', '-c', 'feature/x']);
+  fixtureGit(dirname(source), ['clone', '-q', source, clone]);
+  fixtureGit(clone, ['remote', 'set-url', 'origin', 'https://example.invalid/repo.git']);
+  fixtureGit(clone, ['config', 'user.name', 'test']);
+  fixtureGit(clone, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(clone, ['switch', '-q', '-c', 'feature/x']);
 
   const result = runGarden(clone, ['open']);
 
@@ -136,11 +136,11 @@ test('open in a clone whose origin/HEAD names a commit, not a branch, falls back
   const source = repo(t);
   const head = commit(source, { 'src/a.ts': 'export const a = 1;\n' });
   const clone = join(dirname(source), 'clone');
-  git(dirname(source), ['clone', '-q', source, clone]);
-  git(clone, ['remote', 'set-url', 'origin', 'https://example.invalid/repo.git']);
-  git(clone, ['update-ref', '--no-deref', 'refs/remotes/origin/HEAD', head]);
-  git(clone, ['config', 'user.name', 'test']);
-  git(clone, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(dirname(source), ['clone', '-q', source, clone]);
+  fixtureGit(clone, ['remote', 'set-url', 'origin', 'https://example.invalid/repo.git']);
+  fixtureGit(clone, ['update-ref', '--no-deref', 'refs/remotes/origin/HEAD', head]);
+  fixtureGit(clone, ['config', 'user.name', 'test']);
+  fixtureGit(clone, ['config', 'user.email', 'test@example.com']);
 
   const result = runGarden(clone, ['open']);
 
@@ -150,8 +150,8 @@ test('open in a clone whose origin/HEAD names a commit, not a branch, falls back
 
 test('open without a base reports the base the last census recorded', (t) => {
   const dir = planted(t);
-  git(dir, ['branch', 'release']);
-  git(dir, ['switch', '-q', '-c', 'feature/x']);
+  fixtureGit(dir, ['branch', 'release']);
+  fixtureGit(dir, ['switch', '-q', '-c', 'feature/x']);
   writeCensus(dir, 'a'.repeat(40), 'release');
 
   const result = runGarden(dir, ['open']);
@@ -162,11 +162,11 @@ test('open without a base reports the base the last census recorded', (t) => {
 
 test('open without a base reports the base of the census its sync just fetched from origin', (t) => {
   const { first, second } = sharedPair(t);
-  git(first, ['branch', 'release']);
-  git(first, ['push', '-q', 'origin', 'release']);
-  writeCensus(first, git(first, ['rev-parse', 'release']), 'release');
+  fixtureGit(first, ['branch', 'release']);
+  fixtureGit(first, ['push', '-q', 'origin', 'release']);
+  writeCensus(first, fixtureGit(first, ['rev-parse', 'release']), 'release');
   assert.equal(runGarden(first, ['sync']).summary.get('shared'), 'synced');
-  git(second, ['fetch', '-q', 'origin']);
+  fixtureGit(second, ['fetch', '-q', 'origin']);
 
   const result = runGarden(second, ['open']);
 
@@ -178,14 +178,14 @@ test('open plants the garden log, holding only its format file', (t) => {
   const dir = planted(t);
 
   assert.deepEqual(
-    [git(dir, ['ls-tree', '-r', '--name-only', logRef]), git(dir, ['show', `${logRef}:garden.json`])],
+    [fixtureGit(dir, ['ls-tree', '-r', '--name-only', logRef]), fixtureGit(dir, ['show', `${logRef}:garden.json`])],
     ['garden.json', '{"format":1}'],
   );
 });
 
 test('open gives a new clone a writer id of its own, which a second open keeps', (t) => {
   const dir = planted(t);
-  const writer = git(dir, ['config', 'tometo.writer']);
+  const writer = fixtureGit(dir, ['config', 'tometo.writer']);
   const other = repo(t);
   commit(other, { 'src/a.ts': 'export const a = 1;\n' });
   runGarden(other, ['open', '--base', 'main']);
@@ -193,30 +193,30 @@ test('open gives a new clone a writer id of its own, which a second open keeps',
   runGarden(dir, ['open', '--base', 'main']);
 
   assert.match(writer, /^[0-9a-f-]{36}$/);
-  assert.equal(git(dir, ['config', 'tometo.writer']), writer);
-  assert.notEqual(git(other, ['config', 'tometo.writer']), writer);
+  assert.equal(fixtureGit(dir, ['config', 'tometo.writer']), writer);
+  assert.notEqual(fixtureGit(other, ['config', 'tometo.writer']), writer);
 });
 
 test('open plants the garden log in a garden planted before it held one', (t) => {
   const dir = planted(t);
-  git(dir, ['update-ref', '-d', logRef]);
+  fixtureGit(dir, ['update-ref', '-d', logRef]);
 
   const result = runGarden(dir, ['open', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(dir, ['show', `${logRef}:garden.json`]), '{"format":1}');
+  assert.equal(fixtureGit(dir, ['show', `${logRef}:garden.json`]), '{"format":1}');
 });
 
 test('open gives a writer id to a clone whose log has lost it, and keeps the log', (t) => {
   const dir = planted(t);
-  const log = git(dir, ['rev-parse', logRef]);
-  git(dir, ['config', '--unset', 'tometo.writer']);
+  const log = fixtureGit(dir, ['rev-parse', logRef]);
+  fixtureGit(dir, ['config', '--unset', 'tometo.writer']);
 
   const result = runGarden(dir, ['open', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(git(dir, ['config', 'tometo.writer']), /^[0-9a-f-]{36}$/);
-  assert.equal(git(dir, ['rev-parse', logRef]), log);
+  assert.match(fixtureGit(dir, ['config', 'tometo.writer']), /^[0-9a-f-]{36}$/);
+  assert.equal(fixtureGit(dir, ['rev-parse', logRef]), log);
 });
 
 test("open leaves the repository's branches, HEAD, index and files as they were", (t) => {
@@ -224,9 +224,9 @@ test("open leaves the repository's branches, HEAD, index and files as they were"
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
   writeFileSync(join(dir, 'src', 'a.ts'), 'export const a = 2;\n');
   const before = [
-    git(dir, ['for-each-ref', 'refs/heads', 'refs/tags']),
-    git(dir, ['rev-parse', 'HEAD']),
-    git(dir, ['status', '--porcelain']),
+    fixtureGit(dir, ['for-each-ref', 'refs/heads', 'refs/tags']),
+    fixtureGit(dir, ['rev-parse', 'HEAD']),
+    fixtureGit(dir, ['status', '--porcelain']),
   ];
 
   const result = runGarden(dir, ['open', '--base', 'main']);
@@ -234,9 +234,9 @@ test("open leaves the repository's branches, HEAD, index and files as they were"
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
     [
-      git(dir, ['for-each-ref', 'refs/heads', 'refs/tags']),
-      git(dir, ['rev-parse', 'HEAD']),
-      git(dir, ['status', '--porcelain']),
+      fixtureGit(dir, ['for-each-ref', 'refs/heads', 'refs/tags']),
+      fixtureGit(dir, ['rev-parse', 'HEAD']),
+      fixtureGit(dir, ['status', '--porcelain']),
     ],
     before,
   );
@@ -258,7 +258,7 @@ test('open on a repository whose config git cannot read exits 2 with the error g
 test('open plants the garden in a repository with no user.email, as the garden commits name their own author', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  git(dir, ['config', 'user.email', '']);
+  fixtureGit(dir, ['config', 'user.email', '']);
 
   const result = runGarden(dir, ['open']);
 
@@ -275,7 +275,7 @@ test('open in a repository with no origin reports the garden as local', (t) => {
 
 test('open to an origin it cannot reach prints offline with what git said', (t) => {
   const dir = planted(t);
-  git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
 
   const result = runGarden(dir, ['open', '--base', 'main']);
 
@@ -296,8 +296,8 @@ test('open pushes the events a run appended but never shared, as after a crash b
   const result = runGarden(dir, ['open', '--base', 'main']);
 
   assert.deepEqual(
-    [result.summary.get('shared'), git(remote, ['rev-parse', logRef])],
-    ['synced', git(dir, ['rev-parse', logRef])],
+    [result.summary.get('shared'), fixtureGit(remote, ['rev-parse', logRef])],
+    ['synced', fixtureGit(dir, ['rev-parse', logRef])],
   );
 });
 
@@ -306,19 +306,19 @@ test('a garden planted in a clone of depth 1 fetches and pushes the garden log',
   commit(source, { 'src/a.ts': 'export const a = 1;\n' });
   commit(source, { 'src/b.ts': 'export const b = 1;\n' });
   const remote = join(dirname(source), 'remote.git');
-  git(dirname(source), ['clone', '-q', '--bare', source, remote]);
+  fixtureGit(dirname(source), ['clone', '-q', '--bare', source, remote]);
   const clone = join(dirname(source), 'clone');
-  git(dirname(source), ['clone', '-q', '--depth', '1', `file://${remote.replaceAll('\\', '/')}`, clone]);
-  git(clone, ['config', 'user.name', 'test']);
-  git(clone, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(dirname(source), ['clone', '-q', '--depth', '1', `file://${remote.replaceAll('\\', '/')}`, clone]);
+  fixtureGit(clone, ['config', 'user.name', 'test']);
+  fixtureGit(clone, ['config', 'user.email', 'test@example.com']);
   assert.equal(runGarden(clone, ['open']).summary.get('shared'), 'synced');
   cli(clone, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
 
   const result = runGarden(clone, ['sync']);
 
   assert.deepEqual(
-    [result.summary.get('shared'), result.summary.get('events'), git(remote, ['rev-parse', logRef])],
-    ['synced', 1, git(clone, ['rev-parse', logRef])],
+    [result.summary.get('shared'), result.summary.get('events'), fixtureGit(remote, ['rev-parse', logRef])],
+    ['synced', 1, fixtureGit(clone, ['rev-parse', logRef])],
   );
 });
 
@@ -326,8 +326,8 @@ test('open names a shared census that is not a census, leaves it out, and still 
   const dir = planted(t);
   const remote = bareRemote(dir);
   writePendingCensus({ path: dir }, 'bad', '{"rev":"main"}\n');
-  git(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
-  git(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
+  fixtureGit(dir, ['push', '-q', remote, `${pendingCensusRef('bad')}:${censusRef}`]);
+  fixtureGit(dir, ['update-ref', '-d', pendingCensusRef('bad')]);
 
   const result = runGarden(dir, ['open', '--base', 'main']);
 
@@ -352,7 +352,7 @@ test('an unknown command is a usage error and plants no garden', (t) => {
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /usage/);
-  assert.equal(git(dir, ['for-each-ref', 'refs/tometo']), '');
+  assert.equal(fixtureGit(dir, ['for-each-ref', 'refs/tometo']), '');
 });
 
 test('an argument the command does not take is a usage error, not ignored', (t) => {
@@ -361,7 +361,7 @@ test('an argument the command does not take is a usage error, not ignored', (t) 
 
   const branchWithoutFlag = runGarden(dir, ['open', 'develop']);
   const messageOnOpen = runGarden(dir, ['open', '--message', 'garden: watch']);
-  const plantedAnyway = git(dir, ['for-each-ref', 'refs/tometo']) !== '';
+  const plantedAnyway = fixtureGit(dir, ['for-each-ref', 'refs/tometo']) !== '';
   const opened = runGarden(dir, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
   const baseOnSync = runGarden(dir, ['sync', '--census', 'a'.repeat(40), '--base', 'main']);
@@ -379,7 +379,7 @@ test('--class belongs to bed alone, and --message to no command', (t) => {
   const messageOnBed = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main', '--message', 'garden: watch']);
 
   assert.deepEqual([classOnOpen.status, classOnSync.status, messageOnBed.status], [2, 2, 2]);
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('--census and --seeded belong to sync alone', (t) => {
@@ -404,17 +404,17 @@ test('bed without --class or without --base is a usage error, not an open', (t) 
 
   assert.deepEqual([withoutBase.status, withoutClass.status], [2, 2]);
   assert.match(withoutClass.stderr, /usage/);
-  assert.equal(git(dir, ['branch', '--list', 'tometo/*']), '');
+  assert.equal(fixtureGit(dir, ['branch', '--list', 'tometo/*']), '');
 });
 
 test('open in a clone with no local main reports origin/main', (t) => {
   const source = repo(t);
   commit(source, { 'src/a.ts': 'export const a = 1;\n' });
-  git(source, ['switch', '-q', '-c', 'milestone/M1']);
+  fixtureGit(source, ['switch', '-q', '-c', 'milestone/M1']);
   const clone = join(dirname(source), 'clone');
-  git(dirname(source), ['clone', '-q', source, clone]);
-  git(clone, ['config', 'user.name', 'test']);
-  git(clone, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(dirname(source), ['clone', '-q', source, clone]);
+  fixtureGit(clone, ['config', 'user.name', 'test']);
+  fixtureGit(clone, ['config', 'user.email', 'test@example.com']);
 
   const result = runGarden(clone, ['open']);
 
@@ -425,11 +425,11 @@ test('open in a clone with no local main reports origin/main', (t) => {
 test('open in a clone of a file: URL passes over the branch the source had checked out', (t) => {
   const source = repo(t);
   commit(source, { 'src/a.ts': 'export const a = 1;\n' });
-  git(source, ['switch', '-q', '-c', 'milestone/M1']);
+  fixtureGit(source, ['switch', '-q', '-c', 'milestone/M1']);
   const clone = join(dirname(source), 'clone');
-  git(dirname(source), ['clone', '-q', `file://${source.replaceAll('\\', '/')}`, clone]);
-  git(clone, ['config', 'user.name', 'test']);
-  git(clone, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(dirname(source), ['clone', '-q', `file://${source.replaceAll('\\', '/')}`, clone]);
+  fixtureGit(clone, ['config', 'user.name', 'test']);
+  fixtureGit(clone, ['config', 'user.email', 'test@example.com']);
 
   const result = runGarden(clone, ['open']);
 
@@ -440,8 +440,8 @@ test('open in a clone of a file: URL passes over the branch the source had check
 test('open in a repository with master and a branch features/main uses master, not an origin/main', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  git(dir, ['branch', '-q', '-m', 'master']);
-  git(dir, ['branch', '-q', 'features/main']);
+  fixtureGit(dir, ['branch', '-q', '-m', 'master']);
+  fixtureGit(dir, ['branch', '-q', 'features/main']);
 
   const result = runGarden(dir, ['open']);
 
@@ -467,9 +467,9 @@ test('open in a clone takes --base HEAD as the commit checked out, not origin/HE
   const source = repo(t);
   commit(source, { 'src/a.ts': 'export const a = 1;\n' });
   const clone = join(dirname(source), 'clone');
-  git(dirname(source), ['clone', '-q', source, clone]);
-  git(clone, ['config', 'user.name', 'test']);
-  git(clone, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(dirname(source), ['clone', '-q', source, clone]);
+  fixtureGit(clone, ['config', 'user.name', 'test']);
+  fixtureGit(clone, ['config', 'user.email', 'test@example.com']);
 
   const result = runGarden(clone, ['open', '--base', 'HEAD']);
 
@@ -490,25 +490,25 @@ test('open with a base that names no branch is an error that names it', (t) => {
 test('open refuses a base whose name the agent could not pass to a shell as it is', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  git(dir, ['branch', 'x$(id)']);
+  fixtureGit(dir, ['branch', 'x$(id)']);
 
   const result = runGarden(dir, ['open', '--base', 'x$(id)']);
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /x\$\(id\)/);
-  assert.equal(git(dir, ['for-each-ref', 'refs/tometo']), '');
+  assert.equal(fixtureGit(dir, ['for-each-ref', 'refs/tometo']), '');
 });
 
 test('open refuses a base whose first character a shell would expand', (t) => {
   const dir = repo(t);
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
-  git(dir, ['branch', '$HOME']);
+  fixtureGit(dir, ['branch', '$HOME']);
 
   const result = runGarden(dir, ['open', '--base', '$HOME']);
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /\$HOME has characters a shell would expand/);
-  assert.equal(git(dir, ['for-each-ref', 'refs/tometo']), '');
+  assert.equal(fixtureGit(dir, ['for-each-ref', 'refs/tometo']), '');
 });
 
 for (const [from, worktreeOf] of [
@@ -518,7 +518,7 @@ for (const [from, worktreeOf] of [
   test(`open from ${from} uses the garden of the main checkout`, (t) => {
     const dir = planted(t);
     const worktree = worktreeOf(dir);
-    git(dir, ['worktree', 'add', '-q', '--detach', worktree, 'main']);
+    fixtureGit(dir, ['worktree', 'add', '-q', '--detach', worktree, 'main']);
 
     const result = runGarden(worktree, ['open', '--base', 'main']);
 
@@ -645,8 +645,8 @@ test('open run with GIT_DIR set, as from a git hook, plants the garden and leave
   const result = runGarden(dir, ['open', '--base', 'main'], { ...process.env, GIT_DIR: join(dir, '.git') });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(dir, ['branch', '--show-current']), 'main');
-  assert.equal(git(dir, ['show', `${logRef}:garden.json`]), '{"format":1}');
+  assert.equal(fixtureGit(dir, ['branch', '--show-current']), 'main');
+  assert.equal(fixtureGit(dir, ['show', `${logRef}:garden.json`]), '{"format":1}');
 });
 
 test('open reads the identity from the repository even with GIT_CONFIG naming another config file', (t) => {
@@ -664,15 +664,15 @@ test('open reads the identity from the repository even with GIT_CONFIG naming an
 test('open in a checkout whose git folder lives elsewhere plants the garden in that git folder', (t) => {
   const parent = dirname(repo(t));
   const checkout = join(parent, 'separate');
-  git(parent, ['init', '-q', '-b', 'main', '--separate-git-dir', join(parent, 'separate.git'), checkout]);
-  git(checkout, ['config', 'user.email', 'test@example.com']);
-  git(checkout, ['config', 'user.name', 'test']);
+  fixtureGit(parent, ['init', '-q', '-b', 'main', '--separate-git-dir', join(parent, 'separate.git'), checkout]);
+  fixtureGit(checkout, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(checkout, ['config', 'user.name', 'test']);
   commit(checkout, { 'src/a.ts': 'export const a = 1;\n' });
 
   const result = runGarden(checkout, ['open', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(join(parent, 'separate.git'), ['show', `${logRef}:garden.json`]), '{"format":1}');
+  assert.equal(fixtureGit(join(parent, 'separate.git'), ['show', `${logRef}:garden.json`]), '{"format":1}');
 });
 
 test('open on an existing garden plants nothing new', (t) => {
@@ -680,13 +680,13 @@ test('open on an existing garden plants nothing new', (t) => {
   commit(dir, { 'src/a.ts': 'export const a = 1;\n' });
   const first = runGarden(dir, ['open', '--base', 'main']);
   assert.equal(first.status, 0, first.stderr);
-  const log = git(dir, ['rev-parse', logRef]);
+  const log = fixtureGit(dir, ['rev-parse', logRef]);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 
   const second = runGarden(dir, ['open', '--base', 'main']);
 
   assert.equal(second.status, 0, second.stderr);
-  assert.deepEqual([second.summary.get('created'), git(dir, ['rev-parse', logRef])], [false, log]);
+  assert.deepEqual([second.summary.get('created'), fixtureGit(dir, ['rev-parse', logRef])], [false, log]);
 });
 
 test('open plants the garden in the repository itself and reports the main checkout as its checkout', (t) => {
@@ -718,7 +718,7 @@ test('open hides the beds from git status with a line in info/exclude, written o
   writeFileSync(join(dir, '.claude', 'worktrees', 'tometo-any-type', 'x.ts'), '');
 
   assert.deepEqual(
-    [readFileSync(exclude, 'utf8'), git(dir, ['status', '--porcelain'])],
+    [readFileSync(exclude, 'utf8'), fixtureGit(dir, ['status', '--porcelain'])],
     ['*.log\n/.claude/worktrees/\n', ''],
   );
 });

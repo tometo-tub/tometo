@@ -6,7 +6,7 @@ import { logRef, openClone } from './store-log.ts';
 import { censusRef, writePendingCensus } from './store-census.ts';
 import { sync } from './store-sync.ts';
 import { writeToLogByHand } from './test-log.ts';
-import { commit, git, inRunReadingThrough, startedCommands, startedGits } from './test-repo.ts';
+import { commit, fixtureGit, inRunReadingThrough, startedCommands, startedGits } from './test-repo.ts';
 import { bareRemote, censusText, planted, sharedPair } from './test-garden.ts';
 import { addWeed, bedFromMain, cli } from './test-weeds.ts';
 
@@ -20,7 +20,7 @@ function withALogACensusAndABedToShare(t: TestContext): {
   addWeed(first, 'src/a.ts:1');
   addWeed(second, 'src/b.ts:1');
   const tip = commit(bedFromMain(second, 'any-type'), { 'checks/any-type.mjs': 'export {};\n' });
-  git(second, ['config', 'tometo.share', 'false']);
+  fixtureGit(second, ['config', 'tometo.share', 'false']);
   assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
   const closed = cli(second, [
     'close-class',
@@ -32,8 +32,8 @@ function withALogACensusAndABedToShare(t: TestContext): {
     'checks/any-type.mjs',
   ]);
   assert.equal(closed.status, 0, closed.stderr);
-  git(second, ['config', 'tometo.share', 'true']);
-  const base = git(second, ['rev-parse', 'HEAD']);
+  fixtureGit(second, ['config', 'tometo.share', 'true']);
+  const base = fixtureGit(second, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: second }, base, censusText(base));
 
   return { first, second, base };
@@ -44,7 +44,7 @@ test('a sync turns the hooks and signing off for the gits that write, and for no
   writeToLogByHand(first, 'garden.json', '{ "format": 1 }');
   sync(openClone(first), { attempts: 1 });
   // With the key set, the sync also asks git remote get-url.
-  git(second, ['config', 'transfer.credentialsInUrl', 'die']);
+  fixtureGit(second, ['config', 'transfer.credentialsInUrl', 'die']);
   const started = startedGits(t);
 
   inRunReadingThrough('spawn', () => sync(openClone(second), { attempts: 1, census: base }));
