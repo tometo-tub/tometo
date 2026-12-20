@@ -55,6 +55,11 @@ export function hasText(text: string): boolean {
   return text.trim() !== '';
 }
 
+// Number() also reads hex, exponents and padding.
+export function wholeNumber(text: string): number {
+  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
+}
+
 const strongestLayer = 1;
 const layerCount = 6;
 

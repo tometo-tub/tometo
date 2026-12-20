@@ -7,13 +7,10 @@ import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import { createProjectGraphAsync } from '@nx/devkit';
 import { isRecord } from '../plugins/tometo/skills/garden/scripts/log-fields.ts';
+import { readJson } from './read-json.ts';
 
 const root = join(import.meta.dirname, '..');
 const plugin = join(root, 'plugins/tometo');
-
-function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(path, 'utf8'));
-}
 
 function workspacePath(path: string): string {
   return relative(root, path).split(sep).join('/');

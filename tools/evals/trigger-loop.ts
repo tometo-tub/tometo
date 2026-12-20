@@ -1,7 +1,7 @@
 // The description optimization loop of skill-creator's run_loop.py (claude-plugins-official, Apache License 2.0),
 // with the trigger evaluation and the model call passed in. Repository-only; nothing here ships with the plugin.
 import type { EvalQuery } from './trigger-cases.ts';
-import { improvePrompt, maxDescription, parseDescription, shortenPrompt } from './trigger-improve.ts';
+import { improvePrompt, maxDescription, parseDescription, score, shortenPrompt } from './trigger-improve.ts';
 import type { Results } from './trigger-results.ts';
 
 export interface LoopInput {
@@ -51,10 +51,6 @@ function subset(all: Results, queries: readonly EvalQuery[]): Results {
   const passed = results.filter((result) => result.pass).length;
 
   return { results, summary: { passed, failed: results.length - passed, total: results.length } };
-}
-
-function score(results: Results | undefined): string {
-  return results === undefined ? '?' : `${String(results.summary.passed)}/${String(results.summary.total)}`;
 }
 
 // Train and test queries run in one evaluation; the model that writes the next description sees train results only.

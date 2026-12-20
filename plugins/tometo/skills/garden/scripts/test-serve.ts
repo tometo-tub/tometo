@@ -15,7 +15,12 @@ export const silentServer = `require("node:net").createServer((s) => { s.on("err
 // The script writes its port with process.stdout.write: console.log colors a number when FORCE_COLOR is set, as Nx
 // sets it for every task.
 export function serve(t: TestContext, script: string): Promise<string> {
-  const server = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
+  return startServer(t, ['-e', script]);
+}
+
+// Starts node with args as a server child and resolves to the port it writes first.
+export function startServer(t: TestContext, args: readonly string[]): Promise<string> {
+  const server = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => {
     server.kill();
   });

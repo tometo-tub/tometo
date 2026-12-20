@@ -43,7 +43,7 @@ const projectNames: readonly Project[] = ['tometo', 'tools'];
 
 export const strykerConfigs: readonly string[] = projectNames.flatMap((name) => Object.values(projects[name].configs));
 
-export function configOf(project: Project, kind: Kind): string {
+export function strykerConfigOf(project: Project, kind: Kind): string {
   return projects[project].configs[kind];
 }
 

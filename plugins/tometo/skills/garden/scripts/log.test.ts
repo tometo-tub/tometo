@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groupWeeds, maxClockOf, replay, stamp, weedId } from './log.ts';
 import type { Garden, OpenWeed, TendedClose } from './log.ts';
-import { add, at, claim, close, eventsNow as now, release, tend } from './test-events.ts';
+import { addEvent, at, claimEvent, closeEvent, eventsNow as now, releaseEvent, tend } from './test-events.ts';
 
 function statuses(garden: Garden, ids: readonly string[]): Record<string, string | undefined> {
   return Object.fromEntries(
@@ -21,7 +21,11 @@ function statuses(garden: Garden, ids: readonly string[]): Record<string, string
 
 test("a closed weed's status comes from the close of its own class, with weeds of other classes added before it", () => {
   const garden = replay(
-    [add('a1', 1, 'w1', { class: 'todo-marker' }), add('a2', 2, 'w2'), close('c1', 3, ['w2'], 'one-off')],
+    [
+      addEvent('a1', 1, 'w1', { class: 'todo-marker' }),
+      addEvent('a2', 2, 'w2'),
+      closeEvent('c1', 3, ['w2'], 'one-off'),
+    ],
     now,
   );
 
@@ -44,13 +48,13 @@ test('an empty log has no open weeds', () => {
 });
 
 test('a weed added once is open and added, not regrown', () => {
-  const garden = replay([add('u1', 1, 'x')], now);
+  const garden = replay([addEvent('u1', 1, 'x')], now);
 
   assert.deepEqual(statuses(garden, ['x']), { x: 'added' });
 });
 
 test('spike 1, scenario 1: the same weed found by two writers is one open weed', () => {
-  const garden = replay([add('a1', 1, 'x'), add('b1', 1, 'x')], now);
+  const garden = replay([addEvent('a1', 1, 'x'), addEvent('b1', 1, 'x')], now);
 
   assert.deepEqual(
     garden.open.map((weed) => weed.id),
@@ -59,15 +63,15 @@ test('spike 1, scenario 1: the same weed found by two writers is one open weed',
 });
 
 test('spike 1, scenario 2: a close beside a concurrent add of the same weed leaves it closed', () => {
-  const writerA = [add('a1', 1, 'x'), close('a2', 2, ['x'], 'one-off')];
+  const writerA = [addEvent('a1', 1, 'x'), closeEvent('a2', 2, ['x'], 'one-off')];
   const writerB = [
-    add('b1', 1, 'y0', { class: 'other' }),
-    add('b2', 2, 'y1', { class: 'other' }),
-    add('b3', 3, 'y2', { class: 'other' }),
-    close('b4', 4, ['y0'], 'one-off', 'other'),
-    close('b5', 5, ['y1'], 'one-off', 'other'),
-    close('b6', 6, ['y2'], 'one-off', 'other'),
-    add('b7', 7, 'x'),
+    addEvent('b1', 1, 'y0', { class: 'other' }),
+    addEvent('b2', 2, 'y1', { class: 'other' }),
+    addEvent('b3', 3, 'y2', { class: 'other' }),
+    closeEvent('b4', 4, ['y0'], 'one-off', 'other'),
+    closeEvent('b5', 5, ['y1'], 'one-off', 'other'),
+    closeEvent('b6', 6, ['y2'], 'one-off', 'other'),
+    addEvent('b7', 7, 'x'),
   ];
 
   const garden = replay([...writerA, ...writerB], now);
@@ -77,7 +81,7 @@ test('spike 1, scenario 2: a close beside a concurrent add of the same weed leav
 
 test('spike 1, scenario 3: a weed that comes back after a close its writer saw is open again', () => {
   const garden = replay(
-    [add('a1', 1, 'x'), close('a2', 2, ['x'], 'one-off'), add('b3', 3, 'x', { sawCloses: ['a2'] })],
+    [addEvent('a1', 1, 'x'), closeEvent('a2', 2, ['x'], 'one-off'), addEvent('b3', 3, 'x', { sawCloses: ['a2'] })],
     now,
   );
 
@@ -87,7 +91,7 @@ test('spike 1, scenario 3: a weed that comes back after a close its writer saw i
 test('spike 1, scenario 5: a weed added after a tend pass its writer saw is regrown, naming that tend close', () => {
   const tended = tend('a2', 2, ['a']);
 
-  const garden = replay([add('a1', 1, 'a'), tended, add('b3', 3, 'b', { sawTend: 'a2' })], now);
+  const garden = replay([addEvent('a1', 1, 'a'), tended, addEvent('b3', 3, 'b', { sawTend: 'a2' })], now);
 
   assert.deepEqual(statuses(garden, ['a', 'b']), { a: 'closed:tended', b: 'regrown' });
   assert.equal(garden.open[0]?.regrownAfter, tended);
@@ -95,7 +99,7 @@ test('spike 1, scenario 5: a weed added after a tend pass its writer saw is regr
 
 test('a weed whose add names a close that is not a tend pass as its seen tend is added, not regrown', () => {
   const garden = replay(
-    [add('a1', 1, 'a'), close('a2', 2, ['a'], 'one-off'), add('b3', 3, 'b', { sawTend: 'a2' })],
+    [addEvent('a1', 1, 'a'), closeEvent('a2', 2, ['a'], 'one-off'), addEvent('b3', 3, 'b', { sawTend: 'a2' })],
     now,
   );
 
@@ -103,13 +107,13 @@ test('a weed whose add names a close that is not a tend pass as its seen tend is
 });
 
 test('spike 1, scenario 4: a weed added beside a concurrent tend pass of its class is added, not regrown', () => {
-  const writerA = [add('a1', 1, 'a'), tend('a2', 2, ['a'])];
+  const writerA = [addEvent('a1', 1, 'a'), tend('a2', 2, ['a'])];
   const writerB = [
-    add('b1', 1, 'p0', { class: 'other' }),
-    close('b2', 2, ['p0'], 'one-off', 'other'),
-    add('b3', 3, 'p1', { class: 'other', sawCloses: [] }),
-    close('b4', 4, ['p1'], 'one-off', 'other'),
-    add('b5', 5, 'b'),
+    addEvent('b1', 1, 'p0', { class: 'other' }),
+    closeEvent('b2', 2, ['p0'], 'one-off', 'other'),
+    addEvent('b3', 3, 'p1', { class: 'other', sawCloses: [] }),
+    closeEvent('b4', 4, ['p1'], 'one-off', 'other'),
+    addEvent('b5', 5, 'b'),
   ];
 
   const garden = replay([...writerA, ...writerB], now);
@@ -118,13 +122,13 @@ test('spike 1, scenario 4: a weed added beside a concurrent tend pass of its cla
 });
 
 test('spike 1, scenario 6: a keep beside a concurrent add of the same weed leaves it kept', () => {
-  const writerA = [add('a1', 1, 'x'), close('a2', 2, ['x'], 'kept')];
+  const writerA = [addEvent('a1', 1, 'x'), closeEvent('a2', 2, ['x'], 'kept')];
   const writerB = [
-    add('b1', 1, 'q', { class: 'other' }),
-    close('b2', 2, ['q'], 'one-off', 'other'),
-    add('b3', 3, 'q2', { class: 'other' }),
-    close('b4', 4, ['q2'], 'one-off', 'other'),
-    add('b5', 5, 'x'),
+    addEvent('b1', 1, 'q', { class: 'other' }),
+    closeEvent('b2', 2, ['q'], 'one-off', 'other'),
+    addEvent('b3', 3, 'q2', { class: 'other' }),
+    closeEvent('b4', 4, ['q2'], 'one-off', 'other'),
+    addEvent('b5', 5, 'x'),
   ];
 
   const garden = replay([...writerA, ...writerB], now);
@@ -133,25 +137,31 @@ test('spike 1, scenario 6: a keep beside a concurrent add of the same weed leave
 });
 
 test('spike 1, scenario 7: two writers closing the same weed leave it closed', () => {
-  const garden = replay([add('a1', 1, 'x'), close('a2', 2, ['x'], 'one-off'), close('b2', 2, ['x'], 'one-off')], now);
+  const garden = replay(
+    [addEvent('a1', 1, 'x'), closeEvent('a2', 2, ['x'], 'one-off'), closeEvent('b2', 2, ['x'], 'one-off')],
+    now,
+  );
 
   assert.deepEqual(statuses(garden, ['x']), { x: 'closed:one-off' });
 });
 
 test('a close of another class leaves a weed open, though it names the weed', () => {
-  const garden = replay([add('a1', 1, 'x'), close('c1', 2, ['x'], 'one-off', 'other')], now);
+  const garden = replay([addEvent('a1', 1, 'x'), closeEvent('c1', 2, ['x'], 'one-off', 'other')], now);
 
   assert.deepEqual(statuses(garden, ['x']), { x: 'added' });
 });
 
 test('a closed weed takes the kind of its latest close of its own class, not of a later close of another class', () => {
-  const garden = replay([add('a1', 1, 'x'), tend('a2', 2, ['x']), close('c1', 3, ['x'], 'kept', 'other')], now);
+  const garden = replay(
+    [addEvent('a1', 1, 'x'), tend('a2', 2, ['x']), closeEvent('c1', 3, ['x'], 'kept', 'other')],
+    now,
+  );
 
   assert.deepEqual(statuses(garden, ['x']), { x: 'closed:tended' });
 });
 
 test('a closed weed takes the kind of its latest close by clock, then uuid, in whatever order the events arrive', () => {
-  const events = [add('a1', 1, 'x'), close('b2', 2, ['x'], 'kept'), close('a2', 2, ['x'], 'one-off')];
+  const events = [addEvent('a1', 1, 'x'), closeEvent('b2', 2, ['x'], 'kept'), closeEvent('a2', 2, ['x'], 'one-off')];
 
   assert.deepEqual(
     [statuses(replay(events, now), ['x']), statuses(replay(events.toReversed(), now), ['x'])],
@@ -162,8 +172,8 @@ test('a closed weed takes the kind of its latest close by clock, then uuid, in w
 test('a weed two writers added is opened by the earliest add by clock and first seen at the earliest time', () => {
   const garden = replay(
     [
-      add('b1', 2, 'x', { at: '2026-11-07T10:00:00.000Z', note: 'later clock' }),
-      add('a1', 1, 'x', { at: '2026-11-08T10:00:00.000Z', note: 'earlier clock' }),
+      addEvent('b1', 2, 'x', { at: '2026-11-07T10:00:00.000Z', note: 'later clock' }),
+      addEvent('a1', 1, 'x', { at: '2026-11-08T10:00:00.000Z', note: 'earlier clock' }),
     ],
     now,
   );
@@ -184,13 +194,13 @@ test('a log is seeded when a seed event is among its other events, and not seede
   const seed = { op: 'seed', uuid: 's2', clock: 2, at, sha: 'a'.repeat(40) } as const;
 
   assert.deepEqual(
-    [replay([add('a1', 1, 'x')], now).seeded, replay([add('a1', 1, 'x'), seed], now).seeded],
+    [replay([addEvent('a1', 1, 'x')], now).seeded, replay([addEvent('a1', 1, 'x'), seed], now).seeded],
     [false, true],
   );
 });
 
 test('the highest clock in the log is the one the next event counts on from', () => {
-  assert.equal(maxClockOf([add('a1', 3, 'x'), add('b1', 7, 'y'), close('a2', 2, ['z'], 'one-off')]), 7);
+  assert.equal(maxClockOf([addEvent('a1', 3, 'x'), addEvent('b1', 7, 'y'), closeEvent('a2', 2, ['z'], 'one-off')]), 7);
 });
 
 test('an empty log has clock 0, so the first event stamped on it gets clock 1', () => {
@@ -198,55 +208,67 @@ test('an empty log has clock 0, so the first event stamped on it gets clock 1', 
 });
 
 test('an active claim makes its writer the owner of the class', () => {
-  const garden = replay([claim('c1', 1, 'writer-a')], now);
+  const garden = replay([claimEvent('c1', 1, 'writer-a')], now);
 
   assert.equal(garden.claims.get('any-type')?.writer, 'writer-a');
 });
 
 test('a released claim gives the class back', () => {
-  const garden = replay([claim('c1', 1, 'writer-a'), release('r1', 2, 'c1')], now);
+  const garden = replay([claimEvent('c1', 1, 'writer-a'), releaseEvent('r1', 2, 'c1')], now);
 
   assert.equal(garden.claims.has('any-type'), false);
 });
 
 test('a claim whose until is not after the reader clock has expired and gives the class back', () => {
-  const garden = replay([claim('c1', 1, 'writer-a', now.toISOString())], now);
+  const garden = replay([claimEvent('c1', 1, 'writer-a', now.toISOString())], now);
 
   assert.equal(garden.claims.has('any-type'), false);
 });
 
 test('a claim taken a moment after the reader clock read the time is live, as another process takes one', () => {
-  const later = { ...claim('c1', 1, 'writer-b'), at: '2026-11-11T12:00:00.001Z', until: '2026-11-11T18:00:00.001Z' };
+  const later = {
+    ...claimEvent('c1', 1, 'writer-b'),
+    at: '2026-11-11T12:00:00.001Z',
+    until: '2026-11-11T18:00:00.001Z',
+  };
 
   assert.equal(replay([later], now).claims.get('any-type'), later);
 });
 
 test('a claim taken by a writer whose clock runs an hour ahead of the reader is live', () => {
-  const ahead = { ...claim('c1', 1, 'writer-b'), at: '2026-11-11T13:00:00.000Z', until: '2026-11-11T19:00:00.000Z' };
+  const ahead = {
+    ...claimEvent('c1', 1, 'writer-b'),
+    at: '2026-11-11T13:00:00.000Z',
+    until: '2026-11-11T19:00:00.000Z',
+  };
 
   assert.equal(replay([ahead], now).claims.get('any-type'), ahead);
 });
 
 test('a claim whose until is more than seven hours past the reader clock is not live, whatever its at says', () => {
-  const skewed = { ...claim('c1', 1, 'writer-b'), at: '2026-11-11T13:00:00.001Z', until: '2026-11-11T19:00:00.001Z' };
+  const skewed = {
+    ...claimEvent('c1', 1, 'writer-b'),
+    at: '2026-11-11T13:00:00.001Z',
+    until: '2026-11-11T19:00:00.001Z',
+  };
 
   assert.equal(replay([skewed], now).claims.get('any-type'), undefined);
 });
 
 test('a claim with a millisecond left on the reader clock is still live', () => {
-  const ending = { ...claim('c1', 1, 'writer-b'), until: '2026-11-11T12:00:00.001Z' };
+  const ending = { ...claimEvent('c1', 1, 'writer-b'), until: '2026-11-11T12:00:00.001Z' };
 
   assert.equal(replay([ending], now).claims.get('any-type'), ending);
 });
 
 test('a claim whose until is six hours past the reader clock is live, as a claim taken now is', () => {
-  const fresh = { ...claim('c1', 1, 'writer-b'), at: now.toISOString(), until: '2026-11-11T18:00:00.000Z' };
+  const fresh = { ...claimEvent('c1', 1, 'writer-b'), at: now.toISOString(), until: '2026-11-11T18:00:00.000Z' };
 
   assert.equal(replay([fresh], now).claims.get('any-type'), fresh);
 });
 
 test('of two active claims of a class, the earliest by clock, then uuid, owns it on every replica', () => {
-  const events = [claim('c3', 2, 'writer-c'), claim('cb', 1, 'writer-b'), claim('ca', 1, 'writer-a')];
+  const events = [claimEvent('c3', 2, 'writer-c'), claimEvent('cb', 1, 'writer-b'), claimEvent('ca', 1, 'writer-a')];
 
   assert.deepEqual(
     [events, events.toReversed()].map((replica) => replay(replica, now).claims.get('any-type')?.writer),
@@ -256,7 +278,7 @@ test('of two active claims of a class, the earliest by clock, then uuid, owns it
 
 test('a renewal by the holder keeps the owner and moves its until to the renewed claim', () => {
   const renewedUntil = '2026-11-11T17:00:00.000Z';
-  const events = [claim('c1', 1, 'writer-a'), claim('c2', 2, 'writer-a', renewedUntil)];
+  const events = [claimEvent('c1', 1, 'writer-a'), claimEvent('c2', 2, 'writer-a', renewedUntil)];
   const afterFirstUntil = new Date('2026-11-11T16:30:00.000Z');
 
   assert.deepEqual(
@@ -294,10 +316,10 @@ const tendedClose: TendedClose = {
 
 test('groups count open weeds and distinct files per class, most first', () => {
   const events = [
-    add('a1', 1, 'w', { class: 'hollow-assertion', where: 'src/a.spec.ts:3', layer: 2 }),
-    add('a2', 2, 'x', { class: 'hollow-assertion', where: 'src/a.spec.ts:9', layer: 2 }),
-    add('a3', 3, 'y', { class: 'hollow-assertion', where: 'src/b.spec.ts:1', layer: 2 }),
-    add('a4', 4, 'z', { class: 'double-cast', where: 'src/c.ts:4', layer: 1 }),
+    addEvent('a1', 1, 'w', { class: 'hollow-assertion', where: 'src/a.spec.ts:3', layer: 2 }),
+    addEvent('a2', 2, 'x', { class: 'hollow-assertion', where: 'src/a.spec.ts:9', layer: 2 }),
+    addEvent('a3', 3, 'y', { class: 'hollow-assertion', where: 'src/b.spec.ts:1', layer: 2 }),
+    addEvent('a4', 4, 'z', { class: 'double-cast', where: 'src/c.ts:4', layer: 1 }),
   ];
 
   const groups = groupWeeds(replay(events, now).open);

@@ -61,7 +61,7 @@ function claimRefusalOut(planned: Exclude<ClaimPlan, { readonly said: 'claimed' 
 const claimRounds = 3;
 
 /** Claims `wanted`, or the first ready class when it is null, and shares the claim; returns the exit code. */
-export function claim(io: Io, clone: Clone, wanted: string | null, now: Date, seams: SyncSeams): number {
+export function claimClass(io: Io, clone: Clone, wanted: string | null, now: Date, seams: SyncSeams): number {
   reportSyncNotes(io, 'claim', sync(clone, { ...seams, attempts: syncTries.quick }, now));
 
   // Stryker disable MuirProteusJsNumericLiteral: a round tries again only while left > 1, which 1 and 0 both fail

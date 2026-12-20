@@ -4,6 +4,56 @@ import tseslint from 'typescript-eslint';
 
 const scriptsAndTools = ['plugins/tometo/skills/*/scripts/**/*.ts', 'tools/**/*.ts'];
 
+function owned(name: string, owner: string, job?: string): { name: string; owner: string; message: string } {
+  const message =
+    job === undefined
+      ? `${name} is defined once, in ${owner}: import it instead of redefining it.`
+      : `${name} ${job}, in ${owner}: import it, or name a function with another job for that job.`;
+
+  return { name, owner, message };
+}
+
+function nameTheJob(name: string, examples: string): { name: string; message: string } {
+  return { name, message: `${name} says too little: name the function for the job it does (${examples}).` };
+}
+
+// Each name has one definition, in its owner, or none where the name says too little to have one.
+const definitions = [
+  owned('isRecord', 'plugins/tometo/skills/garden/scripts/log-fields.ts'),
+  owned('wholeNumber', 'plugins/tometo/skills/garden/scripts/log-fields.ts'),
+  owned('git', 'plugins/tometo/skills/garden/scripts/store-git.ts'),
+  owned('censusAt', 'plugins/tometo/skills/garden/scripts/census.ts', 'takes a new census of a revision'),
+  owned('configOf', 'plugins/tometo/skills/garden/scripts/store-git.ts', "reads a folder's git config"),
+  owned('planted', 'plugins/tometo/skills/garden/scripts/test-garden.ts', 'copies a planted garden for a test'),
+  owned('scriptRun', 'plugins/tometo/skills/garden/scripts/test-repo.ts', 'runs a garden script as a process'),
+  owned('serve', 'plugins/tometo/skills/garden/scripts/test-serve.ts', 'runs an inline script as a server child'),
+  owned(
+    'startServer',
+    'plugins/tometo/skills/garden/scripts/test-serve.ts',
+    'starts a server child and waits for its port',
+  ),
+  owned('readJson', 'tools/read-json.ts', 'reads a JSON file, naming it when it is not JSON'),
+  owned('rounded', 'tools/evals/eval-summary.ts', 'rounds a number to the digits it is given'),
+  owned('score', 'tools/evals/trigger-improve.ts', 'prints the passed over total of trigger results'),
+  nameTheJob('main', 'censusCommand, weedsCommand'),
+  nameTheJob('add', 'addCommand, addEvent'),
+  nameTheJob('claim', 'claimClass, claimEvent'),
+  nameTheJob('close', 'closeCommand, closeEvent'),
+  nameTheJob('release', 'releaseCommand, releaseEvent'),
+  nameTheJob('list', 'listCommand, arrayOrEmpty'),
+  nameTheJob('listed', 'checkedList, resultLines'),
+  nameTheJob('field', 'propertyOf, frontmatterValue'),
+];
+
+const copies = [
+  // The baseline: copies a later tend pass merges into their owner. The list only shrinks.
+  { file: 'plugins/tometo/skills/garden/scripts/test-repo.ts', name: 'git' },
+  { file: 'tools/hygiene.test.ts', name: 'git' },
+  // Kept: the mutate workflow's plan job runs tools/mutate-shards.ts before npm ci, so it imports only Node.js
+  // built-ins.
+  { file: 'tools/mutate-shards.ts', name: 'git' },
+];
+
 export default tseslint.config(
   { ignores: ['node_modules/**', '.claude/worktrees/**', '.scratch/**', '.stryker-tmp/**', 'reports/**'] },
   {
@@ -22,19 +72,7 @@ export default tseslint.config(
         },
       ],
       '@nx/workspace-shared-console-spawn': 'error',
-    },
-  },
-  {
-    files: scriptsAndTools,
-    ignores: ['plugins/tometo/skills/garden/scripts/log-fields.ts'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'FunctionDeclaration[id.name="isRecord"], VariableDeclarator[id.name="isRecord"]',
-          message: 'isRecord is defined once, in garden/scripts/log-fields.ts: import it instead of redefining it.',
-        },
-      ],
+      '@nx/workspace-defined-once': ['error', { definitions, copies }],
     },
   },
   {

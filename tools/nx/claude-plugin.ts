@@ -7,6 +7,7 @@ import type { CreateDependencies, CreateNodes, ProjectGraphExternalNode, TargetC
 import { DependencyType } from '@nx/devkit';
 import ts from 'typescript';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
+import { readJson } from '../read-json.ts';
 import { scriptGroup } from '../mutation-groups.ts';
 
 interface InstalledPackage {
@@ -41,16 +42,6 @@ export function parseLockfile(value: unknown, path: string): Lockfile {
       }),
     ),
   };
-}
-
-function readJson(path: string): unknown {
-  const text = readFileSync(path, 'utf8');
-
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new Error(`${path} is not JSON`, { cause: error });
-  }
 }
 
 function readLockfile(folder: string): Lockfile | undefined {
@@ -144,6 +135,7 @@ function pluginTargets(root: string, scripts: readonly string[]): Record<string,
         '{projectRoot}/package.json',
         '{projectRoot}/package-lock.json',
         '{workspaceRoot}/tools/nx/claude-plugin.ts',
+        '{workspaceRoot}/tools/read-json.ts',
         // claude-plugin.ts loads isRecord from the garden scripts; every script but the specs and test utilities, so
         // an import that module takes on later is an input too.
         '{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.ts',

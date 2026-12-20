@@ -18,7 +18,7 @@ import {
   weedId,
 } from './log.ts';
 import type { AddInput, GardenEvent } from './log.ts';
-import { add, at, claim, close, eventsNow as now, later, release, tend } from './test-events.ts';
+import { addEvent, at, claimEvent, closeEvent, eventsNow as now, later, releaseEvent, tend } from './test-events.ts';
 
 function input(overrides: Partial<AddInput> = {}): AddInput {
   return { class: 'any-type', where: 'src/a.ts:1', source: 'census:any-type', note: 'cast', layer: 2, ...overrides };
@@ -48,10 +48,10 @@ test('a decline of a weed the log has never seen adds it and keeps it with the r
 
 test('a decline of an open weed keeps it without a second add, and of a kept weed writes nothing', () => {
   const id = weedId('any-type', 'src/a.ts:1', 'census:any-type');
-  const kept = [add('a1', 1, id), close('a2', 2, [id], 'kept')];
+  const kept = [addEvent('a1', 1, id), closeEvent('a2', 2, [id], 'kept')];
 
   assert.deepEqual(
-    [planDecline([add('a1', 1, id)], input(), now).drafts, planDecline(kept, input(), now)],
+    [planDecline([addEvent('a1', 1, id)], input(), now).drafts, planDecline(kept, input(), now)],
     [[{ op: 'close', ids: [id], class: 'any-type', kind: 'kept', by: 'cast', check: null }], { id, drafts: [] }],
   );
 });
@@ -59,19 +59,23 @@ test('a decline of an open weed keeps it without a second add, and of a kept wee
 test('an add of a weed the log shows open is seen and writes nothing', () => {
   const id = weedId('any-type', 'src/a.ts:1', 'census:any-type');
 
-  assert.deepEqual(planAdd([add('a1', 1, id)], input(), now), { said: 'seen', id, drafts: [] });
+  assert.deepEqual(planAdd([addEvent('a1', 1, id)], input(), now), { said: 'seen', id, drafts: [] });
 });
 
 test('an add of a weed any kept close names is kept and writes nothing, even after a later close of another kind', () => {
   const id = weedId('any-type', 'src/a.ts:1', 'census:any-type');
-  const events = [add('a1', 1, id), close('a2', 2, [id], 'kept'), close('b2', 3, [id], 'one-off')];
+  const events = [addEvent('a1', 1, id), closeEvent('a2', 2, [id], 'kept'), closeEvent('b2', 3, [id], 'one-off')];
 
   assert.deepEqual(planAdd(events, input(), now), { said: 'kept', id, drafts: [] });
 });
 
 test('an add of a weed closed before records every close of it its writer saw', () => {
   const id = weedId('any-type', 'src/a.ts:1', 'census:any-type');
-  const events = [add('a1', 1, id), close('a2', 2, [id], 'one-off'), close('b2', 2, [id, 'other'], 'one-off')];
+  const events = [
+    addEvent('a1', 1, id),
+    closeEvent('a2', 2, [id], 'one-off'),
+    closeEvent('b2', 2, [id, 'other'], 'one-off'),
+  ];
 
   const outcome = planAdd(events, input(), now);
 
@@ -80,7 +84,7 @@ test('an add of a weed closed before records every close of it its writer saw', 
 
 test('an add records only the closes that name its weed, so a keep of another weed neither keeps it nor is seen', () => {
   const id = weedId('any-type', 'src/a.ts:1', 'census:any-type');
-  const events = [add('a1', 1, 'other'), close('a2', 2, ['other'], 'kept')];
+  const events = [addEvent('a1', 1, 'other'), closeEvent('a2', 2, ['other'], 'kept')];
 
   assert.deepEqual(planAdd(events, input(), now), {
     said: 'added',
@@ -92,7 +96,7 @@ test('an add records only the closes that name its weed, so a keep of another we
 test('an add is neither kept nor records the close by a keep of another class that names its weed', () => {
   const id = weedId('any-type', 'src/a.ts:1', 'census:any-type');
 
-  assert.deepEqual(planAdd([close('k1', 1, [id], 'kept', 'other')], input(), now), {
+  assert.deepEqual(planAdd([closeEvent('k1', 1, [id], 'kept', 'other')], input(), now), {
     said: 'added',
     id,
     drafts: [{ op: 'add', id, ...input(), sawCloses: [], sawTend: null }],
@@ -104,8 +108,8 @@ test('an add of a class a tend pass closed is regrown and records the latest ten
     tend('t5', 5, ['o1'], 'other'),
     tend('t4', 4, ['w2']),
     tend('t2', 2, ['w1']),
-    add('a1', 1, 'w1'),
-    add('a3', 3, 'w2'),
+    addEvent('a1', 1, 'w1'),
+    addEvent('a3', 3, 'w2'),
   ];
 
   const outcome = planAdd(events, input(), now);
@@ -120,7 +124,7 @@ test("a class's latest tended close passes over a later one-off close of it and 
   const tended = tend('t1', 1, ['x']);
 
   assert.equal(
-    latestTendedClose([tended, close('o1', 2, ['y'], 'one-off'), tend('t2', 3, ['z'], 'other')], 'any-type'),
+    latestTendedClose([tended, closeEvent('o1', 2, ['y'], 'one-off'), tend('t2', 3, ['z'], 'other')], 'any-type'),
     tended,
   );
 });
@@ -135,7 +139,7 @@ test('a close that finds nothing open says so and writes nothing', () => {
 });
 
 test('a close by id writes one close event naming that open weed and its class', () => {
-  const events = [add('a1', 1, 'x'), add('a2', 2, 'y')];
+  const events = [addEvent('a1', 1, 'x'), addEvent('a2', 2, 'y')];
 
   assert.deepEqual(planClose(events, { target: { id: 'x' }, ...oneOff }, 'writer-a', now), {
     said: 'closed',
@@ -145,7 +149,7 @@ test('a close by id writes one close event naming that open weed and its class',
 });
 
 test('a close of a class writes one close event naming every open weed of that class', () => {
-  const events = [add('a1', 1, 'x'), add('a2', 2, 'y', { class: 'other' }), add('a3', 3, 'z')];
+  const events = [addEvent('a1', 1, 'x'), addEvent('a2', 2, 'y', { class: 'other' }), addEvent('a3', 3, 'z')];
 
   assert.deepEqual(planClose(events, { target: { class: 'any-type' }, ...oneOff }, 'writer-a', now), {
     said: 'closed',
@@ -157,7 +161,7 @@ test('a close of a class writes one close event naming every open weed of that c
 const tendedBy = { kind: 'tended', by: 'tometo/any-type@abc1234', check: ['a.mjs', 'b.mjs'] } as const;
 
 test("a tended close of a class leaves its baselined weeds open and joins the check files in the event's check", () => {
-  const events = [add('a1', 1, 'x'), add('a2', 2, 'y'), add('a3', 3, 'z')];
+  const events = [addEvent('a1', 1, 'x'), addEvent('a2', 2, 'y'), addEvent('a3', 3, 'z')];
 
   assert.deepEqual(planClose(events, { target: { class: 'any-type', baselined: ['y'] }, ...tendedBy }, 'w', now), {
     said: 'closed',
@@ -169,15 +173,15 @@ test("a tended close of a class leaves its baselined weeds open and joins the ch
 test('a keep says kept', () => {
   const keep = { kind: 'kept', by: 'on purpose', check: null } as const;
 
-  const outcome = planClose([add('a1', 1, 'x')], { target: { id: 'x' }, ...keep }, 'writer-a', now);
+  const outcome = planClose([addEvent('a1', 1, 'x')], { target: { id: 'x' }, ...keep }, 'writer-a', now);
 
   assert.equal(outcome.said, 'kept');
 });
 
 test('a close is refused while another writer holds an active claim of the class', () => {
-  const held = claim('c1', 2, 'writer-b');
+  const held = claimEvent('c1', 2, 'writer-b');
 
-  assert.deepEqual(planClose([add('a1', 1, 'x'), held], { target: { id: 'x' }, ...oneOff }, 'writer-a', now), {
+  assert.deepEqual(planClose([addEvent('a1', 1, 'x'), held], { target: { id: 'x' }, ...oneOff }, 'writer-a', now), {
     said: 'claimed by another',
     claim: held,
     drafts: [],
@@ -186,11 +190,11 @@ test('a close is refused while another writer holds an active claim of the class
 
 test('a close by the holder also releases every active claim it holds of the class, renewals included', () => {
   const events = [
-    add('a1', 1, 'x'),
-    claim('c0', 2, 'writer-a', at),
-    claim('c1', 3, 'writer-a'),
-    claim('c2', 4, 'writer-a'),
-    claim('o1', 5, 'writer-a', later, 'other'),
+    addEvent('a1', 1, 'x'),
+    claimEvent('c0', 2, 'writer-a', at),
+    claimEvent('c1', 3, 'writer-a'),
+    claimEvent('c2', 4, 'writer-a'),
+    claimEvent('o1', 5, 'writer-a', later, 'other'),
   ];
 
   const outcome = planClose(events, { target: { class: 'any-type' }, ...oneOff }, 'writer-a', now);
@@ -202,7 +206,7 @@ test('a close by the holder also releases every active claim it holds of the cla
 });
 
 test('a close by the holder releases only its own claims, not a later claim of the class by another writer', () => {
-  const events = [add('a1', 1, 'x'), claim('c1', 2, 'writer-a'), claim('c2', 3, 'writer-b')];
+  const events = [addEvent('a1', 1, 'x'), claimEvent('c1', 2, 'writer-a'), claimEvent('c2', 3, 'writer-b')];
 
   const outcome = planClose(events, { target: { class: 'any-type' }, ...oneOff }, 'writer-a', now);
 
@@ -212,7 +216,7 @@ test('a close by the holder releases only its own claims, not a later claim of t
 });
 
 test('a close by id by the holder writes the close and no release, so the class stays claimed', () => {
-  const events = [add('a1', 1, 'x'), add('a2', 2, 'y'), claim('c1', 3, 'writer-a')];
+  const events = [addEvent('a1', 1, 'x'), addEvent('a2', 2, 'y'), claimEvent('c1', 3, 'writer-a')];
 
   const outcome = planClose(events, { target: { id: 'x' }, ...oneOff }, 'writer-a', now);
 
@@ -222,40 +226,43 @@ test('a close by id by the holder writes the close and no release, so the class 
 });
 
 test('an unpushed claim of a class another writer holds in the shared events loses, even with a lower clock', () => {
-  const owner = claim('cb', 5, 'writer-b');
-  const mine = claim('ca', 1, 'writer-a');
+  const owner = claimEvent('cb', 5, 'writer-b');
+  const mine = claimEvent('ca', 1, 'writer-a');
 
   assert.deepEqual(losingClaims([owner], [mine], 'writer-a', now), [{ claim: mine, owner }]);
 });
 
 test('an unpushed renewal of a class this writer owns through a shared claim does not lose', () => {
-  assert.deepEqual(losingClaims([claim('c1', 1, 'writer-a')], [claim('c2', 2, 'writer-a')], 'writer-a', now), []);
+  assert.deepEqual(
+    losingClaims([claimEvent('c1', 1, 'writer-a')], [claimEvent('c2', 2, 'writer-a')], 'writer-a', now),
+    [],
+  );
 });
 
 test('an unpushed claim of a class no other writer holds does not lose', () => {
-  const shared = [claim('o1', 1, 'writer-b', later, 'other')];
+  const shared = [claimEvent('o1', 1, 'writer-b', later, 'other')];
 
-  assert.deepEqual(losingClaims(shared, [claim('c2', 2, 'writer-a')], 'writer-a', now), []);
+  assert.deepEqual(losingClaims(shared, [claimEvent('c2', 2, 'writer-a')], 'writer-a', now), []);
 });
 
 test("an unpushed claim beside another writer's expired claim does not lose", () => {
-  const expired = claim('cb', 1, 'writer-b', at);
+  const expired = claimEvent('cb', 1, 'writer-b', at);
 
-  assert.deepEqual(losingClaims([expired], [claim('c2', 2, 'writer-a')], 'writer-a', now), []);
+  assert.deepEqual(losingClaims([expired], [claimEvent('c2', 2, 'writer-a')], 'writer-a', now), []);
 });
 
 test("an unpushed claim beside another writer's released claim does not lose", () => {
-  const shared = [claim('cb', 1, 'writer-b'), release('rb', 2, 'cb')];
+  const shared = [claimEvent('cb', 1, 'writer-b'), releaseEvent('rb', 2, 'cb')];
 
-  assert.deepEqual(losingClaims(shared, [claim('c2', 3, 'writer-a')], 'writer-a', now), []);
+  assert.deepEqual(losingClaims(shared, [claimEvent('c2', 3, 'writer-a')], 'writer-a', now), []);
 });
 
 test('a release by the holder writes one release per live claim it holds of the class, renewals included', () => {
   const events = [
-    claim('c0', 1, 'writer-a', at),
-    claim('c1', 2, 'writer-a'),
-    claim('c2', 3, 'writer-a'),
-    claim('o1', 4, 'writer-a', later, 'other'),
+    claimEvent('c0', 1, 'writer-a', at),
+    claimEvent('c1', 2, 'writer-a'),
+    claimEvent('c2', 3, 'writer-a'),
+    claimEvent('o1', 4, 'writer-a', later, 'other'),
   ];
 
   assert.deepEqual(planRelease(events, 'any-type', 'writer-a', now), {
@@ -269,12 +276,12 @@ test('a release by the holder writes one release per live claim it holds of the 
 
 test('the releases of a planned claim name each claim of its writer, class and until that no release names yet', () => {
   const events = [
-    claim('c1', 1, 'writer-a'),
-    claim('c2', 2, 'writer-a'),
-    release('r2', 3, 'c2'),
-    claim('c3', 4, 'writer-a', at),
-    claim('c4', 5, 'writer-b'),
-    claim('c5', 6, 'writer-a', later, 'other'),
+    claimEvent('c1', 1, 'writer-a'),
+    claimEvent('c2', 2, 'writer-a'),
+    releaseEvent('r2', 3, 'c2'),
+    claimEvent('c3', 4, 'writer-a', at),
+    claimEvent('c4', 5, 'writer-b'),
+    claimEvent('c5', 6, 'writer-a', later, 'other'),
   ];
   const planned = { op: 'claim', class: 'any-type', writer: 'writer-a', holder: 'Ada', until: later } as const;
 
@@ -286,12 +293,12 @@ test("a give-back with none of the writer's claims leaving gives nothing back an
     throw new Error("origin's events were read");
   };
 
-  assert.deepEqual(planGiveBack([claim('cb', 1, 'writer-b')], shared, 'writer-a', now), []);
+  assert.deepEqual(planGiveBack([claimEvent('cb', 1, 'writer-b')], shared, 'writer-a', now), []);
 });
 
 test("a give-back returns the writer's leaving claim that loses to a claim origin holds", () => {
-  const owner = claim('cb', 5, 'writer-b');
-  const mine = claim('ca', 1, 'writer-a');
+  const owner = claimEvent('cb', 5, 'writer-b');
+  const mine = claimEvent('ca', 1, 'writer-a');
 
   assert.deepEqual(
     planGiveBack([mine], () => [owner], 'writer-a', now),
@@ -300,28 +307,28 @@ test("a give-back returns the writer's leaving claim that loses to a claim origi
 });
 
 test('the released claims are the claims the releases name, and nothing more', () => {
-  assert.deepEqual(releasedClaims([claim('c1', 1, 'writer-a'), release('r1', 2, 'c1')]), new Set(['c1']));
+  assert.deepEqual(releasedClaims([claimEvent('c1', 1, 'writer-a'), releaseEvent('r1', 2, 'c1')]), new Set(['c1']));
 });
 
 test('a lost claim the events already release is not released again, so a second give-back writes nothing', () => {
-  const owner = claim('cb', 1, 'writer-b');
-  const lost = [{ claim: claim('ca', 2, 'writer-a'), owner }];
+  const owner = claimEvent('cb', 1, 'writer-b');
+  const lost = [{ claim: claimEvent('ca', 2, 'writer-a'), owner }];
 
   assert.deepEqual(
-    [releasesOfLostClaims([owner], lost), releasesOfLostClaims([owner, release('ra', 3, 'ca')], lost)],
+    [releasesOfLostClaims([owner], lost), releasesOfLostClaims([owner, releaseEvent('ra', 3, 'ca')], lost)],
     [[{ op: 'release', class: 'any-type', claim: 'ca' }], []],
   );
 });
 
 test('a release by a writer that holds no claim of the class writes nothing and says so', () => {
-  assert.deepEqual(planRelease([claim('cb', 1, 'writer-b')], 'any-type', 'writer-a', now), {
+  assert.deepEqual(planRelease([claimEvent('cb', 1, 'writer-b')], 'any-type', 'writer-a', now), {
     said: 'no claim',
     drafts: [],
   });
 });
 
 test('a claim of a named class with nothing open says nothing open and writes nothing', () => {
-  assert.deepEqual(planClaim([add('a1', 1, 'x', { class: 'other' })], 'any-type', 'writer-a', 'Ada', now), {
+  assert.deepEqual(planClaim([addEvent('a1', 1, 'x', { class: 'other' })], 'any-type', 'writer-a', 'Ada', now), {
     said: 'nothing open',
     class: 'any-type',
     drafts: [],
@@ -329,11 +336,11 @@ test('a claim of a named class with nothing open says nothing open and writes no
 });
 
 test('a claim of a named class with one open weed is claimed', () => {
-  assert.equal(planClaim([add('a1', 1, 'x')], 'any-type', 'writer-a', 'Ada', now).said, 'claimed');
+  assert.equal(planClaim([addEvent('a1', 1, 'x')], 'any-type', 'writer-a', 'Ada', now).said, 'claimed');
 });
 
 test('a claim of a class another writer holds is taken', () => {
-  const held = claim('c1', 1, 'writer-b');
+  const held = claimEvent('c1', 1, 'writer-b');
 
   assert.deepEqual(planClaim([held], 'any-type', 'writer-a', 'Ada on laptop', now), {
     said: 'taken',
@@ -343,7 +350,7 @@ test('a claim of a class another writer holds is taken', () => {
 });
 
 test('a claim of a free class is claimed for six hours from now', () => {
-  const events = [add('a1', 1, 'x'), add('a2', 2, 'y'), claim('c1', 3, 'writer-b', at)];
+  const events = [addEvent('a1', 1, 'x'), addEvent('a2', 2, 'y'), claimEvent('c1', 3, 'writer-b', at)];
 
   assert.deepEqual(planClaim(events, 'any-type', 'writer-a', 'Ada on laptop', now), {
     said: 'claimed',
@@ -361,7 +368,7 @@ test('a claim of a free class is claimed for six hours from now', () => {
 });
 
 test('a claim by the writer that holds the class renews it with a fresh until', () => {
-  const events = [add('a1', 1, 'x'), add('a2', 2, 'y'), claim('c1', 3, 'writer-a')];
+  const events = [addEvent('a1', 1, 'x'), addEvent('a2', 2, 'y'), claimEvent('c1', 3, 'writer-a')];
 
   const outcome = planClaim(events, 'any-type', 'writer-a', 'Ada on laptop', now);
 
@@ -372,8 +379,8 @@ test('a claim by the writer that holds the class renews it with a fresh until', 
 });
 
 test('a writer may act on a class under its own live claim, and is refused one it holds no claim of or another holds', () => {
-  const owner = claim('c1', 1, 'writer-b');
-  const garden = replay([owner, claim('c2', 2, 'writer-a', later, 'other')], now);
+  const owner = claimEvent('c1', 1, 'writer-b');
+  const garden = replay([owner, claimEvent('c2', 2, 'writer-a', later, 'other')], now);
 
   assert.deepEqual(
     [
@@ -386,7 +393,7 @@ test('a writer may act on a class under its own live claim, and is refused one i
 });
 
 test('a claim of the next ready class finds nothing ready when no class has two open weeds', () => {
-  assert.deepEqual(planClaim([add('a1', 1, 'x')], null, 'writer-a', 'Ada on laptop', now), {
+  assert.deepEqual(planClaim([addEvent('a1', 1, 'x')], null, 'writer-a', 'Ada on laptop', now), {
     said: 'nothing ready',
     drafts: [],
   });
@@ -394,26 +401,26 @@ test('a claim of the next ready class finds nothing ready when no class has two 
 
 test('a claim of the next ready class finds nothing ready when a class has two open weeds in one file', () => {
   const events = [
-    add('a1', 1, 'x', { where: 'src/panel.spec.ts:412' }),
-    add('a2', 2, 'y', { where: 'src/panel.spec.ts:476' }),
+    addEvent('a1', 1, 'x', { where: 'src/panel.spec.ts:412' }),
+    addEvent('a2', 2, 'y', { where: 'src/panel.spec.ts:476' }),
   ];
 
   assert.deepEqual(planClaim(events, null, 'writer-a', 'Ada on laptop', now), { said: 'nothing ready', drafts: [] });
 });
 
 test('a claim of the next ready class takes a class with two open weeds', () => {
-  const outcome = planClaim([add('a1', 1, 'x'), add('a2', 2, 'y')], null, 'writer-a', 'Ada on laptop', now);
+  const outcome = planClaim([addEvent('a1', 1, 'x'), addEvent('a2', 2, 'y')], null, 'writer-a', 'Ada on laptop', now);
 
   assert.deepEqual([outcome.said, outcome.said === 'claimed' ? outcome.class : null], ['claimed', 'any-type']);
 });
 
 test('a claim of the next ready class skips a class another writer holds', () => {
   const events = [
-    add('a1', 1, 'x'),
-    add('a2', 2, 'y'),
-    add('a3', 3, 'p', { class: 'other' }),
-    add('a4', 4, 'q', { class: 'other' }),
-    claim('c1', 5, 'writer-b'),
+    addEvent('a1', 1, 'x'),
+    addEvent('a2', 2, 'y'),
+    addEvent('a3', 3, 'p', { class: 'other' }),
+    addEvent('a4', 4, 'q', { class: 'other' }),
+    claimEvent('c1', 5, 'writer-b'),
   ];
 
   const outcome = planClaim(events, null, 'writer-a', 'Ada on laptop', now);
@@ -423,8 +430,8 @@ test('a claim of the next ready class skips a class another writer holds', () =>
 
 test('a claim of the next ready class never picks stale-verification or repeated-lesson', () => {
   const events = ['stale-verification', 'repeated-lesson'].flatMap((weedClass, index) => [
-    add(`a${String(index)}x`, 1, `${weedClass}-x`, { class: weedClass }),
-    add(`a${String(index)}y`, 2, `${weedClass}-y`, { class: weedClass }),
+    addEvent(`a${String(index)}x`, 1, `${weedClass}-x`, { class: weedClass }),
+    addEvent(`a${String(index)}y`, 2, `${weedClass}-y`, { class: weedClass }),
   ]);
 
   assert.deepEqual(planClaim(events, null, 'writer-a', 'Ada on laptop', now), { said: 'nothing ready', drafts: [] });
@@ -432,11 +439,11 @@ test('a claim of the next ready class never picks stale-verification or repeated
 
 test('a claim of the next ready class takes the class with the most open weeds first, as groups lists them', () => {
   const events = [
-    add('a1', 1, 'x'),
-    add('a2', 2, 'y'),
-    add('a3', 3, 'p', { class: 'other' }),
-    add('a4', 4, 'q', { class: 'other' }),
-    add('a5', 5, 'r', { class: 'other' }),
+    addEvent('a1', 1, 'x'),
+    addEvent('a2', 2, 'y'),
+    addEvent('a3', 3, 'p', { class: 'other' }),
+    addEvent('a4', 4, 'q', { class: 'other' }),
+    addEvent('a5', 5, 'r', { class: 'other' }),
   ];
 
   const outcome = planClaim(events, null, 'writer-a', 'Ada on laptop', now);
@@ -446,12 +453,12 @@ test('a claim of the next ready class takes the class with the most open weeds f
 
 test('a claim of the next ready class breaks a tie in open weeds by the most regrown', () => {
   const events = [
-    add('a1', 1, 'x'),
-    add('a2', 2, 'y'),
-    add('a3', 3, 'w', { class: 'other' }),
+    addEvent('a1', 1, 'x'),
+    addEvent('a2', 2, 'y'),
+    addEvent('a3', 3, 'w', { class: 'other' }),
     tend('t4', 4, ['w'], 'other'),
-    add('a5', 5, 'p', { class: 'other', sawTend: 't4' }),
-    add('a6', 6, 'q', { class: 'other' }),
+    addEvent('a5', 5, 'p', { class: 'other', sawTend: 't4' }),
+    addEvent('a6', 6, 'q', { class: 'other' }),
   ];
 
   const outcome = planClaim(events, null, 'writer-a', 'Ada on laptop', now);
@@ -461,10 +468,10 @@ test('a claim of the next ready class breaks a tie in open weeds by the most reg
 
 test('a claim of the next ready class breaks a tie in open and regrown weeds by class name', () => {
   const events = [
-    add('a1', 1, 'x', { class: 'z-class' }),
-    add('a2', 2, 'y', { class: 'z-class' }),
-    add('a3', 3, 'p', { class: 'a-class' }),
-    add('a4', 4, 'q', { class: 'a-class' }),
+    addEvent('a1', 1, 'x', { class: 'z-class' }),
+    addEvent('a2', 2, 'y', { class: 'z-class' }),
+    addEvent('a3', 3, 'p', { class: 'a-class' }),
+    addEvent('a4', 4, 'q', { class: 'a-class' }),
   ];
 
   const outcome = planClaim(events, null, 'writer-a', 'Ada on laptop', now);

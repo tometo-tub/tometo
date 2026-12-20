@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bedCommit, eventPath, eventPathPattern, parseEvent, replay, weedId } from './log.ts';
 import type { GardenEvent } from './log.ts';
-import { add, at, claim, close, later, release, storedAdd, tend } from './test-events.ts';
+import { addEvent, at, claimEvent, closeEvent, later, releaseEvent, storedAdd, tend } from './test-events.ts';
 
 test('an event lives in a shard named by the first two characters of its uuid', () => {
   assert.equal(
@@ -99,13 +99,15 @@ test('an event file whose uuid is not its file name is skipped, so it cannot sha
 });
 
 test('an event file whose uuid is not a lowercase UUID is skipped, though it is its file name', () => {
-  const parse = (name: string): GardenEvent | string => parseEvent(eventPath(name), JSON.stringify(add(name, 3, 'x')));
+  const parse = (name: string): GardenEvent | string =>
+    parseEvent(eventPath(name), JSON.stringify(addEvent(name, 3, 'x')));
 
   assert.deepEqual([parse('not-a-uuid'), parse(uuid.toUpperCase())], ['uuid is not a UUID', 'uuid is not a UUID']);
 });
 
 test('an event file whose uuid has text before or after a UUID is skipped, though it is its file name', () => {
-  const parse = (name: string): GardenEvent | string => parseEvent(eventPath(name), JSON.stringify(add(name, 3, 'x')));
+  const parse = (name: string): GardenEvent | string =>
+    parseEvent(eventPath(name), JSON.stringify(addEvent(name, 3, 'x')));
 
   assert.deepEqual([parse(`a${uuid}`), parse(`${uuid}a`)], ['uuid is not a UUID', 'uuid is not a UUID']);
 });
@@ -163,38 +165,38 @@ test('an event file whose at is past year 9999 is skipped, so string order stays
 });
 
 test('a claim event file whose until is not a date is skipped, rather than read as expired', () => {
-  const event = { ...claim(uuid, 5, 'writer-a'), until: 'tomorrow' };
+  const event = { ...claimEvent(uuid, 5, 'writer-a'), until: 'tomorrow' };
 
   assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'until is not a date');
 });
 
 test('a claim event file whose until is a local time is skipped, so every reader ends the claim at the same moment', () => {
-  const event = { ...claim(uuid, 5, 'writer-a'), until: '2026-11-11 16:00' };
+  const event = { ...claimEvent(uuid, 5, 'writer-a'), until: '2026-11-11 16:00' };
 
   assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'until is not a date');
 });
 
 test('a claim event file whose until is more than six hours after its at is skipped, so no claim holds a class for good', () => {
-  const event = { ...claim(uuid, 5, 'writer-a'), until: '2026-11-11T16:00:00.001Z' };
+  const event = { ...claimEvent(uuid, 5, 'writer-a'), until: '2026-11-11T16:00:00.001Z' };
 
   assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), "until is more than a claim's lifetime after at");
 });
 
 test('a close event file parses back to the event that was written', () => {
-  const event = close(uuid, 4, [weed, weedId('any-type', 'src/y.ts:1', 'census:any-type')], 'one-off');
+  const event = closeEvent(uuid, 4, [weed, weedId('any-type', 'src/y.ts:1', 'census:any-type')], 'one-off');
 
   assert.deepEqual(parseEvent(eventPath(uuid), JSON.stringify(event)), event);
 });
 
 test('a close event file that names no weed is skipped, as a close of nothing open writes nothing', () => {
-  const event = close(uuid, 4, [], 'one-off');
+  const event = closeEvent(uuid, 4, [], 'one-off');
 
   assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'close names no weed');
 });
 
 test('a close event file that names something other than a weed id is skipped', () => {
   const parse = (id: string): GardenEvent | string =>
-    parseEvent(eventPath(uuid), JSON.stringify(close(uuid, 4, [weed, id], 'one-off')));
+    parseEvent(eventPath(uuid), JSON.stringify(closeEvent(uuid, 4, [weed, id], 'one-off')));
 
   assert.deepEqual(
     [parse('x'), parse(`0${weed}`), parse(`${weed}0`)],
@@ -208,7 +210,7 @@ test('a close event file that names something other than a weed id is skipped', 
 
 test('a one-off or kept close event file whose reason is blank is skipped, as close refuses it', () => {
   const parse = (by: string): GardenEvent | string =>
-    parseEvent(eventPath(uuid), JSON.stringify({ ...close(uuid, 4, [weed], 'kept'), by }));
+    parseEvent(eventPath(uuid), JSON.stringify({ ...closeEvent(uuid, 4, [weed], 'kept'), by }));
 
   assert.deepEqual([parse(''), parse(' ')], ['by is blank', 'by is blank']);
 });
@@ -261,7 +263,7 @@ test('a tend close event file whose by holds a bed inside other text is skipped'
 });
 
 test('a kept close event file parses back to the event that was written', () => {
-  const event = close(uuid, 4, [weed], 'kept');
+  const event = closeEvent(uuid, 4, [weed], 'kept');
 
   assert.deepEqual(parseEvent(eventPath(uuid), JSON.stringify(event)), event);
 });
@@ -273,19 +275,19 @@ test('an add event file with no layer and no tend seen parses back to the event 
 });
 
 test('a claim event file parses back to the event that was written', () => {
-  const event = claim(uuid, 5, 'writer-a');
+  const event = claimEvent(uuid, 5, 'writer-a');
 
   assert.deepEqual(parseEvent(eventPath(uuid), JSON.stringify(event)), event);
 });
 
 test('a release event file parses back to the event that was written', () => {
-  const event = release(uuid, 6, 'ff3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6');
+  const event = releaseEvent(uuid, 6, 'ff3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6');
 
   assert.deepEqual(parseEvent(eventPath(uuid), JSON.stringify(event)), event);
 });
 
 test('a release event file whose claim is not an event uuid is skipped', () => {
-  const event = release(uuid, 6, 'c1');
+  const event = releaseEvent(uuid, 6, 'c1');
 
   assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'claim is not a UUID');
 });
@@ -335,7 +337,7 @@ test('an event file with an op this version does not know is skipped and names t
 });
 
 test('an event file whose class is not a kebab-case class id is skipped, since bed refs are built from it', () => {
-  const event = claim(uuid, 5, 'writer-a', later, '../main');
+  const event = claimEvent(uuid, 5, 'writer-a', later, '../main');
 
   assert.equal(parseEvent(eventPath(uuid), JSON.stringify(event)), 'class "../main" is not a kebab-case class id');
 });
@@ -345,13 +347,13 @@ test('an event file whose text holds a line break or control character is skippe
 
   assert.deepEqual(
     [
-      parse(add(uuid, 3, 'x\nforged')),
+      parse(addEvent(uuid, 3, 'x\nforged')),
       parse(storedAdd(uuid, 3, { where: 'src/a.ts:1\nforged' })),
       parse(storedAdd(uuid, 3, { source: 'census:\u001b[31m' })),
       parse(storedAdd(uuid, 3, { note: 'a\u202eb' })),
       parse({ ...tend(uuid, 4, [weed]), check: 'checks/a\u0000.mjs' }),
-      parse({ ...close(uuid, 4, [weed], 'one-off'), by: 'reason\rmore' }),
-      parse({ ...claim(uuid, 5, 'writer-a'), holder: 'a\u2028b' }),
+      parse({ ...closeEvent(uuid, 4, [weed], 'one-off'), by: 'reason\rmore' }),
+      parse({ ...claimEvent(uuid, 5, 'writer-a'), holder: 'a\u2028b' }),
     ],
     [
       'id holds a line break or control character',
@@ -375,9 +377,9 @@ test('each malformed event file says what is wrong with it', () => {
       parse({ op: 'seed', uuid, at }),
       parse({ ...storedAdd(uuid, 1), sawCloses: [1] }),
       parse({ ...storedAdd(uuid, 1), sawCloses: ['c1', 1] }),
-      parse({ ...close(uuid, 1, [weed], 'one-off'), ids: 'x' }),
-      parse({ ...close(uuid, 1, [weed], 'one-off'), check: 'eslint.config.mjs' }),
-      parse({ ...claim(uuid, 1, 'writer-a'), until: 1 }),
+      parse({ ...closeEvent(uuid, 1, [weed], 'one-off'), ids: 'x' }),
+      parse({ ...closeEvent(uuid, 1, [weed], 'one-off'), check: 'eslint.config.mjs' }),
+      parse({ ...claimEvent(uuid, 1, 'writer-a'), until: 1 }),
       parse({ ...base, op: 'release', class: 'any-type' }),
       parse({ ...base, op: 'seed' }),
     ],

@@ -21,7 +21,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { commandFailed, isMainModule, processIo } from './cli.ts';
+import { isMainModule, processIo, runAsyncCommand } from './cli.ts';
 import bundledPatterns from './patterns.json' with { type: 'json' };
 import type { Io } from './cli.ts';
 import { definedName, definitionPrefilter } from './census-duplicates.ts';
@@ -460,7 +460,7 @@ function repositoryPatternLine({ id, regex, paths }: Pattern): string {
   return `repository pattern ${id}: ${regex}${paths.length === 0 ? '' : ` in ${paths.join(', ')}`}`;
 }
 
-async function main(argv: readonly string[], io: Io): Promise<number> {
+async function censusCommand(argv: readonly string[], io: Io): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
     strict: true,
@@ -533,11 +533,7 @@ async function main(argv: readonly string[], io: Io): Promise<number> {
 }
 
 export async function run(argv: readonly string[], io: Io): Promise<number> {
-  try {
-    return await main(argv, io);
-  } catch (error: unknown) {
-    return commandFailed('census', io, error);
-  }
+  return runAsyncCommand('census', io, () => censusCommand(argv, io));
 }
 
 if (isMainModule(import.meta.url)) {

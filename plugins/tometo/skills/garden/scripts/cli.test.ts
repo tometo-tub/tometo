@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isMainModule, processIo, reasonOf, runCommand } from './cli.ts';
+import { isMainModule, processIo, reasonOf, runAsyncCommand, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
 
 test('a reason is printed in parentheses after a space, and no reason prints nothing', () => {
@@ -62,6 +62,18 @@ test('a command that fails with a message holding a control character prints it 
   });
 
   assert.equal(stderr, 'weeds: the log names \\u{1b}[2Jx\nhint: y\n');
+});
+
+test('an async command exits with the code it resolves to, or 2 naming the error it rejects with', async () => {
+  let stderr = '';
+  const io = { cwd: '.', env: process.env, out: () => {}, err: (text: string) => (stderr += text) } satisfies Io;
+
+  const codes = [
+    await runAsyncCommand('census', io, () => Promise.resolve(0)),
+    await runAsyncCommand('census', io, () => Promise.reject(new Error('no garden'))),
+  ];
+
+  assert.deepEqual([codes, stderr], [[0, 2], 'census: no garden\n']);
 });
 
 test("the process's own io reads the folder only when the command asks for it", (t) => {
