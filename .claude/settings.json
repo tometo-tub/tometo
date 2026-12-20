@@ -2,9 +2,16 @@
   "enabledPlugins": {
     "angular-developer@angular-skills": true,
     "angular-new-app@angular-skills": true,
-    "nx@nx-claude-plugins": true
+    "nx@nx-claude-plugins": true,
+    "tometo@tometo": true
   },
   "extraKnownMarketplaces": {
+    "tometo": {
+      "source": {
+        "source": "directory",
+        "path": "."
+      }
+    },
     "angular-skills": {
       "source": {
         "source": "settings",
