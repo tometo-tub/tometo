@@ -7,7 +7,7 @@ import type { CreateDependencies, CreateNodes, ProjectGraphExternalNode, TargetC
 import { DependencyType } from '@nx/devkit';
 import ts from 'typescript';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
-import { readJson } from '../evals/eval-layout.ts';
+import { readJson } from '../read-json.ts';
 import { scriptGroup } from '../mutation-groups.ts';
 
 interface InstalledPackage {
@@ -135,8 +135,8 @@ function pluginTargets(root: string, scripts: readonly string[]): Record<string,
         '{projectRoot}/package.json',
         '{projectRoot}/package-lock.json',
         '{workspaceRoot}/tools/nx/claude-plugin.ts',
-        '{workspaceRoot}/tools/evals/eval-layout.ts',
-        // claude-plugin.ts loads isRecord from the garden scripts, through eval-layout.ts too; every script but the specs and test utilities, so
+        '{workspaceRoot}/tools/read-json.ts',
+        // claude-plugin.ts loads isRecord from the garden scripts; every script but the specs and test utilities, so
         // an import that module takes on later is an input too.
         '{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.ts',
         '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.test.ts',

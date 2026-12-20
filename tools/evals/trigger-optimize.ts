@@ -20,7 +20,8 @@ import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
 import { isRecord, wholeNumber } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
-import { readJson, required } from './eval-layout.ts';
+import { readJson } from '../read-json.ts';
+import { required } from './eval-layout.ts';
 import { limitStopped, slimOutput } from './slim-output.ts';
 import {
   caseNames,

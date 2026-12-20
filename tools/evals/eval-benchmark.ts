@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { judgeFiles, parseGrading, parseTiming, type Grading, type Timing } from './eval-grade.ts';
-import { evalFolderOf, gradedRuns, readIteration, readJson } from './eval-layout.ts';
+import { readJson } from '../read-json.ts';
+import { evalFolderOf, gradedRuns, readIteration } from './eval-layout.ts';
 import { rounded, summaryTable } from './eval-summary.ts';
 
 export interface Stats {

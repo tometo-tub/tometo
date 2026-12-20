@@ -5,24 +5,15 @@
 //   <iteration>/eval-<case>-<model>/<config>/run-<k>/outputs/result.json, grading.json, timing.json
 //
 // Repository-only; nothing here ships with the plugin.
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
+import { readJson } from '../read-json.ts';
 
 export interface Iteration {
   readonly configs: Readonly<Record<string, string>>;
   readonly models: readonly string[];
   readonly runs: number;
-}
-
-export function readJson(path: string): unknown {
-  const text = readFileSync(path, 'utf8');
-
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new Error(`${path} is not JSON`, { cause: error });
-  }
 }
 
 // An environment variable an eval script's command line needs; each script's header says what it holds.

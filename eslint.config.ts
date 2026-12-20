@@ -32,7 +32,7 @@ const definitions = [
     'plugins/tometo/skills/garden/scripts/test-serve.ts',
     'starts a server child and waits for its port',
   ),
-  owned('readJson', 'tools/evals/eval-layout.ts', 'reads a JSON file, naming it when it is not JSON'),
+  owned('readJson', 'tools/read-json.ts', 'reads a JSON file, naming it when it is not JSON'),
   owned('rounded', 'tools/evals/eval-summary.ts', 'rounds a number to the digits it is given'),
   owned('score', 'tools/evals/trigger-improve.ts', 'prints the passed over total of trigger results'),
   nameTheJob('main', 'censusCommand, weedsCommand'),

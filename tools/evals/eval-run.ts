@@ -19,13 +19,13 @@ import { basename, dirname, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
+import { readJson } from '../read-json.ts';
 import {
   evalFolder,
   gardenLayout,
   isAssertion,
   olderGardenClone,
   readIteration,
-  readJson,
   required,
   runFolder,
   type Assertion,
