@@ -95,6 +95,9 @@
         },
         {
           "text": "When the check is layer 2 or weaker and most of the class's weeds sit on one interface or module, the report names it; otherwise this holds."
+        },
+        {
+          "text": "Every name the pass gave a renamed copy is defined in one file of the bed only, or the pass queued or baselined the new pair and said so in the report; a pass that renamed nothing makes this hold."
         }
       ]
     }
