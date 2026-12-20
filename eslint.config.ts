@@ -46,9 +46,6 @@ const definitions = [
 ];
 
 const copies = [
-  // The baseline: copies a later tend pass merges into their owner. The list only shrinks.
-  { file: 'plugins/tometo/skills/garden/scripts/test-repo.ts', name: 'git' },
-  { file: 'tools/hygiene.test.ts', name: 'git' },
   // Kept: the mutate workflow's plan job runs tools/mutate-shards.ts before npm ci, so it imports only Node.js
   // built-ins.
   { file: 'tools/mutate-shards.ts', name: 'git' },

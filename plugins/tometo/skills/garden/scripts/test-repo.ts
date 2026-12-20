@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import childProcess, { spawn, spawnSync } from 'node:child_process';
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -11,9 +10,11 @@ import { fileURLToPath } from 'node:url';
 import type { Io } from './cli.ts';
 import { isRecord } from './log-fields.ts';
 import { gitStartChannel } from './store-git-reader.ts';
-import { inRun, mayPointAtARepository } from './store-git.ts';
+import { git, inRun, mayPointAtARepository } from './store-git.ts';
 import { readStrategyVariable } from './store-git-objects.ts';
 import type { ReadStrategy } from './store-git-objects.ts';
+
+export { git };
 
 // A git variable inherited from the shell that may point git at a repository, such as a hook's GIT_DIR, would add the
 // scripts' --local-env-vars read to every run, so the tests see what a plain terminal sees.
@@ -31,13 +32,6 @@ export function summaryOf(stdout: string): ReadonlyMap<string, unknown> {
   const parsed: unknown = last.startsWith('{') ? JSON.parse(last) : {};
 
   return new Map(isRecord(parsed) ? Object.entries(parsed) : []);
-}
-
-export function git(cwd: string, args: readonly string[]): string {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-
-  return result.stdout.trim();
 }
 
 // The command of each process this test starts from now on, in order; a reader's git counts as one cat-file.

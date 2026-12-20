@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { git } from '../plugins/tometo/skills/garden/scripts/store-git.ts';
 
 const root = join(import.meta.dirname, '..');
 const maintainer = 'Lars Gyrup Brink Nielsen';
@@ -33,15 +34,8 @@ const ownTools = [
   /(?:^|[\s`(])\/(?:correct|reflect|recall|watch)\b/,
 ];
 
-function git(args: readonly string[]): string {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  assert.equal(result.status, 0, result.stderr);
-
-  return result.stdout;
-}
-
 function gitPaths(args: readonly string[]): readonly string[] {
-  return git(['ls-files', '-z', ...args])
+  return git(root, ['ls-files', '-z', ...args], { readsOnly: true })
     .split('\0')
     .filter((path) => path !== '');
 }
@@ -272,7 +266,7 @@ test("the maintainer's commits carry only the public address", (t) => {
     return;
   }
 
-  const found = git(['log', '--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e'])
+  const found = git(root, ['log', '--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e'], { readsOnly: true })
     .split('\x1e')
     .map((record) => record.trim().split('\0'))
     .flatMap(([sha = '', author = '', authorEmail = '', committer = '', committerEmail = '', body = '']) =>
