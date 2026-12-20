@@ -53,7 +53,7 @@ export function runCommand(name: string, io: Io, main: () => number): number {
   }
 }
 
-// inRun ends when its command returns, so an async command runs its synchronous parts in inRun itself.
+// Not wrapped in inRun, whose run ends when main returns its promise: an async command calls inRun itself.
 export async function runAsyncCommand(name: string, io: Io, main: () => Promise<number>): Promise<number> {
   try {
     return await main();
