@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import childProcess, { spawn, spawnSync } from 'node:child_process';
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -10,11 +11,9 @@ import { fileURLToPath } from 'node:url';
 import type { Io } from './cli.ts';
 import { isRecord } from './log-fields.ts';
 import { gitStartChannel } from './store-git-reader.ts';
-import { git, inRun, mayPointAtARepository } from './store-git.ts';
+import { inRun, mayPointAtARepository } from './store-git.ts';
 import { readStrategyVariable } from './store-git-objects.ts';
 import type { ReadStrategy } from './store-git-objects.ts';
-
-export { git };
 
 // A git variable inherited from the shell that may point git at a repository, such as a hook's GIT_DIR, would add the
 // scripts' --local-env-vars read to every run, so the tests see what a plain terminal sees.
@@ -32,6 +31,14 @@ export function summaryOf(stdout: string): ReadonlyMap<string, unknown> {
   const parsed: unknown = last.startsWith('{') ? JSON.parse(last) : {};
 
   return new Map(isRecord(parsed) ? Object.entries(parsed) : []);
+}
+
+// Builds a test's repositories with one plain git start per call, apart from the store-git code the tests check.
+export function fixtureGit(cwd: string, args: readonly string[]): string {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+
+  return result.stdout.trim();
 }
 
 // The command of each process this test starts from now on, in order; a reader's git counts as one cat-file.
@@ -180,7 +187,7 @@ function initialised(): string {
   process.once('exit', () => {
     rmSync(folder, { recursive: true, force: true });
   });
-  git(folder, ['init', '-q', '-b', 'main', 'repo']);
+  fixtureGit(folder, ['init', '-q', '-b', 'main', 'repo']);
   appendFileSync(join(folder, 'repo', '.git', 'config'), '[user]\n\temail = test@example.com\n\tname = test\n');
 
   return join(folder, 'repo', '.git');
@@ -192,8 +199,8 @@ export function commit(dir: string, files: Readonly<Record<string, string>>): st
     writeFileSync(join(dir, path), content);
   });
 
-  git(dir, ['add', '-A']);
-  git(dir, ['commit', '-q', '-m', 'x']);
+  fixtureGit(dir, ['add', '-A']);
+  fixtureGit(dir, ['commit', '-q', '-m', 'x']);
 
   return headOf(dir);
 }
@@ -204,7 +211,7 @@ function headOf(dir: string): string {
   const gitDir = join(dir, '.git');
 
   if (statSync(gitDir, { throwIfNoEntry: false })?.isDirectory() !== true) {
-    return git(dir, ['rev-parse', 'HEAD']);
+    return fixtureGit(dir, ['rev-parse', 'HEAD']);
   }
 
   const head = readFileSync(join(gitDir, 'HEAD'), 'utf8').trim();

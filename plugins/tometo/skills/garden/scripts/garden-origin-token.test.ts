@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { run } from './garden.ts';
 import { logRef } from './store-log.ts';
 import { httpRemote } from './test-http-remote.ts';
-import { capturingIo, git, summaryOf } from './test-repo.ts';
+import { capturingIo, fixtureGit, summaryOf } from './test-repo.ts';
 import { planted } from './test-garden.ts';
 import { cli } from './test-weeds.ts';
 
@@ -26,9 +26,9 @@ test('a sync through an origin URL holding a token pushes the queue, and prints 
   const dir = planted(t);
   const token = randomUUID();
   const credentials = `x-access-token:${token}`;
-  git(dirname(dir), ['clone', '-q', '--bare', dir, 'remote.git']);
+  fixtureGit(dirname(dir), ['clone', '-q', '--bare', dir, 'remote.git']);
   const port = await httpRemote(t, dirname(dir), credentials);
-  git(dir, ['remote', 'add', 'origin', `http://${credentials}@127.0.0.1:${port}/remote.git`]);
+  fixtureGit(dir, ['remote', 'add', 'origin', `http://${credentials}@127.0.0.1:${port}/remote.git`]);
   cli(dir, ['add', '--class', 'any-type', '--where', 'src/a.ts:1', '--source', 'census:x']);
   const captured = capturingIo(dir, process.env);
 
@@ -38,8 +38,8 @@ test('a sync through an origin URL holding a token pushes the queue, and prints 
   const summary = Object.fromEntries(summaryOf(captured.stdout()));
   const needles = [token, Buffer.from(credentials).toString('base64')];
   assert.deepEqual(
-    [status, summary, git(join(dirname(dir), 'remote.git'), ['for-each-ref', '--format=%(objectname)', logRef])],
-    [0, { shared: 'synced', events: 1 }, git(dir, ['rev-parse', logRef])],
+    [status, summary, fixtureGit(join(dirname(dir), 'remote.git'), ['for-each-ref', '--format=%(objectname)', logRef])],
+    [0, { shared: 'synced', events: 1 }, fixtureGit(dir, ['rev-parse', logRef])],
     output,
   );
   // The token stays where the user put it, in the checkout's config, and nowhere else.
@@ -53,9 +53,9 @@ test("a sync through an origin URL whose token origin refuses, with git's tracin
   const dir = planted(t);
   const token = randomUUID();
   const credentials = `x-access-token:${token}`;
-  git(dirname(dir), ['clone', '-q', '--bare', dir, 'remote.git']);
+  fixtureGit(dirname(dir), ['clone', '-q', '--bare', dir, 'remote.git']);
   const port = await httpRemote(t, dirname(dir), `x-access-token:${randomUUID()}`);
-  git(dir, ['remote', 'add', 'origin', `http://${credentials}@127.0.0.1:${port}/remote.git`]);
+  fixtureGit(dir, ['remote', 'add', 'origin', `http://${credentials}@127.0.0.1:${port}/remote.git`]);
   const captured = capturingIo(dir, {
     ...process.env,
     GIT_TRACE: '1',

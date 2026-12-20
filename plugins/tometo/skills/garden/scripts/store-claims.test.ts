@@ -7,7 +7,7 @@ import { claimLifetimeMs } from './log.ts';
 import { append, openClone } from './store-log.ts';
 import { sync } from './store-sync.ts';
 import { logFiles } from './test-log.ts';
-import { git, now, scriptProcess } from './test-repo.ts';
+import { fixtureGit, now, scriptProcess } from './test-repo.ts';
 import { gitignoreNote, planted, sharedPair, runGarden } from './test-garden.ts';
 import { addWeed, cli, cliWith as claimWith, script } from './test-weeds.ts';
 
@@ -36,12 +36,12 @@ function racedPair(t: TestContext) {
   sync(openClone(first), { attempts: 1 });
   sync(openClone(second), { attempts: 1 });
   const staleMirror = join(dirname(second), 'mirror.git');
-  git(dirname(second), ['init', '-q', '--bare', staleMirror]);
-  git(remote, ['push', '-q', staleMirror, 'refs/tometo/*:refs/tometo/*']);
-  git(second, ['remote', 'set-url', 'origin', staleMirror]);
-  git(second, ['remote', 'set-url', '--push', 'origin', remote]);
+  fixtureGit(dirname(second), ['init', '-q', '--bare', staleMirror]);
+  fixtureGit(remote, ['push', '-q', staleMirror, 'refs/tometo/*:refs/tometo/*']);
+  fixtureGit(second, ['remote', 'set-url', 'origin', staleMirror]);
+  fixtureGit(second, ['remote', 'set-url', '--push', 'origin', remote]);
   const catchUp = (): void => {
-    git(remote, ['push', '-q', '--force', staleMirror, 'refs/tometo/*:refs/tometo/*']);
+    fixtureGit(remote, ['push', '-q', '--force', staleMirror, 'refs/tometo/*:refs/tometo/*']);
   };
 
   return { ...pair, catchUp };
@@ -50,7 +50,7 @@ function racedPair(t: TestContext) {
 function racedTrio(t: TestContext) {
   const raced = racedPair(t);
   const third = planted(t);
-  git(third, ['remote', 'add', 'origin', raced.remote]);
+  fixtureGit(third, ['remote', 'add', 'origin', raced.remote]);
 
   return { ...raced, third };
 }

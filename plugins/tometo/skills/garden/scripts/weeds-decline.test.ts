@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import type { TestContext } from 'node:test';
 import { test } from 'node:test';
 import { weedId } from './log.ts';
-import { commit, git, repo } from './test-repo.ts';
+import { commit, fixtureGit, repo } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
 import { logFiles } from './test-log.ts';
 import { bedFromMain, cli, readToken, seedListed } from './test-weeds.ts';
@@ -165,7 +165,10 @@ test('a duplicate-function decline whose reason the file does not hold at the ce
     'src/x.ts': 'export function foo() {}\n',
     'src/y.ts': '// Generated from src/x.ts; edit that file.\nexport function foo() {}\n',
   });
-  writeCensusText(dir, censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  writeCensusText(
+    dir,
+    censusText(fixtureGit(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }),
+  );
 
   const declined = cli(dir, [
     'decline',
@@ -196,7 +199,7 @@ test('a duplicate-function decline may quote a comment that wraps across lines, 
   });
   writeCensusText(
     dir,
-    censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts', 'src/z.ts'] } }),
+    censusText(fixtureGit(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts', 'src/z.ts'] } }),
   );
 
   const declined = [
@@ -219,7 +222,10 @@ function declinedOnWords(t: TestContext, files: Readonly<Record<string, string>>
   const dir = planted(t);
   const paths = Object.keys(files);
   commit(dir, { 'src/x.ts': 'export function foo() {}\n', ...files });
-  writeCensusText(dir, censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', ...paths] } }));
+  writeCensusText(
+    dir,
+    censusText(fixtureGit(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', ...paths] } }),
+  );
 
   return paths.map((where, index) =>
     cli(dir, ['decline', '--class', 'duplicate-function', '--where', where, '--reason', reasons[index] ?? '']),
@@ -388,7 +394,10 @@ test('a duplicate-function decline may quote a record instead, named with --in, 
     'src/y.ts': 'export function foo() {}\n',
     'docs/adr/0001-copies.md': '# Copies\n\nThe worker keeps its own foo, so it\nloads no shared module.\n',
   });
-  writeCensusText(dir, censusText(git(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }));
+  writeCensusText(
+    dir,
+    censusText(fixtureGit(dir, ['rev-parse', 'HEAD']), { duplicates: { foo: ['src/x.ts', 'src/y.ts'] } }),
+  );
   const decline = (...extra: string[]) =>
     cli(dir, [
       'decline',

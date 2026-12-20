@@ -30,7 +30,7 @@ import {
 } from './store-git.ts';
 import { readStrategies, readStrategyVariable } from './store-git-objects.ts';
 import type { ReadStrategy } from './store-git-objects.ts';
-import { commit, git, init, repo, startedCommands, startedGits } from './test-repo.ts';
+import { commit, fixtureGit, init, repo, startedCommands, startedGits } from './test-repo.ts';
 
 function readThrough<T>(strategy: ReadStrategy, read: () => T): T {
   return inRun({ ...process.env, [readStrategyVariable]: strategy }, read);
@@ -38,21 +38,21 @@ function readThrough<T>(strategy: ReadStrategy, read: () => T): T {
 
 // A commit whose tree holds a nested folder, an executable, a symbolic link and a submodule.
 function mixedTree(dir: string): string {
-  const blob = git(dir, ['rev-parse', `${commit(dir, { 'a.txt': 'a\n', 'src/deep/b.ts': 'b\n' })}:a.txt`]);
-  git(dir, ['update-index', '--add', '--cacheinfo', `100755,${blob},run.sh`]);
-  git(dir, ['update-index', '--add', '--cacheinfo', `120000,${blob},link`]);
-  git(dir, ['update-index', '--add', '--cacheinfo', `160000,${git(dir, ['rev-parse', 'HEAD'])},sub`]);
-  git(dir, ['commit', '-q', '-m', 'mixed']);
+  const blob = fixtureGit(dir, ['rev-parse', `${commit(dir, { 'a.txt': 'a\n', 'src/deep/b.ts': 'b\n' })}:a.txt`]);
+  fixtureGit(dir, ['update-index', '--add', '--cacheinfo', `100755,${blob},run.sh`]);
+  fixtureGit(dir, ['update-index', '--add', '--cacheinfo', `120000,${blob},link`]);
+  fixtureGit(dir, ['update-index', '--add', '--cacheinfo', `160000,${fixtureGit(dir, ['rev-parse', 'HEAD'])},sub`]);
+  fixtureGit(dir, ['commit', '-q', '-m', 'mixed']);
 
-  return git(dir, ['rev-parse', 'HEAD']);
+  return fixtureGit(dir, ['rev-parse', 'HEAD']);
 }
 
 function sha256Repo(t: TestContext): string {
   const dir = join(dirname(repo(t)), 'sha256');
   mkdirSync(dir);
-  git(dir, ['init', '-q', '-b', 'main', '--object-format=sha256']);
-  git(dir, ['config', 'user.email', 'test@example.com']);
-  git(dir, ['config', 'user.name', 'test']);
+  fixtureGit(dir, ['init', '-q', '-b', 'main', '--object-format=sha256']);
+  fixtureGit(dir, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(dir, ['config', 'user.name', 'test']);
 
   return dir;
 }
@@ -101,7 +101,7 @@ test('each read strategy answers an id read of no names with no ids', (t) => {
 test('each read strategy lists the tree of a commit as ls-tree does', (t) => {
   const dir = repo(t);
   const sha = mixedTree(dir);
-  const listed = git(dir, ['ls-tree', '-r', '-z', sha])
+  const listed = fixtureGit(dir, ['ls-tree', '-r', '-z', sha])
     .split('\0')
     .filter((line) => line !== '')
     .map((line) => {
@@ -120,7 +120,7 @@ test('each read strategy lists the tree of a commit as ls-tree does', (t) => {
 test('each read strategy reads a repository of SHA-256 object names', (t) => {
   const dir = sha256Repo(t);
   const sha = commit(dir, { 'src/a.ts': 'a\n' });
-  const blob = git(dir, ['rev-parse', `${sha}:src/a.ts`]);
+  const blob = fixtureGit(dir, ['rev-parse', `${sha}:src/a.ts`]);
 
   assert.deepEqual(
     readStrategies.map((strategy) =>
@@ -224,7 +224,7 @@ test("a read of a linked worktree's main checkout starts each git with its comma
   const dir = repo(t);
   commit(dir, { 'a.txt': 'a\n' });
   const worktree = join(dirname(dir), 'linked');
-  git(dir, ['worktree', 'add', '-q', '-b', 'linked', worktree]);
+  fixtureGit(dir, ['worktree', 'add', '-q', '-b', 'linked', worktree]);
   const gits = gitsStarted(t);
 
   readThrough('spawn', () => mainCheckout(worktree));
@@ -332,7 +332,7 @@ test('a setting read from a repository whose config git cannot parse fails, nami
 test('outside a run, a setting reads as git holds it now, not as an earlier read found it', (t) => {
   const dir = repo(t);
   const before = configValue(dir, 'tometo.share');
-  git(dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(dir, ['config', 'tometo.share', 'false']);
 
   assert.deepEqual([before, configValue(dir, 'tometo.share')], [undefined, 'false']);
 });
@@ -341,7 +341,7 @@ test("outside a run, forgetting a folder's settings starts no cache: a later cha
   const dir = repo(t);
   forgetConfig(dir);
   const before = configValue(dir, 'tometo.share');
-  git(dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(dir, ['config', 'tometo.share', 'false']);
 
   assert.deepEqual([before, configValue(dir, 'tometo.share')], [undefined, 'false']);
 });

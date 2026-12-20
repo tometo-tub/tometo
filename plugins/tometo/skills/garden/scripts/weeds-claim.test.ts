@@ -11,12 +11,12 @@ import { eventPath, replay } from './log.ts';
 import { logRef, openClone, readLog } from './store-log.ts';
 import { sleep, sync } from './store-sync.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
-import { git, now } from './test-repo.ts';
+import { fixtureGit, now } from './test-repo.ts';
 import { bareRemote, planted, remoteHook } from './test-garden.ts';
 import { addWeed, cli, cliWith } from './test-weeds.ts';
 
 function claimsIn(gitDir: string): readonly (readonly unknown[])[] {
-  if (git(gitDir, ['for-each-ref', logRef]) === '') {
+  if (fixtureGit(gitDir, ['for-each-ref', logRef]) === '') {
     return [];
   }
 
@@ -62,7 +62,7 @@ function holders(gitDir: string): readonly unknown[] {
 
 test("a claim's holder is the checkout's tometo.name when it is set", (t) => {
   const dir = planted(t);
-  git(dir, ['config', 'tometo.name', 'Ada']);
+  fixtureGit(dir, ['config', 'tometo.name', 'Ada']);
   addWeed(dir, 'src/a.ts:1');
 
   cli(dir, ['claim', '--class', 'any-type'], process.env, now);
@@ -72,7 +72,7 @@ test("a claim's holder is the checkout's tometo.name when it is set", (t) => {
 
 test("a claim's holder has a control character in tometo.name escaped, so every reader parses the claim", (t) => {
   const dir = planted(t);
-  git(dir, ['config', 'tometo.name', 'Ada\u0007']);
+  fixtureGit(dir, ['config', 'tometo.name', 'Ada\u0007']);
   addWeed(dir, 'src/a.ts:1');
 
   cli(dir, ['claim', '--class', 'any-type'], process.env, now);
@@ -82,13 +82,13 @@ test("a claim's holder has a control character in tometo.name escaped, so every 
 
 test("a claim's holder is writer and the first 8 characters of the writer id, never user.name", (t) => {
   const dir = planted(t);
-  git(dir, ['config', 'user.name', 'Ada Lovelace']);
-  git(dir, ['config', 'user.name', 'Ada Lovelace']);
+  fixtureGit(dir, ['config', 'user.name', 'Ada Lovelace']);
+  fixtureGit(dir, ['config', 'user.name', 'Ada Lovelace']);
   addWeed(dir, 'src/a.ts:1');
 
   cli(dir, ['claim', '--class', 'any-type'], process.env, now);
 
-  assert.deepEqual(holders(dir), [`writer ${git(dir, ['config', 'tometo.writer']).slice(0, 8)}`]);
+  assert.deepEqual(holders(dir), [`writer ${fixtureGit(dir, ['config', 'tometo.writer']).slice(0, 8)}`]);
 });
 
 function releasedClaims(gitDir: string): readonly (readonly [unknown, boolean])[] {
@@ -102,7 +102,7 @@ function releasedClaims(gitDir: string): readonly (readonly [unknown, boolean])[
 
 test('claim --class whose origin cannot be reached says it cannot claim, offline, with the release pending', (t) => {
   const dir = planted(t);
-  git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
   addWeed(dir, 'src/a.ts:1');
 
   const claimed = cli(dir, ['claim', '--class', 'any-type'], process.env, now);
@@ -184,7 +184,7 @@ test("a holder that claims again renews: claimed with the later until, and the o
     [
       0,
       'claimed any-type until 2026-11-07T19:00:00.000Z\n',
-      git(dir, ['config', 'tometo.writer']),
+      fixtureGit(dir, ['config', 'tometo.writer']),
       '2026-11-07T19:00:00.000Z',
     ],
   );
@@ -328,7 +328,7 @@ test('release --class by a repository holding no claim of the class says so, exi
   const released = cli(dir, ['release', '--class', 'any-type'], process.env, now);
 
   assert.deepEqual(
-    [released.status, released.stdout, git(remote, ['for-each-ref', 'refs/tometo'])],
+    [released.status, released.stdout, fixtureGit(remote, ['for-each-ref', 'refs/tometo'])],
     [1, 'no claim of any-type held here\n', ''],
   );
 });
@@ -338,7 +338,7 @@ test('release whose origin can no longer be reached releases, exits 0, and says 
   bareRemote(dir);
   addWeed(dir, 'src/a.ts:1');
   assert.equal(cli(dir, ['claim', '--class', 'any-type'], process.env, now).status, 0);
-  git(dir, ['remote', 'set-url', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'set-url', 'origin', join(dirname(dir), 'missing.git')]);
 
   const released = cli(dir, ['release', '--class', 'any-type'], process.env, now);
 
@@ -367,7 +367,7 @@ test('claim and release with a class that is not a kebab-case class id are usage
 
 test('groups shows the holder of a claimed class in a last tending column and a dash for the others', (t) => {
   const dir = planted(t);
-  git(dir, ['config', 'tometo.name', 'test']);
+  fixtureGit(dir, ['config', 'tometo.name', 'test']);
   addWeed(dir, 'src/a.ts:1');
   addWeed(dir, 'src/b.ts:1', 'todo-marker');
   cli(dir, ['claim', '--class', 'any-type']);

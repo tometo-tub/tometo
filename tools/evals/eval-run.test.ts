@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { commit, git, repo } from '../../plugins/tometo/skills/garden/scripts/test-repo.ts';
+import { commit, fixtureGit, repo } from '../../plugins/tometo/skills/garden/scripts/test-repo.ts';
 import {
   evalCases,
   findEvalCase,
@@ -422,14 +422,14 @@ function sampleAt(path: string): Sample {
 
 test('scaffold clones main alone into a bare origin and a sample, opens its garden and gives the sample the patterns', (t) => {
   const { origin, head, root } = scaffoldSetup(t);
-  git(origin, ['branch', 'other']);
+  fixtureGit(origin, ['branch', 'other']);
 
   scaffold(sampleAt(`${root}/sample`), origin, join(root, 'patterns.json'));
 
   assert.deepEqual(
     [
-      git(`${root}/sample-origin.git`, ['for-each-ref', '--format=%(refname)']),
-      git(`${root}/sample`, ['rev-parse', 'HEAD']),
+      fixtureGit(`${root}/sample-origin.git`, ['for-each-ref', '--format=%(refname)']),
+      fixtureGit(`${root}/sample`, ['rev-parse', 'HEAD']),
       existsSync(`${root}/sample.garden`),
       readFileSync(`${root}/sample/.tometo/patterns.json`, 'utf8'),
     ],
@@ -462,5 +462,5 @@ test('scaffold makes the samples folder of a first run, which does not exist yet
 
   scaffold(sampleAt(`${root}/samples/sample`), origin, join(root, 'patterns.json'));
 
-  assert.equal(git(`${root}/samples/sample`, ['rev-parse', 'HEAD']), head);
+  assert.equal(fixtureGit(`${root}/samples/sample`, ['rev-parse', 'HEAD']), head);
 });

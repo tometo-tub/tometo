@@ -8,7 +8,7 @@ import type { TestContext } from 'node:test';
 import { test } from 'node:test';
 import { logRef, openClone } from './store-log.ts';
 import { sync } from './store-sync.ts';
-import { commit, git, startedCommands, startedGits } from './test-repo.ts';
+import { commit, fixtureGit, startedCommands, startedGits } from './test-repo.ts';
 import { serve, silentPushAllowedMs, silentServer } from './test-serve.ts';
 import { bareRemote, planted, remoteHook, sharedPair, runGarden, gardenScript, writeCensus } from './test-garden.ts';
 import { bedFromMain, cli, homeAt } from './test-weeds.ts';
@@ -19,7 +19,7 @@ import { fetchedBedRef, guardedBedRef } from './store-beds.ts';
 import type { BedGuardCheck } from './store-beds.ts';
 
 function gitTop(dir: string): string {
-  return git(dir, ['rev-parse', '--show-toplevel']);
+  return fixtureGit(dir, ['rev-parse', '--show-toplevel']);
 }
 
 interface Tended {
@@ -29,7 +29,7 @@ interface Tended {
 }
 
 function bedRef(remote: string, weedClass = 'any-type'): string {
-  return git(remote, ['for-each-ref', '--format=%(objectname)', `refs/heads/tometo/beds/${weedClass}`]);
+  return fixtureGit(remote, ['for-each-ref', '--format=%(objectname)', `refs/heads/tometo/beds/${weedClass}`]);
 }
 
 function withBed(t: TestContext): Tended {
@@ -70,9 +70,9 @@ function tendedWhileLocal(
   files: Readonly<Record<string, string>> = { 'checks/any-type.mjs': 'export {};\n' },
 ): Tended & { readonly tip: string } {
   const place = withBed(t);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   const tip = tend(place, files);
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   return { ...place, tip };
 }
@@ -100,8 +100,8 @@ test("a tended close whose bed descends from the origin's bed moves that bed for
 test("a tended close made in another clone is not pushed from this clone's own bed of the class", (t) => {
   const place = withBed(t);
   const other = planted(t);
-  git(other, ['remote', 'add', 'origin', place.remote]);
-  git(other, ['fetch', '-q', 'origin']);
+  fixtureGit(other, ['remote', 'add', 'origin', place.remote]);
+  fixtureGit(other, ['fetch', '-q', 'origin']);
   const otherBed = bedFromMain(other, 'any-type');
   const theirs = tend({ dir: other, bed: otherBed, remote: place.remote }, { 'checks/any-type.mjs': 'export {};\n' });
   commit(place.bed, { 'src/mine.ts': 'export const mine = 1;\n' });
@@ -114,11 +114,11 @@ test("a tended close made in another clone is not pushed from this clone's own b
 test('a bed branch moved past the commit its close names pushes nothing', (t) => {
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export const again = 1;\n' }, 'src/b.ts:1');
   commit(place.bed, { 'src/later.ts': 'export const later = 1;\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -129,7 +129,7 @@ test('a bed ref deleted on the origin after its close was shared is not pushed b
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  fixtureGit(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -139,7 +139,7 @@ test('a bed ref deleted on the origin after its close was shared is not pushed b
 test('garden sync names a bed it left out on stderr', (t) => {
   const place = withBed(t);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.bed, ['reset', '-q', '--hard', 'HEAD~1']);
+  fixtureGit(place.bed, ['reset', '-q', '--hard', 'HEAD~1']);
   tend(place, { 'checks/any-type.mjs': 'export const other = 1;\n' }, 'src/b.ts:1');
 
   const synced = runGarden(place.dir, ['sync']);
@@ -157,15 +157,20 @@ test("a bed the origin refuses leaves the log synced and is named with git's rea
     'pre-receive',
     'while read old new ref; do\n  case "$ref" in refs/heads/tometo/beds/*) echo "no beds here"; exit 1;; esac\ndone',
   );
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
-    [result.state, result.notes, bedRef(place.remote), git(place.remote, ['rev-parse', logRef])],
-    ['synced', ['any-type: [remote rejected] (pre-receive hook declined)'], '', git(place.dir, ['rev-parse', logRef])],
+    [result.state, result.notes, bedRef(place.remote), fixtureGit(place.remote, ['rev-parse', logRef])],
+    [
+      'synced',
+      ['any-type: [remote rejected] (pre-receive hook declined)'],
+      '',
+      fixtureGit(place.dir, ['rev-parse', logRef]),
+    ],
   );
 });
 
@@ -173,9 +178,9 @@ test("a bed the origin refuses leaves the log synced and is named with git's rea
 function bedPushFails(t: TestContext): Tended & { readonly tip: string } {
   const place = withBed(t);
   remoteHook(place.remote, 'post-receive', 'rm HEAD');
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   return { ...place, tip };
 }
@@ -213,7 +218,7 @@ test('a bed a later sync pushed is not pushed back once origin deletes it', (t) 
   sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  fixtureGit(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -224,9 +229,9 @@ test('a bed that landed unseen is not pushed back once origin deletes it', (t) =
   const place = withBed(t);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.dir, ['update-ref', 'refs/tometo-local/unpushed/beds/any-type', tip]);
+  fixtureGit(place.dir, ['update-ref', 'refs/tometo-local/unpushed/beds/any-type', tip]);
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  fixtureGit(place.remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
 
   sync(openClone(place.dir), { attempts: 1 });
 
@@ -237,7 +242,7 @@ test('a bed that lands keeps a mark another sync moved to another commit while i
   const place = bedPushFails(t);
   sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
-  const moved = git(place.bed, ['rev-parse', 'HEAD~1']);
+  const moved = fixtureGit(place.bed, ['rev-parse', 'HEAD~1']);
   remoteHook(
     place.remote,
     'post-receive',
@@ -247,7 +252,10 @@ test('a bed that lands keeps a mark another sync moved to another commit while i
   sync(openClone(place.dir), { attempts: 1 });
 
   assert.deepEqual(
-    [bedRef(place.remote), git(place.dir, ['for-each-ref', '--format=%(objectname)', 'refs/tometo-local/unpushed/'])],
+    [
+      bedRef(place.remote),
+      fixtureGit(place.dir, ['for-each-ref', '--format=%(objectname)', 'refs/tometo-local/unpushed/']),
+    ],
     [place.tip, moved],
   );
 });
@@ -257,7 +265,7 @@ test('a bed whose push takes longer than the time allowed is named as timed out'
   sync(openClone(place.dir), { attempts: 1 });
   originBack(place);
   const port = await serve(t, silentServer);
-  git(place.dir, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
+  fixtureGit(place.dir, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
 
   const result = sync(openClone(place.dir), { attempts: 1, timeoutMs: silentPushAllowedMs });
 
@@ -272,15 +280,15 @@ function stopOnReceive(pidFile: string): string {
 
 test('a later sync pushes the bed of a close whose sync process stopped once its log landed', async (t) => {
   const place = withBed(t);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
   const pidFile = join(place.remote, 'sync.pid');
   remoteHook(place.remote, 'post-receive', stopOnReceive(pidFile));
   const stopped = spawn(process.execPath, [gardenScript, 'sync'], { cwd: place.dir, stdio: 'ignore' });
   writeFileSync(pidFile, String(stopped.pid));
   await once(stopped, 'exit');
-  const landed = git(place.remote, ['rev-parse', logRef]) === git(place.dir, ['rev-parse', logRef]);
+  const landed = fixtureGit(place.remote, ['rev-parse', logRef]) === fixtureGit(place.dir, ['rev-parse', logRef]);
   const before = bedRef(place.remote);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
@@ -291,11 +299,11 @@ test('a later sync pushes the bed of a close whose sync process stopped once its
 test('a bed made from a commit only a local branch holds stays local and is named', (t) => {
   const place = withBed(t);
   const unpushed = commit(place.dir, { 'src/private.ts': 'export const unpushed = 1;\n' });
-  git(place.dir, ['fetch', '-q', 'origin', 'main']);
-  git(place.bed, ['merge', '-q', '--ff-only', unpushed]);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['fetch', '-q', 'origin', 'main']);
+  fixtureGit(place.bed, ['merge', '-q', '--ff-only', unpushed]);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -314,12 +322,12 @@ test('a bed made from a commit only a local branch holds stays local and is name
 test('a bed made from a commit only a tag holds stays local and is named', (t) => {
   const place = withBed(t);
   commit(place.dir, { 'src/private.ts': 'export const unpushed = 1;\n' });
-  git(place.dir, ['tag', 'private']);
-  git(place.dir, ['reset', '-q', '--hard', 'HEAD~1']);
-  git(place.bed, ['merge', '-q', '--ff-only', 'private']);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['tag', 'private']);
+  fixtureGit(place.dir, ['reset', '-q', '--hard', 'HEAD~1']);
+  fixtureGit(place.bed, ['merge', '-q', '--ff-only', 'private']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -337,12 +345,12 @@ test('a bed made from a commit only a tag holds stays local and is named', (t) =
 
 test("a bed stays local, and says why, while a worktree's branch with no commit yet keeps a reflog git cannot read", (t) => {
   const place = withBed(t);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
   const other = join(place.dir, '..', 'other');
-  git(place.dir, ['worktree', 'add', '-q', '--detach', other, 'main']);
-  git(other, ['checkout', '-q', '--orphan', 'fresh']);
+  fixtureGit(place.dir, ['worktree', 'add', '-q', '--detach', other, 'main']);
+  fixtureGit(other, ['checkout', '-q', '--orphan', 'fresh']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -360,13 +368,13 @@ test("a bed stays local, and says why, while a worktree's branch with no commit 
 });
 
 function signTipByHand(bed: string): void {
-  const text = git(bed, ['cat-file', 'commit', 'HEAD']);
+  const text = fixtureGit(bed, ['cat-file', 'commit', 'HEAD']);
   const signed = spawnSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], {
     cwd: bed,
     encoding: 'utf8',
     input: `${text.replace(/^(committer .*)$/m, '$1\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n fake\n -----END PGP SIGNATURE-----')}\n`,
   });
-  git(bed, ['update-ref', 'refs/heads/tometo/tend/any-type', signed.stdout.trim()]);
+  fixtureGit(bed, ['update-ref', 'refs/heads/tometo/tend/any-type', signed.stdout.trim()]);
 }
 
 test("a sync reads a signed bed's commits without starting the program that checks signatures", (t) => {
@@ -374,13 +382,13 @@ test("a sync reads a signed bed's commits without starting the program that chec
   const checked = join(dirname(place.dir), 'signature-checked');
   const gpg = join(dirname(place.dir), 'gpg.sh');
   writeFileSync(gpg, `#!/bin/sh\necho checked > '${checked}'\nexit 1\n`, { mode: 0o755 });
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   commit(place.bed, { 'checks/notes.txt': 'notes\n' });
   signTipByHand(place.bed);
   const tip = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
-  git(place.dir, ['config', 'tometo.share', 'true']);
-  git(place.dir, ['config', 'log.showSignature', 'true']);
-  git(place.dir, ['config', 'gpg.program', gpg]);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'log.showSignature', 'true']);
+  fixtureGit(place.dir, ['config', 'gpg.program', gpg]);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -389,9 +397,9 @@ test("a sync reads a signed bed's commits without starting the program that chec
 
 test("a bed that adds a line holding the repository's path stays local and is named", (t) => {
   const place = withBed(t);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   tend(place, { 'checks/any-type.mjs': `// made in ${realpathSync.native(place.dir)}\nexport {};\n` });
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -403,9 +411,9 @@ test("a bed that adds a line holding the repository's path stays local and is na
 
 function keptLocalForAPath(t: TestContext, make: (place: Tended) => void): readonly unknown[] {
   const place = withBed(t);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   make(place);
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -449,15 +457,15 @@ test("a bed that adds a file git reads as binary, holding the repository's path,
 test("a bed whose merge adds, in its resolution only, a line holding the repository's path stays local", (t) => {
   assert.deepEqual(
     keptLocalForAPath(t, (place) => {
-      git(place.bed, ['switch', '-q', '-c', 'side']);
+      fixtureGit(place.bed, ['switch', '-q', '-c', 'side']);
       commit(place.bed, { 'checks/side.txt': 'side\n' });
-      git(place.bed, ['switch', '-q', 'tometo/tend/any-type']);
+      fixtureGit(place.bed, ['switch', '-q', 'tometo/tend/any-type']);
       commit(place.bed, { 'checks/main.txt': 'main\n' });
-      git(place.bed, ['merge', '-q', '--no-commit', 'side']);
+      fixtureGit(place.bed, ['merge', '-q', '--no-commit', 'side']);
       writeFileSync(join(place.bed, 'checks', 'merged.txt'), `built in ${realpathSync.native(place.dir)}\n`);
-      git(place.bed, ['add', '-A']);
-      git(place.bed, ['commit', '-q', '--no-edit']);
-      git(place.bed, ['branch', '-q', '-D', 'side']);
+      fixtureGit(place.bed, ['add', '-A']);
+      fixtureGit(place.bed, ['commit', '-q', '--no-edit']);
+      fixtureGit(place.bed, ['branch', '-q', '-D', 'side']);
       tend(place, { 'checks/any-type.mjs': 'export {};\n' });
     }),
     keptForAPath,
@@ -466,8 +474,8 @@ test("a bed whose merge adds, in its resolution only, a line holding the reposit
 
 function notesNamingTheCheckout(place: Tended, notes = 'notes\n'): void {
   writeFileSync(join(place.bed, 'notes.txt'), notes);
-  git(place.bed, ['add', 'notes.txt']);
-  git(place.bed, ['commit', '-q', '-m', 'notes', '-m', `built in ${realpathSync.native(place.dir)}`]);
+  fixtureGit(place.bed, ['add', 'notes.txt']);
+  fixtureGit(place.bed, ['commit', '-q', '-m', 'notes', '-m', `built in ${realpathSync.native(place.dir)}`]);
 }
 
 test("a bed whose commit message holds the repository's path stays local", (t) => {
@@ -484,7 +492,7 @@ test('a bed whose commit message holds a line that is the home folder, with more
   assert.deepEqual(
     keptLocalForAPath(t, (place) => {
       commit(place.bed, { 'checks/notes.txt': 'notes\n' });
-      git(place.bed, ['commit', '-q', '--amend', '-m', 'notes', '-m', 'gardener-home', '-m', 'built here']);
+      fixtureGit(place.bed, ['commit', '-q', '--amend', '-m', 'notes', '-m', 'gardener-home', '-m', 'built here']);
       tend(place, { 'checks/any-type.mjs': 'export {};\n' });
       homeAt(t, 'gardener-home');
     }),
@@ -493,13 +501,13 @@ test('a bed whose commit message holds a line that is the home folder, with more
 });
 
 function endTipMessageWithNoLineBreak(bed: string, lastLine: string): void {
-  const text = git(bed, ['cat-file', 'commit', 'HEAD']);
+  const text = fixtureGit(bed, ['cat-file', 'commit', 'HEAD']);
   const ended = spawnSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], {
     cwd: bed,
     encoding: 'utf8',
     input: `${text.slice(0, text.indexOf('\n\n'))}\n\nnotes\n\n${lastLine}`,
   });
-  git(bed, ['update-ref', 'refs/heads/tometo/tend/any-type', ended.stdout.trim()]);
+  fixtureGit(bed, ['update-ref', 'refs/heads/tometo/tend/any-type', ended.stdout.trim()]);
 }
 
 test("a bed whose commit message ends, with no line break, in a line that is the repository's path stays local", (t) => {
@@ -560,9 +568,9 @@ test("a bed that edits a file beside a line holding the repository's path, a lin
   commit(dir, { 'checks/notes.txt': `${held}old\n` });
   const remote = bareRemote(dir);
   const place = { dir, bed: bedFromMain(dir, 'any-type'), remote };
-  git(dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(dir, ['config', 'tometo.share', 'false']);
   const tip = tend(place, { 'checks/notes.txt': `${held}new\n` });
-  git(dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(dir), { attempts: 1 });
 
@@ -624,7 +632,7 @@ test('a bed whose push failed is pushed by a later sync, though a sync between t
   originBack(place);
   commit(place.bed, { 'src/later.ts': 'export const later = 1;\n' });
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.bed, ['reset', '-q', '--hard', place.tip]);
+  fixtureGit(place.bed, ['reset', '-q', '--hard', place.tip]);
 
   sync(openClone(place.dir), { attempts: 1 });
 
@@ -633,12 +641,12 @@ test('a bed whose push failed is pushed by a later sync, though a sync between t
 
 test('a sync that shares the tended closes of two classes puts both beds on the origin', (t) => {
   const place = withBed(t);
-  git(place.dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'false']);
   const anyType = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   const otherBed = join(place.dir, bedFolder('other'));
-  git(place.dir, ['worktree', 'add', '-q', '-b', bedBranch('other'), otherBed, 'main']);
+  fixtureGit(place.dir, ['worktree', 'add', '-q', '-b', bedBranch('other'), otherBed, 'main']);
   const other = tend({ ...place, bed: otherBed }, { 'checks/other.mjs': 'export {};\n' }, 'src/b.ts:1', 'other');
-  git(place.dir, ['config', 'tometo.share', 'true']);
+  fixtureGit(place.dir, ['config', 'tometo.share', 'true']);
 
   const result = sync(openClone(place.dir), { attempts: 1 });
 
@@ -708,7 +716,7 @@ test("a class tended in one clone and claimed in another continues the same bed 
   const made = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(made.status, 0, made.stderr);
-  assert.equal(git(join(second, bedFolder('any-type')), ['rev-parse', 'HEAD']), tip);
+  assert.equal(fixtureGit(join(second, bedFolder('any-type')), ['rev-parse', 'HEAD']), tip);
 });
 
 // The second clone claims the class the first clone tended and shared.
@@ -730,9 +738,9 @@ test("a bed that took another clone's commits names them again on its next run, 
   };
   const made = bed();
   const again = bed();
-  git(second, ['merge', '-q', '--no-edit', tip]);
-  git(second, ['worktree', 'remove', '--force', join(second, bedFolder('any-type'))]);
-  git(second, ['branch', '-q', '-D', bedBranch('any-type')]);
+  fixtureGit(second, ['merge', '-q', '--no-edit', tip]);
+  fixtureGit(second, ['worktree', 'remove', '--force', join(second, bedFolder('any-type'))]);
+  fixtureGit(second, ['branch', '-q', '-D', bedBranch('any-type')]);
   const anew = bed();
   const anewAgain = bed();
 
@@ -776,8 +784,8 @@ test("a bed whose host guards origin's shared bed takes its commits as trusted, 
   const made = makeBed(gitTop(second), 'any-type', 'main');
 
   assert.deepEqual(
-    [made.taken, made.trusted, asked, git(second, ['for-each-ref', 'refs/tometo-local/unreviewed'])],
-    [undefined, true, [`any-type ${git(second, ['remote', 'get-url', 'origin'])}`], ''],
+    [made.taken, made.trusted, asked, fixtureGit(second, ['for-each-ref', 'refs/tometo-local/unreviewed'])],
+    [undefined, true, [`any-type ${fixtureGit(second, ['remote', 'get-url', 'origin'])}`], ''],
   );
 });
 
@@ -807,9 +815,9 @@ test('a bed is not trusted when origin returns to a tip its host guarded once th
   const answers: BedGuard[] = ['guarded', 'open', 'open'];
   const guard: BedGuardCheck = () => answers.shift() ?? 'open';
   sync(openClone(second), { attempts: 1, guard });
-  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', git(remote, ['rev-parse', 'main'])]);
+  fixtureGit(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', fixtureGit(remote, ['rev-parse', 'main'])]);
   sync(openClone(second), { attempts: 1, guard });
-  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
+  fixtureGit(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
   sync(openClone(second), { attempts: 1, guard });
   cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
   assert.equal(cli(second, ['claim', '--class', 'any-type']).status, 0);
@@ -823,7 +831,7 @@ test("a sync asks the host once about another class's shared bed beside a bed it
   const { second, remote, tip } = tendedInFirstClone(t);
   const { asked, guard } = guardAnswering('open');
   sync(openClone(second), { attempts: 1, guard });
-  git(remote, ['update-ref', 'refs/heads/tometo/beds/other', tip]);
+  fixtureGit(remote, ['update-ref', 'refs/heads/tometo/beds/other', tip]);
 
   sync(openClone(second), { attempts: 1, guard });
   sync(openClone(second), { attempts: 1, guard });
@@ -838,9 +846,9 @@ test('a sync asks the host again about a shared bed origin deleted and then shar
   const { second, remote, tip } = tendedInFirstClone(t);
   const { asked, guard } = guardAnswering('open');
   sync(openClone(second), { attempts: 1, guard });
-  git(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  fixtureGit(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
   sync(openClone(second), { attempts: 1, guard });
-  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
+  fixtureGit(remote, ['update-ref', 'refs/heads/tometo/beds/any-type', tip]);
 
   sync(openClone(second), { attempts: 1, guard });
 
@@ -851,8 +859,8 @@ test('a shared bed origin replaced with a branch that names no class is not aske
   const { second, remote, tip } = tendedInFirstClone(t);
   const { asked, guard } = guardAnswering('open');
   sync(openClone(second), { attempts: 1, guard });
-  git(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
-  git(remote, ['update-ref', 'refs/heads/tometo/beds/any-type/x', tip]);
+  fixtureGit(remote, ['update-ref', '-d', 'refs/heads/tometo/beds/any-type']);
+  fixtureGit(remote, ['update-ref', 'refs/heads/tometo/beds/any-type/x', tip]);
 
   const result = sync(openClone(second), { attempts: 1, guard });
 
@@ -861,7 +869,7 @@ test('a shared bed origin replaced with a branch that names no class is not aske
 
 test('a garden that does not share asks no host about a shared bed', (t) => {
   const { second } = tendedInFirstClone(t);
-  git(second, ['config', 'tometo.share', 'false']);
+  fixtureGit(second, ['config', 'tometo.share', 'false']);
   const { asked, guard } = guardAnswering('guarded');
 
   sync(openClone(second), { attempts: 1, guard });
@@ -872,7 +880,7 @@ test('a garden that does not share asks no host about a shared bed', (t) => {
 test('a bed still names the commits it took before its host guarded origin, and stays untrusted', (t) => {
   const { second } = claimedInSecondClone(t);
   const before = runGarden(second, ['bed', '--class', 'any-type', '--base', 'main']).summary.get('taken');
-  git(second, ['update-ref', guardedBedRef('any-type'), fetchedBedRef('any-type')]);
+  fixtureGit(second, ['update-ref', guardedBedRef('any-type'), fetchedBedRef('any-type')]);
 
   const made = makeBed(gitTop(second), 'any-type', 'main');
 
@@ -882,7 +890,7 @@ test('a bed still names the commits it took before its host guarded origin, and 
 test("a regrown weed in a second clone reads not on the base from the first clone's shared bed", (t) => {
   const { second, tip } = tendedInFirstClone(t);
   assert.equal(runGarden(second, ['open']).status, 0);
-  writeCensus(second, git(second, ['rev-parse', 'main']));
+  writeCensus(second, fixtureGit(second, ['rev-parse', 'main']));
 
   const back = cli(second, ['add', '--class', 'any-type', '--where', 'src/b.ts:1', '--source', 'census:y']);
 
@@ -898,7 +906,7 @@ test("a bed that does not descend from the origin's bed is left out and named, a
   const place = withBed(t);
   const shared = tend(place, { 'checks/any-type.mjs': 'export {};\n' });
   sync(openClone(place.dir), { attempts: 1 });
-  git(place.bed, ['reset', '-q', '--hard', 'HEAD~1']);
+  fixtureGit(place.bed, ['reset', '-q', '--hard', 'HEAD~1']);
   const rewritten = tend(place, { 'checks/any-type.mjs': 'export const other = 1;\n' }, 'src/b.ts:1');
   assert.notEqual(rewritten, shared);
 

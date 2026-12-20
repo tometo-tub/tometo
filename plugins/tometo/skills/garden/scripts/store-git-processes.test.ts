@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { readStrategies, readStrategyVariable } from './store-git-objects.ts';
 import type { ReadStrategy } from './store-git-objects.ts';
 import { writePendingCensus } from './store-census.ts';
-import { commit, envPointingAtNoRepository, git, repo } from './test-repo.ts';
+import { commit, envPointingAtNoRepository, fixtureGit, repo } from './test-repo.ts';
 import { bareRemote, censusText, planted, sharedPair, runGardenProcess } from './test-garden.ts';
 import { addWeed, cliProcess } from './test-weeds.ts';
 
@@ -114,7 +114,7 @@ startCounts(
   { spawn: 14, reader: 8 },
   (t, strategy) => {
     const dir = planted(t);
-    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
 
     return gitStarts(t, (env) => runGardenProcess(dir, ['sync', '--census', sha, '--seeded'], env).status, strategy);
@@ -128,7 +128,7 @@ startCounts(
     const dir = planted(t);
     bareRemote(dir);
     assert.equal(runGardenProcess(dir, ['sync']).summary.get('shared'), 'synced');
-    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
 
     return gitStarts(t, (env) => runGardenProcess(dir, ['sync', '--census', sha], env).status, strategy);
@@ -140,7 +140,7 @@ startCounts(
   { spawn: 13, reader: 6 },
   (t, strategy) => {
     const dir = planted(t);
-    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
     assert.equal(runGardenProcess(dir, ['sync', '--census', sha, '--seeded']).status, 0);
 
@@ -213,10 +213,10 @@ startCounts(
     const dir = planted(t);
     bareRemote(dir);
     assert.equal(runGardenProcess(dir, ['sync']).summary.get('shared'), 'synced');
-    const older = git(dir, ['rev-parse', 'HEAD']);
+    const older = fixtureGit(dir, ['rev-parse', 'HEAD']);
     writePendingCensus({ path: dir }, older, censusText(older));
     const sha = commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-    git(dir, ['push', '-q', 'origin', 'main']);
+    fixtureGit(dir, ['push', '-q', 'origin', 'main']);
     writePendingCensus({ path: dir }, sha, censusText(sha));
 
     return gitStarts(t, (env) => runGardenProcess(dir, ['sync', '--census', sha], env).status, strategy);

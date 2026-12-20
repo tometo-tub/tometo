@@ -10,18 +10,18 @@ import { logRef, openClone } from './store-log.ts';
 import { censusRef, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { isShared, sync } from './store-sync.ts';
 import { writeEntriesToLogByHand, writeToLogByHand } from './test-log.ts';
-import { commit, git, repo } from './test-repo.ts';
+import { commit, fixtureGit, repo } from './test-repo.ts';
 import { serve, silentServer } from './test-serve.ts';
 import { bareRemote, censusText, planted, remoteHook, sharedPair, runGarden } from './test-garden.ts';
 import { addWeed, tendedBed, wheres } from './test-weeds.ts';
 
 test('a clone with no origin stays local and keeps its log as it was', (t) => {
   const dir = planted(t);
-  const tip = git(dir, ['rev-parse', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   const result = sync(openClone(dir), { attempts: 1 });
 
-  assert.deepEqual([result.state, git(dir, ['rev-parse', logRef])], ['local', tip]);
+  assert.deepEqual([result.state, fixtureGit(dir, ['rev-parse', logRef])], ['local', tip]);
 });
 
 test("a clone with an origin pushes its log to the origin's refs/tometo/log", (t) => {
@@ -31,17 +31,20 @@ test("a clone with an origin pushes its log to the origin's refs/tometo/log", (t
 
   const result = sync(openClone(dir), { attempts: 1 });
 
-  assert.deepEqual([result.state, git(remote, ['rev-parse', logRef])], ['synced', git(dir, ['rev-parse', logRef])]);
+  assert.deepEqual(
+    [result.state, fixtureGit(remote, ['rev-parse', logRef])],
+    ['synced', fixtureGit(dir, ['rev-parse', logRef])],
+  );
 });
 
 test('a checkout that sets tometo.share to false keeps the garden local and pushes nothing', (t) => {
   const dir = planted(t);
   const remote = bareRemote(dir);
-  git(dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(dir, ['config', 'tometo.share', 'false']);
 
   const result = sync(openClone(dir), { attempts: 1 });
 
-  assert.deepEqual([result.state, git(remote, ['for-each-ref', 'refs/tometo'])], ['local', '']);
+  assert.deepEqual([result.state, fixtureGit(remote, ['for-each-ref', 'refs/tometo'])], ['local', '']);
 });
 
 test('a new repository whose origin holds a shared log takes that log as its own', (t) => {
@@ -50,11 +53,14 @@ test('a new repository whose origin holds a shared log takes that log as its own
   addWeed(first, 'src/a.ts:1');
   sync(openClone(first), { attempts: 1 });
   const second = planted(t);
-  git(second, ['remote', 'add', 'origin', remote]);
+  fixtureGit(second, ['remote', 'add', 'origin', remote]);
 
   const result = sync(openClone(second), { attempts: 1 });
 
-  assert.deepEqual([result.state, git(second, ['rev-parse', logRef])], ['synced', git(remote, ['rev-parse', logRef])]);
+  assert.deepEqual(
+    [result.state, fixtureGit(second, ['rev-parse', logRef])],
+    ['synced', fixtureGit(remote, ['rev-parse', logRef])],
+  );
 });
 
 test('a repository that takes the shared log as its own counts no event as pushed', (t) => {
@@ -85,15 +91,15 @@ test('a sync whose origin already holds the local log counts no event as pushed'
 
 test('a garden in a repository of SHA-256 objects counts the events its first sync pushed', (t) => {
   const dir = repo(t);
-  git(dir, ['init', '-q', '--object-format=sha256', '-b', 'main', join(dirname(dir), 'sha256')]);
+  fixtureGit(dir, ['init', '-q', '--object-format=sha256', '-b', 'main', join(dirname(dir), 'sha256')]);
   const checkout = join(dirname(dir), 'sha256');
-  git(checkout, ['config', 'user.name', 'test']);
-  git(checkout, ['config', 'user.email', 'test@example.com']);
+  fixtureGit(checkout, ['config', 'user.name', 'test']);
+  fixtureGit(checkout, ['config', 'user.email', 'test@example.com']);
   commit(checkout, { 'src/a.ts': 'export const a = 1;\n' });
   const opened = runGarden(checkout, ['open', '--base', 'main']);
   assert.equal(opened.status, 0, opened.stderr);
-  git(dirname(dir), ['init', '-q', '--bare', '--object-format=sha256', 'remote.git']);
-  git(checkout, ['remote', 'add', 'origin', join(dirname(dir), 'remote.git')]);
+  fixtureGit(dirname(dir), ['init', '-q', '--bare', '--object-format=sha256', 'remote.git']);
+  fixtureGit(checkout, ['remote', 'add', 'origin', join(dirname(dir), 'remote.git')]);
   addWeed(checkout, 'src/a.ts:1');
 
   assert.equal(sync(openClone(checkout), { attempts: 1 }).pushedEvents, 1);
@@ -105,12 +111,12 @@ test('a repository whose log already holds the shared log pushes its own log as 
   addWeed(dir, 'src/a.ts:1');
   sync(openClone(dir), { attempts: 1 });
   addWeed(dir, 'src/b.ts:1');
-  const tip = git(dir, ['rev-parse', logRef]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   const result = sync(openClone(dir), { attempts: 1 });
 
   assert.deepEqual(
-    [result.state, git(dir, ['rev-parse', logRef]), git(remote, ['rev-parse', logRef])],
+    [result.state, fixtureGit(dir, ['rev-parse', logRef]), fixtureGit(remote, ['rev-parse', logRef])],
     ['synced', tip, tip],
   );
 });
@@ -129,13 +135,13 @@ test('a sync that merges a shared log holding a weed the repository lacks counts
 test("a repository takes a shared log whose garden.json holds this version's format in other bytes", (t) => {
   const { first, second, remote } = sharedPair(t);
   writeToLogByHand(first, 'garden.json', '{ "format": 1 }');
-  git(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
+  fixtureGit(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
 
   const result = sync(openClone(second), { attempts: 1 });
 
   assert.deepEqual(
-    [result.state, result.skipped, git(second, ['rev-parse', logRef])],
-    ['synced', [], git(remote, ['rev-parse', logRef])],
+    [result.state, result.skipped, fixtureGit(second, ['rev-parse', logRef])],
+    ['synced', [], fixtureGit(remote, ['rev-parse', logRef])],
   );
 });
 
@@ -148,7 +154,7 @@ test('a file the shared log and the local log hold with different content keeps 
 
   const result = sync(openClone(second), { attempts: 1 });
 
-  assert.deepEqual([result.conflicts, git(second, ['show', `${logRef}:${path}`])], [[path], '{"from":"first"}']);
+  assert.deepEqual([result.conflicts, fixtureGit(second, ['show', `${logRef}:${path}`])], [[path], '{"from":"first"}']);
 });
 
 test('a file in the shared log that is not an event file is named and not copied', (t) => {
@@ -159,13 +165,16 @@ test('a file in the shared log that is not an event file is named and not copied
 
   const result = sync(openClone(second), { attempts: 1 });
 
-  assert.deepEqual([result.skipped, git(second, ['ls-tree', '-r', '--name-only', logRef])], [[stray], 'garden.json']);
+  assert.deepEqual(
+    [result.skipped, fixtureGit(second, ['ls-tree', '-r', '--name-only', logRef])],
+    [[stray], 'garden.json'],
+  );
 });
 
 test('a submodule at an event path in the shared log is named and not copied when the repository merges events of its own', (t) => {
   const { first, second } = sharedPair(t);
   const path = eventPath('0f3c2a6e-1b2d-4c5e-8f90-a1b2c3d4e5f6');
-  writeEntriesToLogByHand(first, [`160000 ${git(first, ['rev-parse', 'HEAD'])}\t${path}`]);
+  writeEntriesToLogByHand(first, [`160000 ${fixtureGit(first, ['rev-parse', 'HEAD'])}\t${path}`]);
   sync(openClone(first), { attempts: 1 });
   addWeed(second, 'src/b.ts:1');
 
@@ -177,8 +186,8 @@ test('a submodule at an event path in the shared log is named and not copied whe
 test("a shared log whose tip on origin is an annotated tag of a log commit merges with the repository's own events", (t) => {
   const { first, second, remote } = sharedPair(t);
   addWeed(first, 'src/a.ts:1');
-  git(first, ['tag', '-a', '-m', 'x', 'log-tag', logRef]);
-  git(first, ['push', '-q', remote, `refs/tags/log-tag:${logRef}`]);
+  fixtureGit(first, ['tag', '-a', '-m', 'x', 'log-tag', logRef]);
+  fixtureGit(first, ['push', '-q', remote, `refs/tags/log-tag:${logRef}`]);
   addWeed(second, 'src/b.ts:1');
 
   const result = sync(openClone(second), { attempts: 1 });
@@ -188,19 +197,19 @@ test("a shared log whose tip on origin is an annotated tag of a log commit merge
 
 test('an origin that cannot be reached leaves the repository offline, with what git said', (t) => {
   const dir = planted(t);
-  git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
-  const tip = git(dir, ['rev-parse', logRef]);
+  fixtureGit(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
+  const tip = fixtureGit(dir, ['rev-parse', logRef]);
 
   const result = sync(openClone(dir), { attempts: 1 });
 
   assert.equal(result.state, 'offline');
   assert.match(result.reason, /^fatal: '.*missing\.git' does not appear to be a git repository$/);
-  assert.equal(git(dir, ['rev-parse', logRef]), tip);
+  assert.equal(fixtureGit(dir, ['rev-parse', logRef]), tip);
 });
 
 test('a sync that left the repository offline has not shared what the repository holds', (t) => {
   const dir = planted(t);
-  git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
 
   const result = sync(openClone(dir), { attempts: 1 });
 
@@ -210,7 +219,7 @@ test('a sync that left the repository offline has not shared what the repository
 test('a repository whose garden log is gone is refused by a sync, naming the repository and the fix', (t) => {
   const dir = planted(t);
   bareRemote(dir);
-  git(dir, ['update-ref', '-d', logRef]);
+  fixtureGit(dir, ['update-ref', '-d', logRef]);
 
   assert.throws(() => sync(openClone(dir), { attempts: 1 }), {
     message: /^no garden in .*repo; run garden\.ts open first$/,
@@ -242,10 +251,10 @@ test('a sync whose push the origin declines names no bed as left out', (t) => {
 function originWithNoCensus(t: TestContext): { readonly dir: string; readonly remote: string } {
   const dir = planted(t);
   const remote = bareRemote(dir);
-  const notACensus = git(dir, ['rev-parse', 'HEAD']);
+  const notACensus = fixtureGit(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: dir }, notACensus, '{"rev":"main"}\n');
-  git(dir, ['push', '-q', remote, `+${pendingCensusRef(notACensus)}:${censusRef}`]);
-  git(dir, ['update-ref', '-d', pendingCensusRef(notACensus)]);
+  fixtureGit(dir, ['push', '-q', remote, `+${pendingCensusRef(notACensus)}:${censusRef}`]);
+  fixtureGit(dir, ['update-ref', '-d', pendingCensusRef(notACensus)]);
   addWeed(dir, 'src/a.ts:1');
 
   return { dir, remote };
@@ -268,7 +277,7 @@ test('a sync whose push the origin declines still notes the shared census it lef
 
 test('a sync whose push did not reach origin notes nothing of the census', (t) => {
   const { dir } = originWithNoCensus(t);
-  git(dir, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
+  fixtureGit(dir, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
 
   const result = sync(openClone(dir), { attempts: 1, timeoutMs: 10_000 });
 
@@ -280,13 +289,13 @@ test('a sync whose push did not reach origin notes nothing of the census', (t) =
 test('a sync notes the shared census it left out, then the census it kept local, then the bed it could not push', (t) => {
   const { dir } = tendedBed(t, { 'checks/any-type.mjs': 'export {};\n' });
   const remote = join(dirname(dir), 'remote‮.git');
-  git(dirname(dir), ['init', '-q', '--bare', remote]);
-  git(dir, ['remote', 'add', 'origin', remote]);
-  git(dir, ['push', '-q', 'origin', 'main']);
-  const notACensus = git(dir, ['rev-parse', 'HEAD']);
+  fixtureGit(dirname(dir), ['init', '-q', '--bare', remote]);
+  fixtureGit(dir, ['remote', 'add', 'origin', remote]);
+  fixtureGit(dir, ['push', '-q', 'origin', 'main']);
+  const notACensus = fixtureGit(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: dir }, notACensus, '{"rev":"main"}\n');
-  git(dir, ['push', '-q', remote, `+${pendingCensusRef(notACensus)}:${censusRef}`]);
-  git(dir, ['update-ref', '-d', pendingCensusRef(notACensus)]);
+  fixtureGit(dir, ['push', '-q', remote, `+${pendingCensusRef(notACensus)}:${censusRef}`]);
+  fixtureGit(dir, ['update-ref', '-d', pendingCensusRef(notACensus)]);
   const unpushed = commit(dir, { 'src/c.ts': 'export const c = 3;\n' });
   writePendingCensus({ path: dir }, unpushed, censusText(unpushed));
   remoteHook(remote, 'post-receive', 'rm HEAD');
@@ -317,7 +326,7 @@ test('a push the origin declines counts no event as pushed', (t) => {
 test('an origin that takes the connection and never answers leaves the repository offline once the time is up', async (t) => {
   const dir = planted(t);
   const port = await serve(t, silentServer);
-  git(dir, ['remote', 'add', 'origin', `git://127.0.0.1:${port}/repo.git`]);
+  fixtureGit(dir, ['remote', 'add', 'origin', `git://127.0.0.1:${port}/repo.git`]);
   const started = Date.now();
 
   const result = sync(openClone(dir), { attempts: 1, timeoutMs: 1000 });
@@ -329,7 +338,7 @@ test('a push URL that takes the connection and never answers leaves the reposito
   const dir = planted(t);
   bareRemote(dir);
   const port = await serve(t, silentServer);
-  git(dir, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
+  fixtureGit(dir, ['remote', 'set-url', '--push', 'origin', `git://127.0.0.1:${port}/repo.git`]);
   addWeed(dir, 'src/a.ts:1');
   const started = Date.now();
 
@@ -341,7 +350,7 @@ test('a push URL that takes the connection and never answers leaves the reposito
 test('a push URL nobody listens on leaves the repository offline with what git said, not read-only', (t) => {
   const dir = planted(t);
   bareRemote(dir);
-  git(dir, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
+  fixtureGit(dir, ['remote', 'set-url', '--push', 'origin', 'http://127.0.0.1:9/repo.git']);
   addWeed(dir, 'src/a.ts:1');
 
   const result = sync(openClone(dir), { attempts: 1, timeoutMs: 10_000 });
@@ -382,7 +391,7 @@ test('an origin that asks for credentials leaves the repository offline with wha
     t,
     'require("node:http").createServer((q, s) => { s.writeHead(401, { "WWW-Authenticate": "Basic realm=garden" }); s.end(); }).listen(0, "127.0.0.1", function () { process.stdout.write(String(this.address().port)); });',
   );
-  git(dir, ['remote', 'add', 'origin', `http://127.0.0.1:${port}/repo.git`]);
+  fixtureGit(dir, ['remote', 'add', 'origin', `http://127.0.0.1:${port}/repo.git`]);
 
   const result = sync(openClone(dir), { attempts: 1, timeoutMs: 10_000 });
 
@@ -392,14 +401,14 @@ test('an origin that asks for credentials leaves the repository offline with wha
 test('a shared log in another format stops the sync with an error naming both formats, and changes nothing', (t) => {
   const { first, second, remote } = sharedPair(t);
   writeToLogByHand(first, 'garden.json', '{"format":2}');
-  git(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
+  fixtureGit(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
   addWeed(second, 'src/a.ts:1');
-  const tip = git(second, ['rev-parse', logRef]);
+  const tip = fixtureGit(second, ['rev-parse', logRef]);
 
   assert.throws(() => sync(openClone(second), { attempts: 1 }), {
     message: 'the shared refs/tometo/log is in format 2 and this version reads format 1; update tometo',
   });
-  assert.equal(git(second, ['rev-parse', logRef]), tip);
+  assert.equal(fixtureGit(second, ['rev-parse', logRef]), tip);
 });
 
 const notAGardenLog =
@@ -407,7 +416,7 @@ const notAGardenLog =
 
 test('a shared log that names no commit stops the sync with an error saying it is not a garden log', (t) => {
   const { first, second, remote } = sharedPair(t);
-  git(first, ['push', '-q', remote, `${logRef}^{tree}:${logRef}`]);
+  fixtureGit(first, ['push', '-q', remote, `${logRef}^{tree}:${logRef}`]);
   addWeed(second, 'src/a.ts:1');
 
   assert.throws(() => sync(openClone(second), { attempts: 1 }), { message: notAGardenLog });
@@ -416,7 +425,7 @@ test('a shared log that names no commit stops the sync with an error saying it i
 test('a shared log whose commit holds no garden.json stops the sync with an error saying it is not a garden log', (t) => {
   const { first, second, remote } = sharedPair(t);
   writeEntriesToLogByHand(first, [`0 ${'0'.repeat(40)}\tgarden.json`]);
-  git(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
+  fixtureGit(first, ['push', '-q', remote, `${logRef}:${logRef}`]);
   addWeed(second, 'src/a.ts:1');
 
   assert.throws(() => sync(openClone(second), { attempts: 1 }), { message: notAGardenLog });
@@ -426,7 +435,7 @@ test('two clones that each added a weed both hold both weeds once each has synce
   const first = planted(t);
   const remote = bareRemote(first);
   const second = planted(t);
-  git(second, ['remote', 'add', 'origin', remote]);
+  fixtureGit(second, ['remote', 'add', 'origin', remote]);
   addWeed(first, 'src/a.ts:1');
   addWeed(second, 'src/b.ts:1');
 
@@ -435,7 +444,7 @@ test('two clones that each added a weed both hold both weeds once each has synce
   sync(openClone(first), { attempts: 1 });
 
   assert.deepEqual(
-    [wheres(first), wheres(second), git(remote, ['rev-parse', logRef])],
-    [['src/a.ts:1', 'src/b.ts:1'], ['src/a.ts:1', 'src/b.ts:1'], git(first, ['rev-parse', logRef])],
+    [wheres(first), wheres(second), fixtureGit(remote, ['rev-parse', logRef])],
+    [['src/a.ts:1', 'src/b.ts:1'], ['src/a.ts:1', 'src/b.ts:1'], fixtureGit(first, ['rev-parse', logRef])],
   );
 });

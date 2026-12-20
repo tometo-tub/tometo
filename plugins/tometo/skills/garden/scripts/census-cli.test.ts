@@ -8,20 +8,20 @@ import { test } from 'node:test';
 import { censusRef, parseCensus, pendingCensusRef, writePendingCensus } from './store-census.ts';
 import { census, censusCli, takeAndRecord, todoPatterns, writeRepositoryPatterns } from './test-census.ts';
 import { run } from './census.ts';
-import { capturingIo, commit, git, repo, summaryOf } from './test-repo.ts';
+import { capturingIo, commit, fixtureGit, repo, summaryOf } from './test-repo.ts';
 import { censusText, planted, writeCensusText } from './test-garden.ts';
 
 test('the CLI writes its census to the pending ref of the commit the rev names, not of the rev', async (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
 
   const result = await census(dir, ['--rev', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(
     [
-      git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
-      parseCensus(JSON.parse(git(dir, ['show', `${pendingCensusRef(sha)}:census.json`])))?.sha,
+      fixtureGit(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
+      parseCensus(JSON.parse(fixtureGit(dir, ['show', `${pendingCensusRef(sha)}:census.json`])))?.sha,
     ],
     [pendingCensusRef(sha), sha],
   );
@@ -29,13 +29,13 @@ test('the CLI writes its census to the pending ref of the commit the rev names, 
 
 test('the CLI run with GIT_DIR naming another repository takes the census of the checkout it runs in', (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
   const other = repo(t);
 
   const result = censusCli(dir, ['--rev', 'main'], { ...process.env, GIT_DIR: join(other, '.git') });
 
   assert.deepEqual(
-    [result.status, git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
+    [result.status, fixtureGit(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
     [0, pendingCensusRef(sha)],
     result.stderr,
   );
@@ -43,7 +43,7 @@ test('the CLI run with GIT_DIR naming another repository takes the census of the
 
 test('a census in a garden that is not shared reads the census the last tick recorded as the previous one', async (t) => {
   const dir = planted(t);
-  git(dir, ['config', 'tometo.share', 'false']);
+  fixtureGit(dir, ['config', 'tometo.share', 'false']);
   const first = summaryOf((await takeAndRecord(dir)).stdout).get('sha');
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 
@@ -139,9 +139,9 @@ test('the seed list keeps a colon inside a file path', async (t) => {
     input: '// eslint-disable-next-line\n',
     encoding: 'utf8',
   });
-  git(dir, ['config', 'core.protectNTFS', 'false']);
-  git(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob.stdout.trim()},src/a:b.ts`]);
-  git(dir, ['commit', '-q', '-m', 'colon']);
+  fixtureGit(dir, ['config', 'core.protectNTFS', 'false']);
+  fixtureGit(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob.stdout.trim()},src/a:b.ts`]);
+  fixtureGit(dir, ['commit', '-q', '-m', 'colon']);
 
   const result = await census(dir, ['--rev', 'HEAD', '--seed']);
 
@@ -253,8 +253,8 @@ test("a census taken with the repository's extra patterns carries them, so a clo
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(result.status, 0, result.stderr);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
-  assert.equal(git(dir, ['show', `${pendingCensusRef(sha)}:patterns.json`]), todoPatterns.trim());
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
+  assert.equal(fixtureGit(dir, ['show', `${pendingCensusRef(sha)}:patterns.json`]), todoPatterns.trim());
 });
 
 test('a repository with no .tometo/patterns.json counts with the extra patterns the previous census carried', async (t) => {
@@ -277,7 +277,7 @@ test('a census that differs from the recorded one in nothing but the time taken 
   const again = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(again.status, 0, again.stderr);
-  assert.equal(git(dir, ['for-each-ref', 'refs/tometo-local/pending']), '');
+  assert.equal(fixtureGit(dir, ['for-each-ref', 'refs/tometo-local/pending']), '');
 });
 
 test('a first census is not behind the garden', async (t) => {
@@ -291,7 +291,7 @@ test('a first census is not behind the garden', async (t) => {
 
 test('a census of a commit the recorded census descends from is behind the garden', async (t) => {
   const dir = planted(t);
-  const older = git(dir, ['rev-parse', 'HEAD']);
+  const older = fixtureGit(dir, ['rev-parse', 'HEAD']);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   await takeAndRecord(dir);
 
@@ -314,9 +314,9 @@ test('a previous census of a commit this checkout lacks reports no previous sha,
 
 test('malformed patterns carried by the recorded census are refused, naming the census and the way out', async (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
   writePendingCensus({ path: dir }, sha, censusText(sha), '{"patterns": "x"}\n');
-  git(dir, ['update-ref', censusRef, pendingCensusRef(sha)]);
+  fixtureGit(dir, ['update-ref', censusRef, pendingCensusRef(sha)]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -332,10 +332,10 @@ test('malformed patterns carried by the recorded census are refused, naming the 
 
 test('a pattern carried by the recorded census that git grep refuses is named with the census and the way out', async (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
   const patterns = '{"patterns": [{"id": "bad", "regex": "a{2,1}"}]}\n';
   writePendingCensus({ path: dir }, sha, censusText(sha), patterns);
-  git(dir, ['update-ref', censusRef, pendingCensusRef(sha)]);
+  fixtureGit(dir, ['update-ref', censusRef, pendingCensusRef(sha)]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -353,7 +353,7 @@ test('a pattern carried by the recorded census that git grep refuses is named wi
 test("a bundled pattern whose git grep fails is named by its id alone, beside the repository's own patterns", async (t) => {
   const dir = planted(t);
   writeRepositoryPatterns(dir);
-  const blob = git(dir, ['rev-parse', 'HEAD:src/a.ts']);
+  const blob = fixtureGit(dir, ['rev-parse', 'HEAD:src/a.ts']);
   rmSync(join(dir, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
 
   const result = await census(dir, ['--rev', 'HEAD']);
@@ -373,7 +373,7 @@ test('a census in a repository with no garden is refused, saying to open the gar
 test('a recorded census that is not a census is refused by name and left as it was', async (t) => {
   const dir = planted(t);
   writeCensusText(dir, '{"rev": 1}\n');
-  const recorded = git(dir, ['rev-parse', censusRef]);
+  const recorded = fixtureGit(dir, ['rev-parse', censusRef]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -381,18 +381,18 @@ test('a recorded census that is not a census is refused by name and left as it w
     [result.status, /refs\/tometo\/census in .* is not a census; delete it/.test(result.stderr)],
     [2, true],
   );
-  assert.equal(git(dir, ['rev-parse', censusRef]), recorded);
+  assert.equal(fixtureGit(dir, ['rev-parse', censusRef]), recorded);
 });
 
 test('a census of origin/main records the base as main, for each clone to resolve on its own', async (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
-  git(dir, ['update-ref', 'refs/remotes/origin/main', sha]);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
+  fixtureGit(dir, ['update-ref', 'refs/remotes/origin/main', sha]);
 
   const result = await census(dir, ['--rev', 'origin/main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(parseCensus(JSON.parse(git(dir, ['show', `${pendingCensusRef(sha)}:census.json`])))?.rev, 'main');
+  assert.equal(parseCensus(JSON.parse(fixtureGit(dir, ['show', `${pendingCensusRef(sha)}:census.json`])))?.rev, 'main');
 });
 
 test('the seed list names at most 30 duplicate names, the most widely defined first, and counts the rest', async (t) => {
@@ -548,7 +548,7 @@ test('a census with git tracing on counts as usual, though the trace quotes a pa
 
   assert.equal(status, 0, captured.stderr());
   const sha = String(summaryOf(captured.stdout()).get('sha'));
-  const recorded = parseCensus(JSON.parse(git(dir, ['show', `${pendingCensusRef(sha)}:census.json`])));
+  const recorded = parseCensus(JSON.parse(fixtureGit(dir, ['show', `${pendingCensusRef(sha)}:census.json`])));
   assert.equal(recorded?.counts['typed-catch'], 1);
 });
 
@@ -585,14 +585,14 @@ test('the table shows each count and its change in fixed columns, then the new h
 
 test('a first census is written, with nothing grown, no new duplicate and no previous commit to be behind', async (t) => {
   const dir = planted(t);
-  git(dir, ['update-ref', '-d', censusRef]);
+  fixtureGit(dir, ['update-ref', '-d', censusRef]);
   const older = commit(dir, {
     'src/a.ts': '// eslint-disable\n',
     'src/x.ts': 'function f() {}\n',
     'src/y.ts': 'function f() {}\n',
   });
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-  git(dir, ['branch', 'null']);
+  fixtureGit(dir, ['branch', 'null']);
 
   const result = await census(dir, ['--rev', older]);
 
@@ -600,7 +600,7 @@ test('a first census is written, with nothing grown, no new duplicate and no pre
   const summary = summaryOf(result.stdout);
   assert.deepEqual(
     [
-      git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
+      fixtureGit(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
       summary.get('grew'),
       summary.get('newDuplicates'),
       summary.get('previousSha'),
@@ -628,7 +628,10 @@ test('a census that differs from the recorded one is left pending for its commit
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']), pendingCensusRef(later));
+  assert.equal(
+    fixtureGit(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending']),
+    pendingCensusRef(later),
+  );
 });
 
 test('a census whose summary git cannot work out exits 2 and leaves nothing pending', async (t) => {
@@ -641,7 +644,7 @@ test('a census whose summary git cannot work out exits 2 and leaves nothing pend
   const result = await census(dir, ['--rev', 'HEAD']);
 
   assert.deepEqual(
-    [result.status, git(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
+    [result.status, fixtureGit(dir, ['for-each-ref', '--format=%(refname)', 'refs/tometo-local/pending'])],
     [2, ''],
     result.stderr,
   );
@@ -662,10 +665,10 @@ test('the summary counts the commits in the range from the previous census to th
 test('the commits in the range leave out merge commits, as the tick reads them', async (t) => {
   const dir = planted(t);
   await takeAndRecord(dir);
-  git(dir, ['switch', '-q', '-c', 'side']);
+  fixtureGit(dir, ['switch', '-q', '-c', 'side']);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
-  git(dir, ['switch', '-q', 'main']);
-  git(dir, ['merge', '-q', '--no-ff', '-m', 'merge side', 'side']);
+  fixtureGit(dir, ['switch', '-q', 'main']);
+  fixtureGit(dir, ['merge', '-q', '--no-ff', '-m', 'merge side', 'side']);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -675,7 +678,7 @@ test('the commits in the range leave out merge commits, as the tick reads them',
 
 test('a census with no previous census to compare with counts no commits', async (t) => {
   const dir = planted(t);
-  git(dir, ['update-ref', '-d', censusRef]);
+  fixtureGit(dir, ['update-ref', '-d', censusRef]);
 
   const result = await census(dir, ['--rev', 'HEAD']);
 
@@ -685,7 +688,7 @@ test('a census with no previous census to compare with counts no commits', async
 
 test('a census of a commit that descends from the recorded one is not behind the garden', async (t) => {
   const dir = planted(t);
-  const recorded = git(dir, ['rev-parse', 'HEAD']);
+  const recorded = fixtureGit(dir, ['rev-parse', 'HEAD']);
   await takeAndRecord(dir);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
 

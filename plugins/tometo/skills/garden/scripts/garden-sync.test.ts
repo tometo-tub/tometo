@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { censusRef } from './store-census.ts';
-import { commit, git, repo } from './test-repo.ts';
+import { commit, fixtureGit, repo } from './test-repo.ts';
 import { logFiles, writeToLogByHand } from './test-log.ts';
 import { bareRemote, pendCensus, planted, remoteHook, sharedPair, runGarden } from './test-garden.ts';
 import { cli, readToken, tendedBed } from './test-weeds.ts';
@@ -14,7 +14,7 @@ test("sync shares a tended close's bed as origin's branch tometo/beds/<class>", 
   const synced = runGarden(dir, ['sync']);
 
   assert.deepEqual(
-    [synced.status, synced.stderr, git(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type'])],
+    [synced.status, synced.stderr, fixtureGit(remote, ['rev-parse', 'refs/heads/tometo/beds/any-type'])],
     [0, '', tip],
   );
 });
@@ -46,7 +46,7 @@ test('sync in a repository with no garden exits 2 saying to open it first', (t) 
 
 test('sync to an origin it cannot reach exits 0 and prints offline with what git said', (t) => {
   const dir = planted(t);
-  git(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
+  fixtureGit(dir, ['remote', 'add', 'origin', join(dirname(dir), 'missing.git')]);
 
   const result = runGarden(dir, ['sync']);
 
@@ -130,7 +130,10 @@ test('sync --census records the census taken of that commit as the garden census
   const result = runGarden(dir, ['sync', '--census', sha]);
 
   assert.deepEqual(
-    [result.status, git(dir, ['for-each-ref', '--format=%(objectname)', censusRef, 'refs/tometo-local/pending'])],
+    [
+      result.status,
+      fixtureGit(dir, ['for-each-ref', '--format=%(objectname)', censusRef, 'refs/tometo-local/pending']),
+    ],
     [0, pending],
   );
 });
@@ -262,7 +265,7 @@ test('sync --census --seeded logs the seed once each path of each line is queued
 
 test('sync --census --seeded with no census taken of that commit logs no seed and says why', (t) => {
   const dir = planted(t);
-  const sha = git(dir, ['rev-parse', 'HEAD']);
+  const sha = fixtureGit(dir, ['rev-parse', 'HEAD']);
 
   const result = runGarden(dir, ['sync', '--census', sha, '--seeded']);
 
@@ -274,12 +277,12 @@ test('sync --census --seeded with no census taken of that commit logs no seed an
 
 test('sync --census of a commit the garden census already covers records nothing and exits 0', (t) => {
   const dir = planted(t);
-  const older = git(dir, ['rev-parse', 'HEAD']);
+  const older = fixtureGit(dir, ['rev-parse', 'HEAD']);
   commit(dir, { 'src/b.ts': 'export const b = 2;\n' });
   assert.equal(runGarden(dir, ['sync', '--census', pendCensus(dir).sha]).status, 0);
-  const recorded = git(dir, ['rev-parse', censusRef]);
+  const recorded = fixtureGit(dir, ['rev-parse', censusRef]);
 
   const result = runGarden(dir, ['sync', '--census', older]);
 
-  assert.deepEqual([result.status, result.stderr, git(dir, ['rev-parse', censusRef])], [0, '', recorded]);
+  assert.deepEqual([result.status, result.stderr, fixtureGit(dir, ['rev-parse', censusRef])], [0, '', recorded]);
 });

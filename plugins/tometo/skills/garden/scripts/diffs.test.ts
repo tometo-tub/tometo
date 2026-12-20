@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pagesOf, planReading, run } from './diffs.ts';
 import type { CommitDiff } from './diffs.ts';
-import { capturingIo, commit, git, repo, scriptProcess, startedGits, summaryOf } from './test-repo.ts';
+import { capturingIo, commit, fixtureGit, repo, scriptProcess, startedGits, summaryOf } from './test-repo.ts';
 
 function diff(sha: string, size: number): CommitDiff {
   return { sha, subject: `subject of ${sha}`, text: 'x'.repeat(size) };
@@ -32,7 +32,7 @@ function diffLength(stdout: string): number {
 // A commit on base that adds a file of one line of `size` characters, and the range that holds only it. Files of the
 // same name length give diffs whose length differs by their sizes alone.
 function oneLineCommit(dir: string, base: string, name: string, size: number): string {
-  git(dir, ['checkout', '-q', '--detach', base]);
+  fixtureGit(dir, ['checkout', '-q', '--detach', base]);
 
   return `${base}..${commit(dir, { [name]: `${'y'.repeat(size)}\n` })}`;
 }
@@ -57,7 +57,7 @@ function commitsOnto(dir: string, from: string, count: number): string {
   const result = spawnSync('git', ['fast-import', '--quiet'], { cwd: dir, input: stream.join(''), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
 
-  return git(dir, ['rev-parse', 'main']);
+  return fixtureGit(dir, ['rev-parse', 'main']);
 }
 
 test('a reading plan reads every commit when their diffs fit the budget together', () => {
@@ -162,8 +162,8 @@ test("a plan line prints its commit's subject with control bytes escaped, as the
   const dir = repo(t);
   const from = commit(dir, { 'a.ts': 'export const a = 1;\n' });
   commit(dir, { 'b.ts': 'export const b = 2;\n' });
-  git(dir, ['commit', '-q', '--amend', '-m', 'colour \u001b[31mred']);
-  const to = git(dir, ['rev-parse', 'HEAD']);
+  fixtureGit(dir, ['commit', '-q', '--amend', '-m', 'colour \u001b[31mred']);
+  const to = fixtureGit(dir, ['rev-parse', 'HEAD']);
 
   const stdout = printed(dir, [`${from}..${to}`]);
 
@@ -188,7 +188,7 @@ test('planted prints the --source of the commit that added the line, ready for w
 
   const stdout = printed(dir, ['planted', tip, 'a.ts:2']);
 
-  assert.equal(stdout, `commit:${git(dir, ['rev-parse', '--short', planter])}\n`);
+  assert.equal(stdout, `commit:${fixtureGit(dir, ['rev-parse', '--short', planter])}\n`);
 });
 
 test('planted names the commit that added the line, not a later one that only changed its whitespace', (t) => {
@@ -198,7 +198,7 @@ test('planted names the commit that added the line, not a later one that only ch
 
   const stdout = printed(dir, ['planted', tip, 'a.ts:2']);
 
-  assert.equal(stdout, `commit:${git(dir, ['rev-parse', '--short', planter])}\n`);
+  assert.equal(stdout, `commit:${fixtureGit(dir, ['rev-parse', '--short', planter])}\n`);
 });
 
 test('planted names the commit that added the line, not a later one that only moved it within its file', (t) => {
@@ -211,17 +211,17 @@ test('planted names the commit that added the line, not a later one that only mo
 
   const stdout = printed(dir, ['planted', tip, 'a.ts:1']);
 
-  assert.equal(stdout, `commit:${git(dir, ['rev-parse', '--short', planter])}\n`);
+  assert.equal(stdout, `commit:${fixtureGit(dir, ['rev-parse', '--short', planter])}\n`);
 });
 
 test('planted takes a branch name for the commit, as a tend pass names its base', (t) => {
   const dir = repo(t);
   const planter = commit(dir, { 'a.ts': 'export const b = `${a}`;\n' });
-  git(dir, ['branch', '-f', 'base']);
+  fixtureGit(dir, ['branch', '-f', 'base']);
 
   const stdout = printed(dir, ['planted', 'base', 'a.ts:1']);
 
-  assert.equal(stdout, `commit:${git(dir, ['rev-parse', '--short', planter])}\n`);
+  assert.equal(stdout, `commit:${fixtureGit(dir, ['rev-parse', '--short', planter])}\n`);
 });
 
 test('planted refuses anything but a commit and a <path>:<line> with exit 2 and its usage', (t) => {
@@ -259,7 +259,7 @@ test('planted reads a line of two or more digits', (t) => {
 
   const stdout = printed(dir, ['planted', planter, 'a.ts:12']);
 
-  assert.equal(stdout, `commit:${git(dir, ['rev-parse', '--short', planter])}\n`);
+  assert.equal(stdout, `commit:${fixtureGit(dir, ['rev-parse', '--short', planter])}\n`);
 });
 
 test('planted finds the commit with plain git reads, none of the settings or config reads a write takes', (t) => {
