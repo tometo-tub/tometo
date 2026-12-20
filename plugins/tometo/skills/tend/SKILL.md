@@ -121,6 +121,15 @@ records (ADRs, glossary or context maps, agent instructions, package READMEs) fo
 decide: a line that says one may not import the other keeps both copies. A line that says what a project imports
 today, such as a context map's "neither imports the other", is a description and keeps no copy. A check's message
 never names an import the repository rules out.
+
+Then ask of each copy that is not kept whether it does the same job as the other copies of its name: read what its
+callers rely on, not only its body. A copy whose callers need it to differ (a test utility that builds fixtures apart
+from the code under test, so a fault in that code fails an assertion and not every test's setup; a version that must
+stay cheaper or stricter) does another job under the same name: it is a naming weed, which step 6 renames for its job
+instead of merging, and which is tended, not closed as a one-off. A weed's note may call a difference between copies
+the defect: decide same job or another job from the callers, the tests and the records, and treat the difference as
+the defect only when one of them shows it.
+
 A class whose weeds were `regrown` had a check that did not hold: start from the bed and
 check that `weeds list` shows on each regrown weed (`[regrown after tometo/<class>@<sha> (check: <where>)]`, the
 log's name for a bed commit, not a branch),
@@ -222,7 +231,10 @@ instructions, and run in the bed:
   file (a root `node --test` suite that loads a module alone, say). A project's test script often leaves these out.
   A fixture project or a sample that a test copies or mutates counts too, since that test pins its text (a mutant's
   line and column, say): run that one test file, or, when it cannot finish within the Bash tool's limit, leave the
-  fixture's names as they are and make it the file that keeps the shared definition.
+  fixture's names as they are and make it the file that keeps the shared definition. When the file is a test utility
+  that most test files import, its importers are the whole suite: run the test files that check the utility's own
+  behaviour or count what it starts (processes, calls, writes), and report the rest as not run, by name or folder,
+  without running them first.
 
 Keep each command and its summary lines: the lines that count passes and failures, and the name of each failing
 check or test. A failing command is a starting result too: its failures are the ones step 6 may see again. When the
@@ -266,7 +278,10 @@ this run in the report: they are the proof. Done when you have all four.
 
 ## 6. Clear the bed
 
-Fix every instance the check reports. Delete code the weeds made unused. Merging copies keeps what each caller
+Fix every instance the check reports. Delete code the weeds made unused. Merge only copies step 2 found doing the same
+job; rename the others for theirs. Before each rename, Grep the bed for the new name as a word and take it only when
+no other file defines it at module scope (a function, `const`, `let`, `class` or export), counting the renames this
+pass has made: a rename onto a name another file defines plants a new duplicate. Merging copies keeps what each caller
 relies on: where the copies differ (a message, an edge case), keep the behaviour their tests pin, never edit a test
 only so the merged copy passes it, and name each difference the merge removed in the report. Renaming a copy that
 does the same job is no fix: it only moves the copy out of the check's reach. While you fix, rerun the check and
@@ -281,7 +296,7 @@ Change a dependency list only through the package manager (`npm --prefix "<bed>/
 or the repository's own manager), so its lockfile follows; in a bed whose `deps` is `linked`, install first (step 4).
 
 Then run every command of step 4's starting results again in the bed, all of them, and the tests of any project or
-file the change touched that step 4 did not run. Skip none: not because you expect the same result, not because the
+file the change touched that step 4 did not run, except the tests step 4 reported as not run. Skip none: not because you expect the same result, not because the
 change touches none of the files it covers, and not because it failed or ran long at the start. A command that failed
 at the start runs again too, however long its output: its rerun shows whether the same checks or tests fail and no
 others.
@@ -347,8 +362,8 @@ weed by weed and give each exactly one of these fates, and say which:
 - **Kept**: the repository says it is deliberate, in words cited as step 2 says, even when the check names it as an
   allowed owner. `weeds close --id <id> --keep "<reason>"`, before the class close.
 - **One-off**: it has nothing to fix and shares no cause with the rest. `weeds close --id <id> --one-off "<reason>"`.
-  A function that shares a queued name but does another job is no one-off: it is a naming weed, fixed by a rename
-  that says its job, after which the check holds it.
+  A function that shares a queued name but does another job is no one-off: it is a naming weed, fixed by its rename
+  (step 6), after which the check holds it.
 
 A weed with none of these fates means the class is not tended yet: widen the check (step 5) or fix the weed (step 6).
 When the class holds several groups of copies, each with its own shared home, tend each group in the same bed, so
@@ -374,10 +389,12 @@ the bed stays for the next pass. Done when `close-class` prints `closed <n>; <st
 - The weeds closed apart from the class (step 7), each with its id, kind and reason, and the weeds left open as
   baselined, each with its id.
 - Each difference between copies that a merge removed (step 6).
+- Each copy renamed as a naming weed: its old and new name, and the `<path>:<line>` of the caller or test that needs
+  it to differ (step 2).
 - Instances fixed, instances baselined, code deleted, and the bed's net line count
   (`git -C "<bed>" diff --shortstat <start>`); a tend pass usually leaves the codebase shorter.
 - The lint, type-check and test commands run in the bed, with their summary lines from step 4's starting results
-  and from after the change.
+  and from after the change, and each test step 4 reported as not run, by name or folder.
 - A layer 3 proposal, if one would help, described but not built.
 - When `bed` printed `trusted: true` (step 4), that the bed took another clone's commits from a shared bed GitHub's
   rules guarded, unreviewed here: anyone on those rules' bypass list, or anyone who pushed before they were in force,
@@ -385,4 +402,6 @@ the bed stays for the next pass. Done when `close-class` prints `closed <n>; <st
 - How to land it: in this clone, review and merge the branch `tometo/tend/<class>`; in another clone, the branch
   `tometo/beds/<class>` on `origin` when the bed was shared (the close ended `synced` and no line on stderr named the
   bed). Say which applies. Land it the way the repository lands work, and delete `tometo/beds/<class>` on `origin`
-  once it has landed.
+  once it has landed. Tell the human that rework a review asks for after the close goes on `tometo/tend/<class>` as a
+  new commit, and the bed then lands from this clone: a sync shares the bed only at the close's commit, so
+  `tometo/beds/<class>` on `origin` lacks the rework.
