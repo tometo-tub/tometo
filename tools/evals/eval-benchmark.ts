@@ -6,7 +6,7 @@ import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts'
 import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { judgeFiles, parseGrading, parseTiming, type Grading, type Timing } from './eval-grade.ts';
 import { evalFolderOf, gradedRuns, readIteration, readJson } from './eval-layout.ts';
-import { summaryTable } from './eval-summary.ts';
+import { rounded, summaryTable } from './eval-summary.ts';
 
 export interface Stats {
   readonly mean: number;
@@ -275,10 +275,6 @@ export function benchmarkMarkdown(result: Benchmark): string {
   ].join('\n');
 }
 
-function rounded(value: number): number {
-  return Math.round(value * 10_000) / 10_000;
-}
-
 export function stats(values: readonly number[]): Stats {
   if (values.length === 0) {
     return { mean: 0, stddev: 0, min: 0, max: 0 };
@@ -289,10 +285,10 @@ export function stats(values: readonly number[]): Stats {
   const stddev = values.length > 1 ? Math.sqrt(squares / (values.length - 1)) : 0;
 
   return {
-    mean: rounded(mean),
-    stddev: rounded(stddev),
-    min: rounded(Math.min(...values)),
-    max: rounded(Math.max(...values)),
+    mean: rounded(mean, 4),
+    stddev: rounded(stddev, 4),
+    min: rounded(Math.min(...values), 4),
+    max: rounded(Math.max(...values), 4),
   };
 }
 

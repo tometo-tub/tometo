@@ -15,8 +15,8 @@ function choose(n: number, k: number): number {
   return result;
 }
 
-function rounded(value: number): number {
-  return Math.round(value * 100) / 100;
+export function rounded(value: number, digits: number): number {
+  return Math.round(value * 10 ** digits) / 10 ** digits;
 }
 
 export interface RunOutcome {
@@ -86,11 +86,11 @@ export function summaryTable(runs: readonly RunOutcome[]): string {
 export function passAt(n: number, c: number, k: number): number {
   const samples = Math.min(k, n);
 
-  return rounded(1 - choose(n - c, samples) / choose(n, samples));
+  return rounded(1 - choose(n - c, samples) / choose(n, samples), 2);
 }
 
 export function passHat(n: number, c: number, k: number): number {
   const samples = Math.min(k, n);
 
-  return rounded(choose(c, samples) / choose(n, samples));
+  return rounded(choose(c, samples) / choose(n, samples), 2);
 }

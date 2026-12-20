@@ -17,11 +17,12 @@ export interface ImproveInput {
   readonly history: readonly Attempt[];
 }
 
-function score({ summary }: Results): string {
-  return `${String(summary.passed)}/${String(summary.total)}`;
+// The passed over total of trigger results, or ? before they exist.
+export function score(results: Results | undefined): string {
+  return results === undefined ? '?' : `${String(results.summary.passed)}/${String(results.summary.total)}`;
 }
 
-function listed(heading: string, results: Results['results']): string {
+function resultLines(heading: string, results: Results['results']): string {
   if (results.length === 0) {
     return '';
   }
@@ -62,7 +63,7 @@ Here's the current description:
 
 Current scores (Train: ${score(train)}):
 <scores_summary>
-${listed("FAILED TO TRIGGER (should have triggered but didn't):", failed)}${listed("FALSE TRIGGERS (triggered but shouldn't have):", falseTriggers)}${attempts}</scores_summary>
+${resultLines("FAILED TO TRIGGER (should have triggered but didn't):", failed)}${resultLines("FALSE TRIGGERS (triggered but shouldn't have):", falseTriggers)}${attempts}</scores_summary>
 
 Skill content (for context on what the skill does):
 <skill_content>

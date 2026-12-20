@@ -29,7 +29,7 @@ export function httpRemote(t: TestContext, root: string, credentials: string): P
   });
 }
 
-function serve(root: string, credentials: string): void {
+function serveRepositories(root: string, credentials: string): void {
   const expected = `Basic ${Buffer.from(credentials).toString('base64')}`;
   const server = createServer((request, response) => {
     if (request.headers.authorization !== expected) {
@@ -83,5 +83,5 @@ function backend(root: string, request: IncomingMessage, response: ServerRespons
 
 if (isMainModule(import.meta.url)) {
   const [root = '', credentials = ''] = process.argv.slice(2);
-  serve(root, credentials);
+  serveRepositories(root, credentials);
 }

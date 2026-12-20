@@ -98,7 +98,7 @@ function commitDiffs(cwd: string, range: string): readonly CommitDiff[] {
     });
 }
 
-function planted(args: readonly string[], io: Io): number {
+function plantedCommand(args: readonly string[], io: Io): number {
   // Stryker disable next-line StringLiteral: a missing commit or <path>:<line> leaves no path, refused below either way
   const [commit = '', where = '', ...rest] = args;
   // Stryker disable next-line StringLiteral,ArrayDeclaration: no match leaves no path, refused below either way
@@ -129,9 +129,9 @@ function planted(args: readonly string[], io: Io): number {
   return 0;
 }
 
-function main(argv: readonly string[], io: Io): number {
+function diffsCommand(argv: readonly string[], io: Io): number {
   if (argv[0] === 'planted') {
-    return planted(argv.slice(1), io);
+    return plantedCommand(argv.slice(1), io);
   }
 
   const { positionals, values } = parseArgs({
@@ -202,7 +202,7 @@ function main(argv: readonly string[], io: Io): number {
 }
 
 export function run(argv: readonly string[], io: Io): number {
-  return runCommand('diffs', io, () => main(argv, io));
+  return runCommand('diffs', io, () => diffsCommand(argv, io));
 }
 
 if (isMainModule(import.meta.url)) {

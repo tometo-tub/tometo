@@ -5,15 +5,21 @@ export const eventsNow = new Date('2026-11-11T12:00:00.000Z');
 export const at = '2026-11-11T10:00:00.000Z';
 export const later = '2026-11-11T16:00:00.000Z';
 
-export function claim(uuid: string, clock: number, writer: string, until = later, weedClass = 'any-type'): ClaimEvent {
+export function claimEvent(
+  uuid: string,
+  clock: number,
+  writer: string,
+  until = later,
+  weedClass = 'any-type',
+): ClaimEvent {
   return { op: 'claim', uuid, clock, at, class: weedClass, writer, holder: `${writer} on host`, until };
 }
 
-export function release(uuid: string, clock: number, claimed: string, weedClass = 'any-type'): ReleaseEvent {
+export function releaseEvent(uuid: string, clock: number, claimed: string, weedClass = 'any-type'): ReleaseEvent {
   return { op: 'release', uuid, clock, at, class: weedClass, claim: claimed };
 }
 
-export function add(uuid: string, clock: number, id: string, fields: Partial<AddEvent> = {}): AddEvent {
+export function addEvent(uuid: string, clock: number, id: string, fields: Partial<AddEvent> = {}): AddEvent {
   return {
     op: 'add',
     uuid,
@@ -32,12 +38,12 @@ export function add(uuid: string, clock: number, id: string, fields: Partial<Add
 }
 
 export function storedAdd(uuid: string, clock: number, fields: Partial<Omit<AddEvent, 'id'>> = {}): AddEvent {
-  const event = add(uuid, clock, '', { where: 'src/x.ts:1', ...fields });
+  const event = addEvent(uuid, clock, '', { where: 'src/x.ts:1', ...fields });
 
   return { ...event, id: weedId(event.class, event.where, event.source) };
 }
 
-export function close(
+export function closeEvent(
   uuid: string,
   clock: number,
   ids: readonly string[],

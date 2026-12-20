@@ -29,7 +29,7 @@ function tend(dir: string): void {
   run(dir, ['close-class', '--class', weed.class, '--tended', by, '--check', 'src/check.ts']);
 }
 
-function add(dir: string, found: typeof weed | typeof later): void {
+function addWeed(dir: string, found: typeof weed | typeof later): void {
   run(dir, ['add', '--class', found.class, '--where', found.where, '--source', found.source]);
 }
 
@@ -62,8 +62,8 @@ const scenarios: readonly {
   {
     name: 'the same weed found by both clones at once is one open weed',
     act: ({ a, b }) => {
-      add(a, weed);
-      add(b, weed);
+      addWeed(a, weed);
+      addWeed(b, weed);
     },
     weedOf: id,
     expected: 'added',
@@ -71,8 +71,8 @@ const scenarios: readonly {
   {
     name: 'a close beside an add of the same weed the closer never saw closes it',
     act: ({ a, b }) => {
-      add(a, weed);
-      add(b, weed);
+      addWeed(a, weed);
+      addWeed(b, weed);
       run(b, ['close', '--id', id, '--one-off', 'fixed by hand']);
     },
     weedOf: id,
@@ -81,10 +81,10 @@ const scenarios: readonly {
   {
     name: 'a weed found again after a close its finder saw is open again',
     act: ({ a, b, share }) => {
-      add(a, weed);
+      addWeed(a, weed);
       run(a, ['close', '--id', id, '--one-off', 'fixed by hand']);
       share();
-      add(b, weed);
+      addWeed(b, weed);
     },
     weedOf: id,
     expected: 'added',
@@ -92,9 +92,9 @@ const scenarios: readonly {
   {
     name: 'an add beside a tend pass of its class that its writer never saw is added, not regrown',
     act: ({ a, b }) => {
-      add(a, weed);
+      addWeed(a, weed);
       tend(a);
-      add(b, later);
+      addWeed(b, later);
     },
     weedOf: laterId,
     expected: 'added',
@@ -102,10 +102,10 @@ const scenarios: readonly {
   {
     name: 'an add after a tend pass of its class that its writer saw is regrown',
     act: ({ a, b, share }) => {
-      add(a, weed);
+      addWeed(a, weed);
       tend(a);
       share();
-      add(b, later);
+      addWeed(b, later);
     },
     weedOf: laterId,
     expected: 'regrown',
@@ -113,8 +113,8 @@ const scenarios: readonly {
   {
     name: 'a keep beside an add of the same weed the keeper never saw keeps it',
     act: ({ a, b }) => {
-      add(a, weed);
-      add(b, weed);
+      addWeed(a, weed);
+      addWeed(b, weed);
       run(b, ['close', '--id', id, '--keep', 'deliberate']);
     },
     weedOf: id,
@@ -123,7 +123,7 @@ const scenarios: readonly {
   {
     name: 'two closes of one weed at once leave it closed by the later of the two',
     act: ({ a, b, share }) => {
-      add(a, weed);
+      addWeed(a, weed);
       share();
       run(a, ['close', '--id', id, '--one-off', 'fixed by hand']);
       cliWithShareOff(b, ['close', '--id', id, '--one-off', 'fixed again']);

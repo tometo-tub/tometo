@@ -29,13 +29,13 @@ function command(call: ToolCall): string | undefined {
   return call.name === 'Bash' && isRecord(input) && typeof input['command'] === 'string' ? input['command'] : undefined;
 }
 
-interface ScriptRun {
+interface ScriptCall {
   readonly script: string;
   readonly subcommand: string;
   readonly args: string;
 }
 
-function scriptRun(call: ToolCall): ScriptRun | undefined {
+function scriptCall(call: ToolCall): ScriptCall | undefined {
   const match = /scripts[\\/](garden|site|census|weeds|diffs)\.ts"?\s+(\S+)(.*)$/s.exec(command(call) ?? '');
 
   return match ? { script: match[1] ?? '', subcommand: match[2] ?? '', args: match[3] ?? '' } : undefined;
@@ -46,7 +46,7 @@ function flag(args: string, name: string): string | undefined {
 }
 
 function declineReadsLines(calls: readonly ToolCall[]): CheckResult {
-  const runs = calls.flatMap((call) => scriptRun(call) ?? []).filter(({ script }) => script === 'weeds');
+  const runs = calls.flatMap((call) => scriptCall(call) ?? []).filter(({ script }) => script === 'weeds');
   const read = new Set<string>();
   const unread: string[] = [];
   let declines = 0;
@@ -100,7 +100,7 @@ function inTick(call: ToolCall): boolean {
   }
 
   const allowed =
-    (/^node /.test(text) && scriptRun(call) !== undefined) || /^git (ls-tree|rev-parse|log|show) /.test(text);
+    (/^node /.test(text) && scriptCall(call) !== undefined) || /^git (ls-tree|rev-parse|log|show) /.test(text);
 
   return text === 'node --version' || (allowed && !chained.test(unquoted(text)));
 }
@@ -116,7 +116,7 @@ function gardenCommands(calls: readonly ToolCall[]): CheckResult {
 
 function censusTaken(calls: readonly ToolCall[]): CheckResult {
   const runs = calls.filter((call) => {
-    const run = scriptRun(call);
+    const run = scriptCall(call);
 
     return run?.script === 'census' && run.subcommand === '--rev';
   });
@@ -138,7 +138,7 @@ function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
   let adds = 0;
 
   for (const call of calls) {
-    const run = scriptRun(call);
+    const run = scriptCall(call);
     const source = run === undefined ? undefined : flag(run.args, 'source')?.replace(/^'(.*)'$/, '$1');
 
     if (run?.script === 'diffs' && run.subcommand === 'planted' && !call.isError) {
@@ -163,7 +163,7 @@ function sourcePlanted(calls: readonly ToolCall[]): CheckResult {
 }
 
 function tendClosed(calls: readonly ToolCall[]): CheckResult {
-  const closes = calls.filter((call) => scriptRun(call)?.subcommand === 'close-class');
+  const closes = calls.filter((call) => scriptCall(call)?.subcommand === 'close-class');
   const closed = closes.find((call) => /^closed \d+;/m.test(call.result));
   const last = closes.at(-1)?.result.replace(/\s+/g, ' ').trim() ?? 'none ran';
 

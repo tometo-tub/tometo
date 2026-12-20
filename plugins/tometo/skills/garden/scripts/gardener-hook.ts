@@ -117,16 +117,16 @@ function isAllowed(words: readonly string[], pluginRoot: string): boolean {
   }
 }
 
-function field(value: unknown, key: string): unknown {
+function propertyOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
 export function refusal(input: unknown, pluginRoot: string): string | undefined {
-  if (field(input, 'agent_type') !== gardener) {
+  if (propertyOf(input, 'agent_type') !== gardener) {
     return undefined;
   }
 
-  const command = String(field(field(input, 'tool_input'), 'command'));
+  const command = String(propertyOf(propertyOf(input, 'tool_input'), 'command'));
   const words = simpleWords(command);
 
   return words !== undefined && isAllowed(words, pluginRoot)

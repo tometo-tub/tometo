@@ -15,13 +15,13 @@ export interface Results {
   readonly summary: { readonly passed: number; readonly failed: number; readonly total: number };
 }
 
-function list(value: unknown): unknown[] {
+function arrayOrEmpty(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
 // A run's verdict from its `invoked` grader; a run that ended before grading (an API error) has none.
 function invoked(run: unknown): boolean | undefined {
-  const grader = list(isRecord(run) ? run['graders'] : undefined).find(
+  const grader = arrayOrEmpty(isRecord(run) ? run['graders'] : undefined).find(
     (entry) => isRecord(entry) && entry['name'] === 'invoked',
   );
 
@@ -34,11 +34,11 @@ export function queryResults(
   queries: readonly EvalQuery[],
   threshold: number,
 ): Results {
-  const cases = list(isRecord(pluginEval) ? pluginEval['cases'] : undefined);
+  const cases = arrayOrEmpty(isRecord(pluginEval) ? pluginEval['cases'] : undefined);
   const results = Object.entries(names).map(([name, query]) => {
     const found = cases.find((entry) => isRecord(entry) && entry['name'] === name);
     const arms = isRecord(found) ? found['arms'] : undefined;
-    const runs = list(isRecord(arms) ? arms['with'] : undefined);
+    const runs = arrayOrEmpty(isRecord(arms) ? arms['with'] : undefined);
 
     // A session the usage limit ends reports no turn and no error, and its run would count as not triggered.
     if (runs.some((entry) => isRecord(entry) && entry['turns'] === 0)) {

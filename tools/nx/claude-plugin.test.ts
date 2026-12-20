@@ -264,6 +264,7 @@ test("a plugin's lockfile target checks its package.json against its lockfile, c
         '{projectRoot}/package.json',
         '{projectRoot}/package-lock.json',
         '{workspaceRoot}/tools/nx/claude-plugin.ts',
+        '{workspaceRoot}/tools/evals/eval-layout.ts',
         '{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.ts',
         '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/*.test.ts',
         '!{workspaceRoot}/plugins/tometo/skills/garden/scripts/test-*.ts',

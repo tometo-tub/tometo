@@ -299,7 +299,7 @@ function reportSync(io: Io, result: SyncResult): void {
   });
 }
 
-function main(argv: readonly string[], io: Io): number {
+function gardenCommand(argv: readonly string[], io: Io): number {
   const { positionals, values } = parseArgs({
     args: [...argv],
     allowPositionals: true,
@@ -429,7 +429,7 @@ function bedCommand(io: Io, located: Located, bedClass: string, base: string, no
 }
 
 export function run(argv: readonly string[], io: Io): number {
-  return runCommand('garden', io, () => main(argv, io));
+  return runCommand('garden', io, () => gardenCommand(argv, io));
 }
 
 if (isMainModule(import.meta.url)) {

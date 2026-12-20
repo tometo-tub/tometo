@@ -161,7 +161,7 @@ function isExpectation(value: unknown): value is Expectation {
   );
 }
 
-function listed<T>(value: unknown, guard: (item: unknown) => item is T, what: string): T[] {
+function checkedList<T>(value: unknown, guard: (item: unknown) => item is T, what: string): T[] {
   if (!Array.isArray(value) || !value.every(guard)) {
     throw new Error(`${what} is not a list of the expected records`);
   }
@@ -245,7 +245,7 @@ export function gradeRunDir(runDir: string, projects: string): void {
     return `## ${names[index] ?? ''}\n\n${typeof result === 'string' ? result : '(no result: the session printed none)'}\n`;
   });
   const metadata = readJson(join(evalFolderOf(runDir), 'eval_metadata.json'));
-  const assertions = listed(
+  const assertions = checkedList(
     isRecord(metadata) ? metadata['assertions'] : undefined,
     isAssertion,
     'eval_metadata.json assertions',
@@ -253,7 +253,7 @@ export function gradeRunDir(runDir: string, projects: string): void {
   const judges = judgeFiles
     .map((name) => join(runDir, name))
     .filter((file) => existsSync(file))
-    .map((file) => listed(readJson(file), isExpectation, file));
+    .map((file) => checkedList(readJson(file), isExpectation, file));
   const sessions = new Map(
     outputs.flatMap(({ cwd, result }) => {
       const session = result['session_id'];

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byCodeUnit, escapeUnprintable, holdsWhole, isRecord, placeOf } from './log-fields.ts';
+import { byCodeUnit, escapeUnprintable, holdsWhole, isRecord, placeOf, wholeNumber } from './log-fields.ts';
 
 test('a record is a non-null object that is not an array', () => {
   assert.deepEqual([{}, { a: 1 }, null, [], 'x', 1].map(isRecord), [true, true, false, false, false, false]);
+});
+
+test('a whole number is plain digits only, not hex, an exponent or padding', () => {
+  assert.deepEqual(['12', '0x10', '1e1', ' 1', '1 ', ''].map(wholeNumber), [12, NaN, NaN, NaN, NaN, NaN]);
 });
 
 test('an unprintable character is written as its code point in hex', () => {

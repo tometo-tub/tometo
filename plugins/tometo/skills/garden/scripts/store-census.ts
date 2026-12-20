@@ -117,10 +117,10 @@ export interface Recorded {
 export function holdsCensusCovering(checkout: Located, pendingSha: string): boolean {
   const [pending, local] = objectIds(checkout.path, [pendingCensusRef(pendingSha), censusRef]);
 
-  return pending !== undefined || covers(checkout, censusAt(checkout, local), pendingSha);
+  return pending !== undefined || covers(checkout, storedCensusAt(checkout, local), pendingSha);
 }
 
-function censusAt(checkout: Located, local: string | undefined): Census | undefined {
+function storedCensusAt(checkout: Located, local: string | undefined): Census | undefined {
   return local === undefined ? undefined : readableCensus(checkout.path, local);
 }
 
@@ -130,7 +130,7 @@ function covers(checkout: Located, held: Census | undefined, pendingSha: string)
 
 function recordPendingCensus(checkout: Located, pendingSha: string): Recorded | LostToAnotherWriter {
   const [pending, local] = objectIds(checkout.path, [pendingCensusRef(pendingSha), censusRef]);
-  const held = censusAt(checkout, local);
+  const held = storedCensusAt(checkout, local);
 
   if (pending === undefined || covers(checkout, held, pendingSha)) {
     return { local, sha: held?.sha };
@@ -142,7 +142,7 @@ function recordPendingCensus(checkout: Located, pendingSha: string): Recorded | 
 }
 
 function localCensusIsNewer(checkout: Located, local: string | undefined, theirs: Census): boolean {
-  const mine = censusAt(checkout, local);
+  const mine = storedCensusAt(checkout, local);
 
   return mine !== undefined && mine.sha !== theirs.sha && isKnownAncestor(checkout.path, theirs.sha, mine.sha);
 }

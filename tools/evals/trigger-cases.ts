@@ -21,7 +21,7 @@ export interface SkillParts {
 
 const frontmatter = /^---\n([\s\S]*?)\n---\n/;
 
-function field(skill: string, key: string): string {
+function frontmatterValue(skill: string, key: string): string {
   const lines = frontmatter.exec(skill)?.[1]?.split('\n') ?? [];
   const line = lines.find((entry) => entry.startsWith(`${key}:`));
   const value = line?.slice(key.length + 1).trim();
@@ -42,15 +42,15 @@ function field(skill: string, key: string): string {
 // Reads the one-line `name` and `description` of a SKILL.md, plain or double-quoted, and refuses other YAML forms.
 export function skillParts(skill: string): SkillParts {
   return {
-    name: field(skill, 'name'),
-    description: field(skill, 'description'),
+    name: frontmatterValue(skill, 'name'),
+    description: frontmatterValue(skill, 'description'),
     body: skill.replace(frontmatter, '').replace(/^\n+/, ''),
   };
 }
 
 // A JSON string is a YAML double-quoted scalar, so any description survives the frontmatter.
 export function withDescription(skill: string, description: string): string {
-  field(skill, 'description');
+  frontmatterValue(skill, 'description');
 
   return skill.replace(frontmatter, (block) =>
     block.replace(/^description:.*$/m, () => `description: ${JSON.stringify(description)}`),

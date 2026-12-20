@@ -16,7 +16,13 @@ export interface Iteration {
 }
 
 export function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(path, 'utf8'));
+  const text = readFileSync(path, 'utf8');
+
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${path} is not JSON`, { cause: error });
+  }
 }
 
 // An environment variable an eval script's command line needs; each script's header says what it holds.

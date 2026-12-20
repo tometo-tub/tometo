@@ -19,7 +19,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainModule } from '../../plugins/tometo/skills/garden/scripts/cli.ts';
-import { isRecord } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
+import { isRecord, wholeNumber } from '../../plugins/tometo/skills/garden/scripts/log-fields.ts';
 import { readJson, required } from './eval-layout.ts';
 import { limitStopped, slimOutput } from './slim-output.ts';
 import {
@@ -59,8 +59,8 @@ export function evalSetQueries(text: string, path: string): readonly EvalQuery[]
   return queries;
 }
 
-function wholeNumber(name: string, raw: string, least: number): number {
-  const value = Number(raw);
+function wholeNumberOption(name: string, raw: string, least: number): number {
+  const value = wholeNumber(raw);
 
   if (!Number.isInteger(value) || value < least) {
     throw new Error(`--${name} must be a whole number of at least ${String(least)}, not ${raw}`);
@@ -233,10 +233,10 @@ if (isMainModule(import.meta.url)) {
     throw new Error('usage: trigger-optimize.ts --plugin <dir> --skill <name> --eval-set <json> --workspace <dir>');
   }
 
-  const runs = wholeNumber('runs', values.runs, 1);
-  const maxIterations = wholeNumber('max-iterations', values['max-iterations'], 1);
-  const concurrency = wholeNumber('concurrency', values.concurrency, 1);
-  const seed = wholeNumber('seed', values.seed, 0);
+  const runs = wholeNumberOption('runs', values.runs, 1);
+  const maxIterations = wholeNumberOption('max-iterations', values['max-iterations'], 1);
+  const concurrency = wholeNumberOption('concurrency', values.concurrency, 1);
+  const seed = wholeNumberOption('seed', values.seed, 0);
   const holdout = share('holdout', values.holdout, 'below 1');
   const threshold = share('threshold', values.threshold, '1');
 

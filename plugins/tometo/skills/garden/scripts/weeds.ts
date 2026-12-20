@@ -116,11 +116,12 @@ import {
   objectIdPattern,
   sourcePattern,
   unprintablePattern,
+  wholeNumber,
 } from './log-fields.ts';
 import type { AddInput, AddOutcome, CloseOutcome, CloseRequest, Group, OpenWeed, TendedClose } from './log.ts';
 import { isMainModule, processIo, reasonOf, runCommand } from './cli.ts';
 import type { Io } from './cli.ts';
-import { claim, claimedByLine, claimRefusalLine } from './weeds-claim.ts';
+import { claimClass, claimedByLine, claimRefusalLine } from './weeds-claim.ts';
 import { eventsReportingSkipped, refuse, reportShared } from './weeds-report.ts';
 import { offBaseIn } from './weeds-landed.ts';
 import type { BaseLabel } from './weeds-landed.ts';
@@ -399,16 +400,11 @@ type RepeatableFlag = {
   [Flag in keyof Flags]-?: Flags[Flag] extends readonly string[] | undefined ? Flag : never;
 }[keyof Flags];
 
-// Number() also reads hex, exponents and padding.
-function wholeNumber(text: string): number {
-  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
-}
-
 function writeLine(io: Io, line: string): void {
   io.out(`${line}\n`);
 }
 
-function add(io: Io, flags: Flags, now: Date): number {
+function addCommand(io: Io, flags: Flags, now: Date): number {
   const values = {
     // Stryker disable next-line StringLiteral: an add without --class fails validation, and so does the mutant's text
     class: flags.class ?? '',
@@ -590,7 +586,7 @@ function declineClass(
   return 0;
 }
 
-function close(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date, seams: SyncSeams): number {
+function closeCommand(io: Io, command: 'close' | 'close-class', flags: Flags, now: Date, seams: SyncSeams): number {
   const request = parseCloseFlags(command, flags);
 
   if (typeof request === 'string') {
@@ -660,10 +656,10 @@ function claimCommand(io: Io, flags: Flags, now: Date, seams: SyncSeams): number
     return refuse(io, 'claim', wrongClass, 2);
   }
 
-  return claim(io, openClone(io.cwd), flags.class ?? null, now, seams);
+  return claimClass(io, openClone(io.cwd), flags.class ?? null, now, seams);
 }
 
-function release(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
+function releaseCommand(io: Io, flags: Flags, now: Date, seams: SyncSeams): number {
   // Stryker disable next-line StringLiteral: a release without --class fails validation, and so does the mutant's text
   const weedClass = flags.class ?? '';
 
@@ -730,7 +726,7 @@ function weedRow(weed: OpenWeed, offBase: (tended: TendedClose) => BaseLabel): s
   return `${weed.id} ${weed.class} ${weed.where} [${weed.source}]${regrown} ${weed.note}`;
 }
 
-function list(io: Io, flags: Flags, now: Date): number {
+function listCommand(io: Io, flags: Flags, now: Date): number {
   const only = flags.class;
   const clone = openClone(io.cwd);
   const offBase = offBaseIn(io.cwd, clone.path, undefined);
@@ -755,28 +751,33 @@ interface Command {
 const closeFlags: readonly (keyof Flags)[] = ['id', 'class', 'tended', 'one-off', 'keep', 'check', 'baselined'];
 
 const commands: readonly Command[] = [
-  { name: 'add', flags: ['class', 'where', 'source', 'note', 'layer', 'census'], repeatable: ['where'], run: add },
+  {
+    name: 'add',
+    flags: ['class', 'where', 'source', 'note', 'layer', 'census'],
+    repeatable: ['where'],
+    run: addCommand,
+  },
   { name: 'decline', flags: ['class', 'where', 'reason', 'in', 'read', 'census'], repeatable: [], run: decline },
   { name: 'lines', flags: ['class', 'census'], repeatable: [], run: lines },
   {
     name: 'close',
     flags: closeFlags,
     repeatable: [],
-    run: (io, flags, now, seams) => close(io, 'close', flags, now, seams),
+    run: (io, flags, now, seams) => closeCommand(io, 'close', flags, now, seams),
   },
   {
     name: 'close-class',
     flags: closeFlags,
     repeatable: ['check'],
-    run: (io, flags, now, seams) => close(io, 'close-class', flags, now, seams),
+    run: (io, flags, now, seams) => closeCommand(io, 'close-class', flags, now, seams),
   },
   { name: 'claim', flags: ['class'], repeatable: [], run: claimCommand },
-  { name: 'release', flags: ['class'], repeatable: [], run: release },
+  { name: 'release', flags: ['class'], repeatable: [], run: releaseCommand },
   { name: 'groups', flags: ['min', 'ready'], repeatable: [], run: groups },
-  { name: 'list', flags: ['class'], repeatable: [], run: list },
+  { name: 'list', flags: ['class'], repeatable: [], run: listCommand },
 ];
 
-function main(argv: readonly string[], io: Io, now: Date, seams: SyncSeams): number {
+function weedsCommand(argv: readonly string[], io: Io, now: Date, seams: SyncSeams): number {
   const { positionals, values, tokens } = parseFlags(argv);
   const command = positionals.length === 1 ? commands.find(({ name }) => name === positionals[0]) : undefined;
 
@@ -807,7 +808,7 @@ function main(argv: readonly string[], io: Io, now: Date, seams: SyncSeams): num
 }
 
 export function run(argv: readonly string[], io: Io, now = new Date(), seams: SyncSeams = {}): number {
-  return runCommand('weeds', io, () => main(argv, io, now, seams));
+  return runCommand('weeds', io, () => weedsCommand(argv, io, now, seams));
 }
 
 if (isMainModule(import.meta.url)) {

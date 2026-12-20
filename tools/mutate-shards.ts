@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { configOf, groupOf, type Kind, type Project, runsSpec, strykerConfigs } from './mutation-groups.ts';
+import { groupOf, type Kind, type Project, runsSpec, strykerConfigOf, strykerConfigs } from './mutation-groups.ts';
 
 export interface Shard {
   readonly project: Project;
@@ -129,7 +129,7 @@ export function planShards(sources: ReadonlyMap<string, string>, changed: readon
         range: `${path}:${String(from)}-${String(to)}`,
         name: `${file}-${String(index + 1)}`,
         inputs,
-        config: configOf(project, kind),
+        config: strykerConfigOf(project, kind),
       }),
     );
   });
