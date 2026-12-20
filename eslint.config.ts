@@ -54,9 +54,10 @@ const definedOnce: readonly DefinedOnce[] = [
   nameTheJob('field', 'propertyOf, frontmatterValue'),
 ];
 
-// Copies of a defined-once name that a later tend pass merges into its owner. The list only shrinks.
+// Copies of a defined-once name that a later tend pass merges into its owner, here of git, which
+// plugins/tometo/skills/garden/scripts/store-git.ts owns. The list only shrinks.
 const definedOnceBaseline: readonly { readonly file: string; readonly name: string }[] = [
-  { file: `${scripts}/test-repo.ts`, name: 'git' },
+  { file: 'plugins/tometo/skills/garden/scripts/test-repo.ts', name: 'git' },
   { file: 'tools/hygiene.test.ts', name: 'git' },
 ];
 
