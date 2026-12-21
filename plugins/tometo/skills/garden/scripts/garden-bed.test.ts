@@ -799,16 +799,48 @@ test('bed names the yarn command that installs the bed from its yarn lockfile wi
   assert.equal(result.summary.get('install'), `yarn --cwd '${bedOf(result.summary)}' install --frozen-lockfile`);
 });
 
-test('bed asks for an install, and links nothing, when package.json declares workspaces', (t) => {
+const ownInstalls: readonly { readonly what: string; readonly manifest: Record<string, unknown> }[] = [
+  { what: 'declares workspaces', manifest: { workspaces: ['packages/*'] } },
+  ...[
+    'pnpm:devPreinstall',
+    'preinstall',
+    'install',
+    'postinstall',
+    'prepublish',
+    'preprepare',
+    'prepare',
+    'postprepare',
+    'predependencies',
+    'dependencies',
+    'postdependencies',
+  ].map((name) => ({
+    what: `has the script ${name}`,
+    manifest: { scripts: { [name]: 'node setup.js' } },
+  })),
+];
+
+for (const { what, manifest } of ownInstalls) {
+  test(`bed asks for an install, and links nothing, when package.json ${what}`, (t) => {
+    const dir = installed(t);
+    commit(dir, { 'package.json': `${JSON.stringify({ name: 'x', ...manifest })}\n` });
+
+    const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.summary.get('deps'), 'install');
+    const linked = join(dir, '.claude', 'worktrees', 'tometo-any-type', 'node_modules');
+    assert.throws(() => lstatSync(linked), { code: 'ENOENT' });
+  });
+}
+
+test('bed links the checkout node_modules when package.json has scripts that no install runs', (t) => {
   const dir = installed(t);
-  commit(dir, { 'package.json': '{ "name": "x", "workspaces": ["packages/*"] }\n' });
+  commit(dir, { 'package.json': '{ "name": "x", "scripts": { "test": "node --test", "build": "tsc" } }\n' });
 
   const result = runGarden(dir, ['bed', '--class', 'any-type', '--base', 'main']);
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.summary.get('deps'), 'install');
-  const linked = join(dir, '.claude', 'worktrees', 'tometo-any-type', 'node_modules');
-  assert.throws(() => lstatSync(linked), { code: 'ENOENT' });
+  assert.equal(result.summary.get('deps'), 'linked');
 });
 
 test('bed asks for an install, and links nothing, in a pnpm workspace', (t) => {

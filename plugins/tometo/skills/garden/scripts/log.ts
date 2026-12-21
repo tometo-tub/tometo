@@ -206,9 +206,11 @@ export function planDecline(
 /** The adds of the class's weeds closed as kept, which stay kept for good, as planAdd says. */
 export function keptAdds(events: readonly GardenEvent[], weedClass: string): readonly AddEvent[] {
   const kept = new Set(
-    events.flatMap((event) =>
-      event.op === 'close' && event.kind === 'kept' && event.class === weedClass ? event.ids : [],
-    ),
+    events
+      .filter(
+        (event): event is CloseEvent => event.op === 'close' && event.kind === 'kept' && event.class === weedClass,
+      )
+      .flatMap((close) => close.ids),
   );
 
   return events.filter(

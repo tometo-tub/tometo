@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   claimRefusal,
+  keptAdds,
   latestTendedClose,
   losingClaims,
   planAdd,
@@ -101,6 +102,20 @@ test('an add is neither kept nor records the close by a keep of another class th
     id,
     drafts: [{ op: 'add', id, ...input(), sawCloses: [], sawTend: null }],
   });
+});
+
+test('the kept adds of a class are its adds that a kept close of that class names', () => {
+  const kept = addEvent('a1', 1, 'x', { class: 'duplicate-function' });
+  const events = [
+    kept,
+    addEvent('a2', 2, 'y', { class: 'duplicate-function' }),
+    addEvent('a3', 3, 'x'),
+    closeEvent('a4', 4, ['x'], 'kept', 'duplicate-function'),
+    closeEvent('a5', 5, ['y'], 'one-off', 'duplicate-function'),
+    closeEvent('a6', 6, ['y'], 'kept'),
+  ];
+
+  assert.deepEqual(keptAdds(events, 'duplicate-function'), [kept]);
 });
 
 test('an add of a class a tend pass closed is regrown and records the latest tend close of its class it saw', () => {

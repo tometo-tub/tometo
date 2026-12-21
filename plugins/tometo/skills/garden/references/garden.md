@@ -267,15 +267,22 @@ valid JSON (the message names the file).
 
 `deps` says how the bed gets its Node.js dependencies:
 
-- `linked`: the bed's `node_modules` is a link to the checkout's. `bed` makes the link when three things hold: the
-  checkout has a `node_modules`; the bed's `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` is a plain file, not a
-  link, with the same bytes as the checkout's; and the bed is not a workspace, so its `package.json`, a plain file and
-  not a link, declares no `workspaces` and it has no `pnpm-workspace.yaml`. A workspace package resolves through a
-  linked `node_modules` to the repository's checkout, so the bed would test the other checkout's code. On a bed that
-  exists, the link stays only while the same three things still hold; when one no longer does (the merged base
+- `linked`: the bed's `node_modules` is a link to the checkout's. `bed` makes the link when three things hold:
+  - the checkout has a `node_modules`;
+  - the bed's `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` is a plain file, not a link, with the same bytes as
+    the checkout's;
+  - the bed needs no install of its own: its `package.json`, a plain file and not a link, declares no `workspaces` and
+    no script that npm or pnpm runs for the package itself on an install (`pnpm:devPreinstall`, `preinstall`,
+    `install`, `postinstall`, `prepublish`, `preprepare`, `prepare`, `postprepare`, `predependencies`, `dependencies`
+    or `postdependencies`), and it has no `pnpm-workspace.yaml`.
+
+  A workspace package resolves through a linked `node_modules` to the repository's checkout, so the bed would test the
+  other checkout's code. A link skips what an install script does, such as filling a nested `node_modules`. On a bed
+  that exists, the link stays only while the same three things still hold; when one no longer does (the merged base
   changed the lockfile, say), `bed` removes the link (never the checkout's folder) and reports the bed as if it had
   never been linked: `install`, `installed` for a Yarn Plug'n'Play bed, or `none` when the base dropped its
   `package.json`.
+
 - `install`: run the command `bed` prints as `install`. It installs with the package manager of the bed's lockfile,
   pointed at the bed: `npm --prefix '<bed>' ci`, `pnpm -C '<bed>' install --frozen-lockfile` or
   `yarn --cwd '<bed>' install --frozen-lockfile`; with no lockfile, `npm --prefix '<bed>' install`. The bed path is in
