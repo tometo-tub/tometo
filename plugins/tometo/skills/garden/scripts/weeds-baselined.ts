@@ -1,10 +1,12 @@
 // What a tended close-class may leave open under --baselined: a weed whose copy stays in the check's baseline. It
 // refuses a weed no --check file names, a baselined duplicate-function weed whose copies the bed all renamed or
 // removed, a held one whose file a --check file names and still defines one of its names that another file of the
-// name's group defines too (not a copy of that name closed as kept), a baselined id that is no open weed of the class,
-// and a list of every open weed.
+// name's group defines too (not a copy of that name closed as kept), a duplicate-function bed that gave a file a name
+// another file defines too (a duplicate the bed planted), a baselined id that is no open weed of the class, and a list
+// of every open weed.
 import { definedName, namesOnLines } from './census-duplicates.ts';
 import { censusIn } from './census-seed.ts';
+import { plantedDuplicate } from './census.ts';
 import { placeOf } from './log-fields.ts';
 import { bedCommit, keptAdds, replay } from './log.ts';
 import type { AddEvent, GardenEvent, OpenWeed, TendedTarget } from './log.ts';
@@ -53,8 +55,8 @@ function refused(line: string): BaselineRefusal {
 
 /**
  * The first refusal of the tended close's `--baselined` list, given the texts of the check files at `by`: a baselined
- * weed no check names, then for duplicate-function a copy refused, then a baselined id that is no open weed of the
- * class, then a list that leaves the close nothing to close.
+ * weed no check names, then for duplicate-function a copy refused and then a duplicate the bed planted, then a
+ * baselined id that is no open weed of the class, then a list that leaves the close nothing to close.
  */
 export function baselineRefusal(
   clone: Clone,
@@ -76,13 +78,14 @@ export function baselineRefusal(
   }
 
   // Every baselined weed is in a check by now, so the weeds in checks are all a copy can be refused for.
-  const copyRefusal =
+  const duplicateRefusal =
     target.class === 'duplicate-function'
-      ? copiesRefusal(clone, by, ofClass.filter(inCheck), isBaselined, keptAdds(events, target.class))
+      ? (copiesRefusal(clone, by, ofClass.filter(inCheck), isBaselined, keptAdds(events, target.class)) ??
+        plantedRefusal(clone, by))
       : undefined;
 
-  if (copyRefusal !== undefined) {
-    return copyRefusal;
+  if (duplicateRefusal !== undefined) {
+    return duplicateRefusal;
   }
 
   const notOpen = target.baselined.find((id) => !ofClass.some((weed) => weed.id === id));
@@ -122,6 +125,23 @@ function copiesRefusal(
       );
 }
 
+function plantedRefusal(clone: Clone, by: string): BaselineRefusal | undefined {
+  const tip = bedCommit(by);
+  const planted = plantedDuplicate(clone, forkOf(clone, tip), tip);
+
+  return planted === undefined
+    ? undefined
+    : refused(
+        `the bed plants a new duplicate at ${by}: ${planted.path} defines ${planted.name}, which ${planted.other} defines too`,
+      );
+}
+
+/** Where the bed at `tip` forked from the checkout's HEAD. */
+function forkOf(clone: Clone, tip: string): string {
+  // Stryker disable next-line StringLiteral: a bed forks from the checkout's history, so merge-base fails only in a broken clone, where HEAD and the index an empty revision reads serve alike
+  return optionalGit(clone.path, ['merge-base', 'HEAD', tip], noLazyFetch) ?? 'HEAD';
+}
+
 /** The names each file defines at `revision`, as the census counts definitions; none for a file it does not hold. */
 function namesDefinedAt(
   clone: Clone,
@@ -154,9 +174,7 @@ function copies(
   readonly shared: readonly string[];
 })[] {
   const tip = bedCommit(by);
-  const mergeBase = optionalGit(clone.path, ['merge-base', 'HEAD', tip], noLazyFetch);
-  // Stryker disable next-line StringLiteral: a bed forks from the checkout's history, so merge-base fails only in a broken clone, where HEAD and the index an empty revision reads serve alike
-  const fork = mergeBase ?? 'HEAD';
+  const fork = forkOf(clone, tip);
   const duplicates = Object.entries(censusIn(clone.path, undefined)?.duplicates ?? {});
   const atFork = new Map(
     namesOnLines(clone.path, fork, duplicates, [...weeds, ...kept]).map(([weed, name]) => [weed.id, name]),
